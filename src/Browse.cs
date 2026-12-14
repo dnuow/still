@@ -23,7 +23,7 @@ partial class Still:Form {
     void ToggleStrip(){cfg["strip"]=cfg["strip"]=="Off"?"Top":"Off";SaveConfig();railFirst=-1;Invalidate();}
     void ShowFolder(){if(pasted||names.Length==0)Pick(true);else Sheet(names,Path.GetDirectoryName(file));}
     void Sheet(string[] items,string title){
-        ++serial;busy=false;requested=-1;StopSlide();if(full)Fullscreen();
+        ClearPicks();++serial;busy=false;requested=-1;StopSlide();if(full)Fullscreen();
         if(!gallery){painted.Clear();ClearThumbs();}
         DoubleBuffered=true;gallery=true;sheet=items;folder=title;filter="";reverse=false;Filter();
         selectedIndex=Math.Max(0,Array.IndexOf(items,file));
@@ -35,14 +35,14 @@ partial class Still:Form {
         BufferedGraphicsManager.Current.Invalidate();
     }
     void LeaveSheet(){
-        gallery=false;++scan;++serial;busy=false;requested=-1;tileVersion++;
+        ClearPicks();gallery=false;++scan;++serial;busy=false;requested=-1;tileVersion++;
         sheet=filtered=new string[0];painted.Clear();ClearThumbs();
         ReleaseStartBuffer();Invalidate();
     }
     void Filter(){
         filtered=filter==""?sheet:sheet.Where(f=>Path.GetFileName(f).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
         if(reverse)filtered=filtered.Reverse().ToArray();
-        selectedIndex=rowOffset=0;tileVersion++;Invalidate();
+        pickAnchor=-1;selectedIndex=rowOffset=0;tileVersion++;Invalidate();
     }
     void ClearThumbs(){foreach(var thumb in thumbs.Values)if(thumb!=null)thumb.Dispose();thumbs.Clear();}
     async void QueueThumb(string path){
@@ -67,7 +67,7 @@ partial class Still:Form {
     }
     readonly HashSet<string> painted=new HashSet<string>();
     int visibleTiles;
-    void Thumb(string path,Rectangle rect,bool active,Action select,bool caption){
+    void Thumb(string path,Rectangle rect,bool active,Action select,bool caption,int index=-1){
         painted.Add(path);
         Box(rect,active?Mix(ink,accent,19):rect.Contains(mouse)?Rgb(0x34363a):Rgb(0x111215));
         Edge(rect,active?accent:Rgb(0x35373a));
@@ -79,6 +79,17 @@ partial class Still:Form {
         else Label(Path.GetExtension(path),area,muted,small,1);
         if(caption)Label(Path.GetFileName(path),new Rectangle(rect.X+5,rect.Bottom-26,rect.Width-10,23),active?accent:light,font,1);
         Hot(rect,select,path);
+        if(caption&&(selecting||picks.Contains(path)||rect.Contains(mouse))){
+            bool marked=picks.Contains(path);
+            var check=new Rectangle(rect.X+6,rect.Y+6,21,21);
+            Box(check,marked?accent:ink);Edge(check,marked?light:muted);
+            if(marked){
+                Edge(rect,accent);Edge(Rectangle.Inflate(rect,-1,-1),accent);
+                int x=check.X,y=check.Y;
+                for(int j=0;j<2;j++){Line(x+4,y+10+j,x+9,y+15+j,ink);Line(x+9,y+15+j,x+17,y+5+j,ink);}
+            }
+            Hot(check,()=>Mark(index,(ModifierKeys&Keys.Shift)!=0),marked?"Unselect":"Select");
+        }
     }
     void Strip(){
         int w=Number("rail"),count=(W-66)/w;
@@ -112,7 +123,7 @@ partial class Still:Form {
         if(filtered.Length==0)Label(filter==""?"No images here":"No matching filenames",new Rectangle(0,100,W,H-200),muted,null,1);
         for(int k=0;k<cols*rows&&k+rowOffset*cols<filtered.Length;k++){
             int n=k+rowOffset*cols;
-            Thumb(filtered[n],new Rectangle(10+k%cols*w,82+k/cols*height,w-6,height-6),selectedIndex==n,()=>Request(filtered,n),true);
+            Thumb(filtered[n],new Rectangle(10+k%cols*w,82+k/cols*height,w-6,height-6),selectedIndex==n,()=>TileClick(n,ModifierKeys),true,n);
         }
         if(max>0){
             int range=H-122,thumb=Math.Max(15,range*rows/(max+rows));
@@ -120,8 +131,7 @@ partial class Still:Form {
             Hot(new Rectangle(W-16,80,16,range),()=>ScrollSheet(max*(mouse.Y-80)/range-rowOffset));
         }
         Plate(new Rectangle(0,H-37,W,37));
-        if(filtered.Length>0)Label(Path.GetFileName(filtered[selectedIndex]),new Rectangle(12,H-37,W-210,37),light);
-        Label(filtered.Length+" images",new Rectangle(W-196,H-37,180,37),accent,mono,2);
+        PickBar();
     }
     void ResizeTiles(int d){cfg["tiles"]=Limit(Number("tiles")+d,112,304).ToString();SaveConfig();rowOffset=0;tileVersion++;Invalidate();}
     void ScrollSheet(int delta){rowOffset=Math.Max(0,rowOffset+delta);tileVersion++;Invalidate();}

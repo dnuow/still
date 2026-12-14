@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+partial class Still {
+    readonly HashSet<string> picks=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    int pickAnchor=-1;
+    bool selecting,exportPanel,jpegBatch;
+    readonly int[] limits={1920,2560,3840,0,640,1280};
+    int limitIndex;
+    CancellationTokenSource batch;
+    string progress="";
+    void ClearPicks(){
+        picks.Clear();pickAnchor=-1;selecting=exportPanel=false;Invalidate();
+    }
+    void Mark(int n,bool range){
+        if(n<0||n>=filtered.Length)return;
+        if(range){
+            int from=pickAnchor<0?selectedIndex:pickAnchor;
+            pickAnchor=from;
+            for(int i=Math.Min(from,n);i<=Math.Max(from,n);i++)picks.Add(filtered[i]);
+        }else{
+            pickAnchor=n;
+            if(!picks.Add(filtered[n]))picks.Remove(filtered[n]);
+        }
+        selectedIndex=n;
+        if(picks.Count==0)exportPanel=false;
+        Invalidate();
+    }
+    void TileClick(int n,Keys mods){
+        if(selecting||(mods&(Keys.Control|Keys.Shift))!=0)Mark(n,(mods&Keys.Shift)!=0);
+        else Request(filtered,n);
+    }
+    string[] Picked(){
+        // Keep sheet order, including marked files temporarily hidden by a filter.
+        IEnumerable<string> ordered=reverse?sheet.Reverse():sheet;
+        return ordered.Where(picks.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+    void OpenPicks(){
+        if(picks.Count!=0)Request(Picked(),0);
+        else Request(filtered,selectedIndex);
+    }
+    void CopyPicks(){
+        var files=new System.Collections.Specialized.StringCollection();
+        files.AddRange(Picked());Clipboard.SetFileDropList(files);
+        Say("Copied "+files.Count+" files");
+    }
+    void StarPicks(){
+        var added=Picked().Except(favourites,StringComparer.OrdinalIgnoreCase).ToArray();
+        favourites.InsertRange(0,added);
+        Say(added.Length==0?"Already in favourites":"Added "+added.Length+" to favourites");
+        Store("favourites",favourites);
+    }
+    void PickBar(){
+        barY=H-32;
+        if(batch!=null){
+            Label(progress,new Rectangle(14,H-37,W-130,37),accent);
+            Key(W-99,88,"Cancel",()=>batch.Cancel());return;
+        }
+        int x=10;
+        if(exportPanel){
+            x=Key(x,64,"Back",()=>exportPanel=false);
+            x=Key(x,85,jpegBatch?"JPEG":"PNG",()=>jpegBatch=!jpegBatch,"","Switch format. JPEG uses a white background.");
+            int edge=limits[limitIndex];
+            x=Key(x,118,edge==0?"Original size":edge+" px max",()=>limitIndex=(limitIndex+1)%limits.Length,"","Limit longest side without enlarging");
+            Label(jpegBatch?"White background  /  Quality "+Number("jpeg"):"Preserve transparency",new Rectangle(x+8,H-37,W-x-180,37),light);
+            Key(W-165,154,"Export "+picks.Count+" copies…",ChooseExport,"","Choose destination folder",true);
+            return;
+        }
+        x=Key(x,70,selecting?"Done":"Select",()=>selecting=!selecting,"","Select by clicking tiles, or use Ctrl / Shift + click",selecting);
+        if(selecting||picks.Count>0){
+            x=Key(x,77,"All found",()=>picks.UnionWith(filtered),"","Add matching files   Ctrl+A");
+            if(picks.Count>0){
+                x=Key(x,68,"Open",OpenPicks,"","Browse only selected images   Enter");
+                x=Key(x,78,"Copy files",CopyPicks,"","Copy files to clipboard   Ctrl+C");
+                x=Key(x,100,"Favourite",StarPicks,"star");
+                x=Key(x,80,"Export…",()=>exportPanel=true,"","Resize and convert copies   Ctrl+S");
+            }
+            x=Key(x,62,"Clear",ClearPicks);
+            Label(picks.Count+" selected"+(filter==""?"":" total"),new Rectangle(x+6,H-37,W-x-20,37),accent,mono,2);
+        }else{
+            if(filtered.Length>0)Label(Path.GetFileName(filtered[selectedIndex]),new Rectangle(x+9,H-37,W-x-215,37),light);
+            Label(filtered.Length+" images",new Rectangle(W-196,H-37,180,37),accent,mono,2);
+        }
+    }
+    void ChooseExport(){
+        using(var d=new FolderBrowserDialog{Description="Save copies here. Existing files will be kept."}){
+            if(d.ShowDialog(this)==DialogResult.OK)RunExport(d.SelectedPath);
+        }
+    }
+    void ExportOne(string source,string dir,int edge,bool jpeg,int quality){
+        Size original;
+        using(var image=WindowsImage.Load(source,edge,out original,false)){
+            string stem=Path.Combine(dir,Path.GetFileNameWithoutExtension(source));
+            string ext=jpeg?".jpg":".png",dest=stem+ext;
+            for(int n=2;File.Exists(dest)||Directory.Exists(dest);n++)dest=stem+" ("+n+")"+ext;
+            if(!jpeg){Write(image,dest,quality);return;}
+            using(var flat=new Bitmap(image.Width,image.Height,System.Drawing.Imaging.PixelFormat.Format24bppRgb)){
+                using(var canvas=Graphics.FromImage(flat)){
+                    canvas.Clear(Color.White);canvas.DrawImageUnscaled(image,0,0);
+                }
+                Write(flat,dest,quality);
+            }
+        }
+    }
+    async void RunExport(string dir){
+        if(batch!=null||picks.Count==0)return;
+        string[] files=Picked();
+        int edge=limits[limitIndex],quality=Number("jpeg"),saved=0,failed=0;
+        bool jpeg=jpegBatch;
+        string firstError="";
+        batch=new CancellationTokenSource();
+        try{
+            foreach(string path in files){
+                if(batch.IsCancellationRequested||IsDisposed)break;
+                progress="Exporting "+(saved+failed+1)+" / "+files.Length+"     "+Path.GetFileName(path);
+                Invalidate();
+                try{await Task.Run(()=>ExportOne(path,dir,edge,jpeg,quality));saved++;}
+                catch(Exception ex){if(failed++==0)firstError=Path.GetFileName(path)+"   "+ex.GetBaseException().Message;}
+            }
+            if(!IsDisposed)Say((batch.IsCancellationRequested?"Stopped   ":"")+saved+" saved"+
+                (failed==0?"":"   "+failed+" failed   "+firstError));
+        }finally{
+            batch.Dispose();batch=null;exportPanel=false;
+            if(!IsDisposed)Invalidate();
+        }
+    }
+    protected override void OnFormClosing(FormClosingEventArgs e){
+        if(batch!=null&&e.CloseReason==CloseReason.UserClosing){
+            batch.Cancel();e.Cancel=true;Say("Stopping after this file");
+        }
+        base.OnFormClosing(e);
+    }
+}

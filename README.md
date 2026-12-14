@@ -10,6 +10,14 @@ Run `Still-Setup-x64.exe` on x64 Windows 10 or 11 with .NET Framework 4.8. The s
 
 The executable also runs directly. Preferences, favourites, optional history, the wallpaper accent cache and any applied desktop pictures are kept in `%LOCALAPPDATA%\Still`. Recent history is off by default. Favourites store local paths. File contents are never uploaded. The app has no network updater.
 
+## Select and export
+
+In the gallery, press Select to mark pictures with ordinary clicks, or use Ctrl+click to toggle a picture and Shift+click to add a range. Space marks the focused tile when the filter is empty or Select mode is on. Ctrl+A adds all current matches. Picks survive filtering and sorting, including hidden picks. Esc dismisses export options or clears the selection. Leaving the gallery ends the selection.
+
+Enter opens only the picks. Use Space in the viewer to play them as a slideshow. Copy files (Ctrl+C) places the original files on the clipboard for Explorer. Favourite adds the group without duplicating entries.
+
+Export (Ctrl+S) creates copies in a chosen folder. Click the format and size buttons to cycle between PNG or JPEG and longest edges of 640, 1280, 1920, 2560, 3840 or original size. Smaller pictures stay small. JPEG flattens transparency on white and uses the quality set in F2. Existing files get left alone and duplicate names receive numbered suffixes. Conversion uses the original files and processes one image at a time. Metadata and animation are not preserved. Cancel or Esc stops after the current file and leaves completed copies intact.
+
 ## Controls
 
 | Action | Key |

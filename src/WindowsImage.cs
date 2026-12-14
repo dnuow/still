@@ -67,7 +67,7 @@ internal static class WindowsImage {
         if(edge>0)z=Math.Min(1,edge/(double)Math.Max(w,h));
         return new Size(Math.Max(1,(int)Math.Round(w*z)),Math.Max(1,(int)Math.Round(h*z)));
     }
-    public static Bitmap Load(string path,int edge,out Size actual){
+    public static Bitmap Load(string path,int edge,out Size actual,bool allowPreview=true){
         using(var input=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
             var factory=(Factory)Activator.CreateInstance(ComFactory);
             Decoder decoder=null;Frame f=null;Scaler scaler=null;Source output=null,embedded=null;
@@ -87,11 +87,11 @@ internal static class WindowsImage {
                 if(w!=target.Width||h!=target.Height){
                     w=target.Width;h=target.Height;
                     // A matching EXIF preview is enough for the grid. Never use it for viewing or edits.
-                    if(edge>0&&f.Thumbnail(out embedded)>=0&&embedded!=null){
+                    if(allowPreview&&edge>0&&f.Thumbnail(out embedded)>=0&&embedded!=null){
                         int tw,th;embedded.GetSize(out tw,out th);
                         if(tw>=w*.9&&th>=h*.9&&Math.Abs((double)tw*h/((double)th*w)-1)<.03)src=embedded;
                     }
-                    if(edge>0&&angle==1&&src==(Source)f){
+                    if(allowPreview&&edge>0&&angle==1&&src==(Source)f){
                         var quick=ProgressivePreview.TryRead(path,actual.Width,actual.Height,target);
                         if(quick!=null)return quick;
                     }

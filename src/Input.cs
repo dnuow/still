@@ -49,6 +49,10 @@ partial class Still:Form {
         mouse=e.Location;Safe(()=>Press(e));
     }
     void Press(MouseEventArgs e){
+        if(batch!=null){
+            if(e.Button==MouseButtons.Left&&new Rectangle(W-99,H-32,88,27).Contains(mouse))batch.Cancel();
+            return;
+        }
         if(e.Button==MouseButtons.Right){if(!settings)MenuAt(e.Location);return;}
         if(e.Button==MouseButtons.XButton1||e.Button==MouseButtons.XButton2){
             if(!settings&&!editing&&!gallery)Next(e.Button==MouseButtons.XButton1?-1:1);
@@ -92,7 +96,7 @@ partial class Still:Form {
         if(inspect)Invalidate(new Rectangle(8,screen.Bottom-48,225,40));
     }
     protected override void OnMouseWheel(MouseEventArgs e){
-        if(settings)return;
+        if(settings||batch!=null)return;
         int dir=e.Delta>0?-1:1;
         if(gallery){if(ModifierKeys==Keys.Control)ResizeTiles(-32*dir);else ScrollSheet(dir);return;}
         if(photo==null)return;
@@ -104,18 +108,22 @@ partial class Still:Form {
     protected override void OnKeyDown(KeyEventArgs e){Safe(()=>KeyAction(e));}
     protected override bool IsInputKey(Keys key){return true;}
     protected override void OnKeyPress(KeyPressEventArgs e){
-        if(settings||Char.IsControl(e.KeyChar))return;
+        if(batch!=null||settings||Char.IsControl(e.KeyChar))return;
         if(gallery){filter+=e.KeyChar;Filter();}
         else if(sizing&&e.KeyChar>='0'&&e.KeyChar<='9'&&widthText.Length<5){widthText+=e.KeyChar;Invalidate();}
     }
     void KeyAction(KeyEventArgs e){
         Keys k=e.KeyCode;
+        if(batch!=null){e.SuppressKeyPress=true;if(k==Keys.Escape)batch.Cancel();return;}
         if(k==Keys.F1){HelpKeys();return;}
         if(settings){if(k==Keys.Escape)EndOptions(false);else if(k==Keys.Enter||k==Keys.F2)EndOptions(true);return;}
         if(k==Keys.F2||(e.Control&&k==Keys.Oemcomma)){Options();return;}
         if(e.Control){
             e.SuppressKeyPress=true;
-            if(k==Keys.O)Pick(e.Shift);else if(k==Keys.V)Paste();
+            if(gallery&&k==Keys.A){picks.UnionWith(filtered);Invalidate();}
+            else if(gallery&&k==Keys.C&&picks.Count>0)CopyPicks();
+            else if(gallery&&k==Keys.S&&picks.Count>0){exportPanel=true;Invalidate();}
+            else if(k==Keys.O)Pick(e.Shift);else if(k==Keys.V)Paste();
             else if(k==Keys.C&&photo!=null&&!gallery)CopyPhoto();
             else if(k==Keys.S&&photo!=null&&!gallery)SaveCopy();
             else if(k==Keys.L&&!editing)Faves();
@@ -123,10 +131,13 @@ partial class Still:Form {
             return;
         }
         if(gallery){
-            if(k==Keys.Escape&&filter!=""){filter="";Filter();}
+            if(k==Keys.Space&&(filter==""||selecting||e.Shift)){e.SuppressKeyPress=true;Mark(selectedIndex,e.Shift);}
+            else if(k==Keys.Escape&&exportPanel){exportPanel=false;Invalidate();}
+            else if(k==Keys.Escape&&(selecting||picks.Count>0))ClearPicks();
+            else if(k==Keys.Escape&&filter!=""){filter="";Filter();}
             else if(k==Keys.Escape||k==Keys.Tab)LeaveSheet();
             else if(k==Keys.Back&&filter!=""){filter=filter.Substring(0,filter.Length-1);Filter();}
-            else if(k==Keys.Enter)Request(filtered,selectedIndex);
+            else if(k==Keys.Enter)OpenPicks();
             else if(k==Keys.Left)MoveSelection(selectedIndex-1);
             else if(k==Keys.Right)MoveSelection(selectedIndex+1);
             else if(k==Keys.Up)MoveSelection(selectedIndex-cols);
@@ -179,7 +190,7 @@ partial class Still:Form {
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e){e.Graphics.DrawRectangle(Pens.DimGray,0,0,e.ToolStrip.Width-1,e.ToolStrip.Height-1);}
     }
     void HelpKeys(){
-        MessageBox.Show(this,"Open pictures    Ctrl+O        Open folder    Ctrl+Shift+O\nPaste    Ctrl+V        Copy    Ctrl+C        Save a copy    Ctrl+S\n\nBrowse folder    Tab        Filmstrip    G        Slideshow    Space\nFavourites    Ctrl+L        Star picture    F        Recent    Ctrl+H\nPrevious / next    ← →        First / last    Home / End\n\nFit    0        Actual pixels    1        Full screen    F11\nZoom    Wheel / + / −        Pan    Drag        Surround    B\nCompare    A then ← or →        Inspect    I        Copy colour    Ctrl+click\n\nCrop and adjust    C        Wallpaper    W        Rotate    R / Shift+R\nCustomise    F2        Reload    F5        Back or close    Esc", "Still   /   Shortcuts", MessageBoxButtons.OK);
+        MessageBox.Show(this,"Open pictures    Ctrl+O        Open folder    Ctrl+Shift+O\nPaste    Ctrl+V        Copy    Ctrl+C        Save a copy    Ctrl+S\n\nGallery    Ctrl+click to select    Shift+click for range\nSpace to mark    Ctrl+A all matches    Ctrl+S export\n\nBrowse folder    Tab        Filmstrip    G        Slideshow    Space\nFavourites    Ctrl+L        Star picture    F        Recent    Ctrl+H\nPrevious / next    ← →        First / last    Home / End\n\nFit    0        Actual pixels    1        Full screen    F11\nZoom    Wheel / + / −        Pan    Drag        Surround    B\nCompare    A then ← or →        Inspect    I        Copy colour    Ctrl+click\n\nCrop and adjust    C        Wallpaper    W        Rotate    R / Shift+R\nCustomise    F2        Reload    F5        Back or close    Esc", "Still   /   Shortcuts", MessageBoxButtons.OK);
     }
     void MenuAt(Point p){
         var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=accent}};
@@ -189,6 +200,13 @@ partial class Still:Form {
         };
         add("Open images…","Ctrl+O",()=>Pick(false));add("Open folder…","Ctrl+Shift+O",()=>Pick(true));add("Paste","Ctrl+V",Paste);
         if(!editing){add("Favourites","Ctrl+L",Faves);add("Recent pictures","Ctrl+H",Recent);}
+        if(gallery&&picks.Count>0){
+            menu.Items.Add(new ToolStripSeparator());
+            add("Open selection","Enter",OpenPicks);add("Copy files","Ctrl+C",CopyPicks);
+            add("Add to favourites","",StarPicks);
+            add("Export copies…","Ctrl+S",()=>{exportPanel=true;Invalidate();});
+            add("Clear selection","Esc",ClearPicks);
+        }
         if(photo!=null&&!gallery){
             menu.Items.Add(new ToolStripSeparator());
             add("Copy image","Ctrl+C",CopyPhoto);if(!pasted)add("Copy path","",()=>Clipboard.SetText(file));

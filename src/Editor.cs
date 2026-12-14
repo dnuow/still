@@ -78,7 +78,7 @@ partial class Still:Form {
         }
         return dest;
     }
-    void Write(Bitmap b,string dest){
+    void Write(Bitmap b,string dest,int quality=0){
         string ext=Path.GetExtension(dest).ToLowerInvariant();
         string tmp=dest+"."+Guid.NewGuid().ToString("N")+".tmp";
         try{
@@ -86,7 +86,7 @@ partial class Still:Form {
                 if(ext==".png")b.Save(output,ImageFormat.Png);
                 else if(ext==".jpg"||ext==".jpeg"){
                     using(var args=new EncoderParameters(1)){
-                        args.Param[0]=new EncoderParameter(System.Drawing.Imaging.Encoder.Quality,(long)Number("jpeg"));
+                        args.Param[0]=new EncoderParameter(System.Drawing.Imaging.Encoder.Quality,(long)(quality==0?Number("jpeg"):quality));
                         b.Save(output,ImageCodecInfo.GetImageEncoders().First(x=>x.FormatID==ImageFormat.Jpeg.Guid),args);
                     }
                 }else throw new IOException("Choose PNG or JPEG");

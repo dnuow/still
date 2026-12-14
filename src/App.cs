@@ -127,6 +127,7 @@ partial class Still:Form {
         }
     }
     void Open(string[] paths,bool crop=false){
+        if(batch!=null)return;
         if(paths==null||paths.Length==0||settings)return;
         if(Directory.Exists(paths[0])){Scan(Path.GetFullPath(paths[0]),true);return;}
         var list=paths.Where(x=>paths.Length==1||extensions.Contains(Path.GetExtension(x).ToLowerInvariant())).Select(Path.GetFullPath).ToArray();
@@ -209,7 +210,7 @@ partial class Still:Form {
     void ShowPhoto(Bitmap b,string path,string[] list,int n,bool memory){
         DoubleBuffered=true;
         LeaveEdit(true);
-        if(gallery){sheet=filtered=new string[0];painted.Clear();ClearThumbs();}
+        if(gallery){ClearPicks();sheet=filtered=new string[0];painted.Clear();ClearThumbs();}
         if(photo!=null&&photo!=reference)photo.Dispose();
         if(glow!=null)glow.Dispose();
         photo=b;native=b.Size;preview=false;glow=null;file=path;names=list;current=n;pasted=memory;requested=-1;

@@ -84,7 +84,7 @@ partial class Still {
             Assert(result.Width==960&&result.Height==540,"Resize");Write(result,"result.png");
             bool rejected=false;try{Write(result,"result.png");}catch(IOException){rejected=true;}Assert(rejected,"Overwrite");
         }
-        Editor(true);Shot("Wallpaper");using(var dest=Output())Assert(dest.Size==DesktopSize,"Wallpaper dimensions");LeaveEdit(true);
+        Editor(true);Shot("Wallpaper");using(var wallOutput=Output())Assert(wallOutput.Size==DesktopSize,"Wallpaper dimensions");LeaveEdit(true);
         Compare();Rotate(false);Shot("Comparison");Assert(photo.Width==reference.Height,"Comparison");Compare();Rotate(true);
         using(var thumb=Raster(photo,140)){
             for(int i=2;i<=1000;i++)Write(thumb,@"Set\Field "+i+".jpg");
@@ -96,7 +96,35 @@ partial class Still {
         MoveSelection(999);Shot("End");await Until(()=>queued.Count==0);
         Assert(thumbs.Count<=visibleTiles+6,"Too many thumbnails");
         Log("Gallery cached "+thumbs.Count+" thumbnails, end "+rowOffset);
+        TileClick(2,Keys.Control);TileClick(6,Keys.Shift);TileClick(4,Keys.Control);
+        Assert(Picked().SequenceEqual(new[]{filtered[2],filtered[3],filtered[5],filtered[6]}),"Range and toggle");
         filter="999.";Filter();Assert(filtered.Length==1,"Find");
+        KeyAction(new KeyEventArgs(Keys.Control|Keys.A));
+        Assert(picks.Count==5,"Filtered select all");
+        ClearPicks();filter="";Filter();
+        TileClick(0,Keys.Control);TileClick(2,Keys.Shift);
+        Size=MinimumSize;Shot("Marked");
+        KeyAction(new KeyEventArgs(Keys.Control|Keys.S));Assert(exportPanel,"Export shortcut");Shot("Export");
+        string dest=Directory.CreateDirectory("Copies").FullName;
+        string existing=Path.Combine(dest,"Field 1.png");
+        File.WriteAllText(existing,"protected");
+        limitIndex=4;RunExport(dest);await Until(()=>batch==null);
+        Assert(File.ReadAllText(existing)=="protected"&&Directory.GetFiles(dest).Length==4,"Safe batch export");
+        using(var copy=new Bitmap(Path.Combine(dest,"Field 1 (2).png")))
+            Assert(Math.Max(copy.Width,copy.Height)<=640,"Edge limit");
+        using(var copy=new Bitmap(Path.Combine(dest,"Field 2.png")))
+            Assert(Math.Max(copy.Width,copy.Height)==140,"No enlargement");
+        ExportOne("alpha.webp",dest,0,true,95);
+        using(var copy=new Bitmap(Path.Combine(dest,"alpha.jpg")))
+            Assert(copy.GetPixel(5,5).R>140,"White JPEG matte");
+        RunExport(dest);batch.Cancel();await Until(()=>batch==null);
+        Assert(Directory.GetFiles(dest).Length==6&&notice.StartsWith("Stopped"),"Stop after current file");
+        StarPicks();StarPicks();Assert(favourites.Count==3,"Batch favourites");
+        favourites.Clear();Store("favourites",favourites);
+        string[] chosen=Picked();OpenPicks();await Until(()=>!gallery&&!busy);
+        Assert(names.SequenceEqual(chosen)&&picks.Count==0,"Selection playback");
+        Size=new Size(1170,744);Scan(Path.GetDirectoryName(path),true);await Until(()=>filtered.Length==1000);
+        Log("Selection, favourites, export, cancellation and playback OK");
         filter="";Filter();Request(filtered,100);await Until(()=>!gallery&&!busy);
         for(int i=0;i<106;i++)Next(1);
         await Until(()=>!busy);Assert(current==206,"Rapid navigation "+current);
