@@ -35,45 +35,10 @@ internal sealed partial class Frame {
     DispatcherTimer settle;
     Dictionary<string,BitmapSource> cache=new Dictionary<string,BitmapSource>(StringComparer.OrdinalIgnoreCase);
     static readonly string[] formats={".png",".jpg",".jpeg",".bmp",".gif",".tif",".tiff",".webp",".heic",".avif",".jfif"};
-    void LoadSettings(){
-#if TEST
-        return;
-#else
-        try{
-            var p=File.ReadAllLines(Path.Combine(root,"view.ini"));
-            lower=p.Contains("strip=bottom");browseWheel=p.Contains("wheel=browse");
-            sync=!p.Contains("sync=off");film=!p.Contains("strip=off");mat=p.Contains("mat=1")?1:p.Contains("mat=2")?2:0;
-        }catch(IOException){}catch(UnauthorizedAccessException){}
-#endif
-    }
-    void Persist(){
-#if !TEST
-        Safe(()=>{Directory.CreateDirectory(root);File.WriteAllLines(Path.Combine(root,"view.ini"),new[]{"sync="+(sync?"on":"off"),"strip="+(film?"on":"off"),"mat="+mat,"strip="+(lower?"bottom":"top"),"wheel="+(browseWheel?"browse":"zoom")});});
-#endif
-    }
-    string PaletteFolder{get{
-#if TEST
-        return Path.GetFullPath("sync-test");
-#else
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Vivaldi\Mint-UI");
-#endif
-    }}
-    void Watch(){
-        settle=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(180)};
-        settle.Tick+=delegate{settle.Stop();if(sync)Safe(Palette);};
-        var path=PaletteFolder;
-        if(!Directory.Exists(path))return;
-        try{
-            listener=new FileSystemWatcher(path,"desktop.css");
-            FileSystemEventHandler notify=delegate{win.Dispatcher.BeginInvoke(new Action(()=>{settle.Stop();settle.Start();}));};
-            listener.Changed+=notify;listener.Created+=notify;listener.Renamed+=(o,e)=>notify(o,e);
-            listener.EnableRaisingEvents=true;
-        }catch(IOException){}catch(UnauthorizedAccessException){}
-    }
     void SetupViewer(){
         surface=N<Canvas>("Surface");strip=N<StackPanel>("Reel");print=N<Image>("Print");
         System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(win.Dispatcher)); Watch();
-        win.Closed+=delegate{if(listener!=null)listener.Dispose();settle.Stop();reelId++;scan++;generation++;};
+        win.Closed+=delegate{closed=true;if(listener!=null)listener.Dispose();settle.Stop();reelId++;scan++;generation++;};
         Click("Back",ShowView);
         Click("Exit",()=>win.Close());
         Click("SizeWin",()=>win.WindowState=win.WindowState==WindowState.Normal?WindowState.Maximized:WindowState.Normal);
@@ -83,23 +48,25 @@ internal sealed partial class Frame {
         Click("Desk",()=>EditImage(true));
         Click("Trim",()=>EditImage(false));
         Click("Screen",FullScreen);
-        Click("RevealFile",()=>Process.Start("explorer.exe","/select,\""+file+"\""));
+        Click("RevealFile",RevealSource);
         Click("Duplicate",CopyView);
-        Click("Sync",()=>{sync=!sync;Palette();Lights();Persist();});
+        Click("Sync",()=>{sync=!sync;if(sync)ReadDesktop();Palette();Lights();Persist();});
         Click("Mat",Cycle);
-        Click("Real",()=>ZoomView(1,Centre));Click("FitView",FitPicture);
+        Click("Real",()=>ZoomView(PixelScale,Centre));Click("FitView",FitPicture);
         Click("Smaller",()=>ZoomView(scale/1.25,Centre));Click("Bigger",()=>ZoomView(scale*1.25,Centre));
         Click("Prev",()=>Step(-1));Click("Next",()=>Step(1));
         Click("PageL",()=>Reel(first-Capacity));Click("PageR",()=>Reel(first+Capacity));
-        strip.SizeChanged+=delegate{if(viewing)Reel(index-Capacity/2);};
+        N<Border>("RailSlot").SizeChanged+=delegate{if(viewing)Reel(index-Capacity/2);};
         strip.MouseWheel+=(o,e)=>{Reel(first+(e.Delta<0?3:-3));e.Handled=true;};
         surface.SizeChanged+=delegate{if(viewing)Position();};
-        surface.MouseWheel+=(o,e)=>{if(browseWheel&&(Keyboard.Modifiers&ModifierKeys.Control)==0)Step(e.Delta>0?-1:1);else ZoomView(scale*Math.Pow(1.2,e.Delta/120.0),e.GetPosition(surface));e.Handled=true;};
+        surface.MouseWheel+=(o,e)=>{if(browseWheel&&(Keyboard.Modifiers&ModifierKeys.Control)==0)Step(e.Delta>0?-1:1);else ZoomView(scale*Math.Pow(1+stepSize*.01,e.Delta/120.0),e.GetPosition(surface));e.Handled=true;};
         surface.MouseLeftButtonDown+=(o,e)=>{
+            if(inspecting||Keyboard.Modifiers==ModifierKeys.Control){Inspect(e.GetPosition(surface),true);e.Handled=true;return;}
             if(e.ClickCount==2){FullScreen();return;}
             panDown=e.GetPosition(surface);surface.CaptureMouse();
         };
         surface.MouseMove+=(o,e)=>{
+            if(inspecting)Inspect(e.GetPosition(surface),false);
             if(!surface.IsMouseCaptured)return;
             var here=e.GetPosition(surface);
             px+=here.X-panDown.X;py+=here.Y-panDown.Y;panDown=here;Position();
@@ -110,7 +77,7 @@ internal sealed partial class Frame {
             if(e.ChangedButton==MouseButton.XButton1)Step(-1);
             if(e.ChangedButton==MouseButton.XButton2)Step(1);
         };
-        MenuSetup();Lights();
+        InspectSetup();SetupLibrary();MenuSetup();Lights();
     }
     void MenuSetup(){
         var menu=new ContextMenu{Background=new SolidColorBrush(Hex("#222428")),BorderBrush=Brushes.Black,
@@ -139,9 +106,16 @@ internal sealed partial class Frame {
             menu.Opened+=delegate{led.Text=state!=null&&state()?"■":"";led.Foreground=(Brush)win.Resources["accent"];};
         };
         add("Open image","Ctrl+O",()=>OpenFile(),null);
-        add("Show in folder","",()=>Process.Start("explorer.exe","/select,\""+file+"\""),null);
+        add("Browse folder","Tab",Gallery,null);
+        add("Open folder…","Ctrl+Shift+O",PickFolder,null);
+        add("Paste image","Ctrl+V",Paste,null);
+        add("Show in folder","",RevealSource,null);
         add("Copy image","Ctrl+C",CopyView,null);
         add(null,null,null,null);
+        add("Compare images","A",Compare,()=>reference!=null);
+        add("Inspect pixel colour","I",Inspector,()=>inspecting);
+        add("Rotate right","R",Spin,null);
+        add("Save a copy…","Ctrl+S",Export,null);
         add("Crop a copy","C",()=>EditImage(false),null);
         add("Set wallpaper…","W",()=>EditImage(true),null);
         add(null,null,null,null);
@@ -149,8 +123,9 @@ internal sealed partial class Frame {
         add("Thumbnail strip","G",ToggleStrip,()=>RailVisible);
         add("Strip at bottom","",()=>{lower=!lower;Lights();Persist();},()=>lower);
         add("Wheel browses photos","",()=>{browseWheel=!browseWheel;Persist();},()=>browseWheel);
-        add("Match desktop accent","",()=>{sync=!sync;Palette();Lights();Persist();},()=>sync);
+        add("Match desktop accent","",()=>{sync=!sync;if(sync)ReadDesktop();Palette();Lights();Persist();},()=>sync);
         add("Cycle background","B",Cycle,null);
+        add("Customise…","Ctrl+,",Preferences,null);
         // Keep keyboard navigation and right-click dismissal native.
         var template=new ControlTemplate(typeof(ContextMenu));
         var casework=new FrameworkElementFactory(typeof(Border));
@@ -161,20 +136,21 @@ internal sealed partial class Frame {
         casework.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter)));
         template.VisualTree=casework;menu.Template=template;surface.ContextMenu=menu;
     }
+    void RevealSource(){if(!pasted)Process.Start("explorer.exe","/select,\""+file+"\"");}
     void CopyView(){Clipboard.SetImage(original);Text("Info","Image copied");}
     void NewPicture(){
-        generation++;
-        Text("Message","");
+        generation++;pending=-1;
+        Text("Message","");N<Border>("Readout").Visibility=Visibility.Collapsed;
         print.Source=original;
         Text("Nameplate",Path.GetFileName(file));Text("Folder",Path.GetDirectoryName(file));
         string size="";
-        try{var len=new FileInfo(file).Length;size=len>=1048576?(len/1048576.0).ToString("0.0")+" MB":Math.Ceiling(len/1024.0)+" KB";}catch(IOException){}
+        if(!pasted)try{var len=new FileInfo(file).Length;size=len>=1048576?(len/1048576.0).ToString("0.0")+" MB":Math.Ceiling(len/1024.0)+" KB";}catch(IOException){}
         Text("Info",original.PixelWidth+" × "+original.PixelHeight+"   "+size);
-        N<Image>("Ambience").Source=Glow(original);
+        N<Image>("Ambience").Source=mat==0?Glow(original):null;
         FitPicture();
         index=Array.FindIndex(files,f=>String.Equals(f,file,StringComparison.OrdinalIgnoreCase));
         if(index>=0){UpdateStrip();return;}
-        files=new[]{file};index=0;cache.Clear();UpdateStrip();
+        files=new[]{file};index=0;cache.Clear();UpdateStrip();if(pasted)return;
         ScanFolder();
     }
     // A low resolution colour wash keeps picture edges distinct without a live GPU blur.
@@ -198,31 +174,22 @@ internal sealed partial class Frame {
     async void ScanFolder(){
         int id=++scan;var dir=Path.GetDirectoryName(file);
         try{
-            var paths=await Task.Run(()=>{
-                var list=Directory.EnumerateFiles(dir).Where(f=>formats.Contains(Path.GetExtension(f),StringComparer.OrdinalIgnoreCase)).ToArray();
-                Array.Sort(list,(a,b)=>StrCmpLogicalW(Path.GetFileName(a),Path.GetFileName(b)));
-                return list;
-            });
-            if(id!=scan)return;
+            var paths=await Task.Run(()=>Sorted(dir));
+            if(id!=scan||closed)return;
             var i=Array.FindIndex(paths,f=>String.Equals(f,file,StringComparison.OrdinalIgnoreCase));
             if(i<0)return;
-            files=paths;index=i;UpdateStrip();
+            files=paths;index=i;UpdateStrip();if(gallery&&location==dir)Present(files,dir);
         }catch(Exception){if(id==scan)Note("Can't browse this folder.");}
     }
-    int Capacity{get{return Math.Max(1,(int)strip.ActualWidth/99);}}
+    int Capacity{get{return Math.Max(1,(int)N<Border>("RailSlot").ActualWidth/railSize);}}
     void UpdateStrip(){
         Text("Count",(index+1).ToString("000")+" / "+files.Length.ToString("000"));
         B("Prev").IsEnabled=files.Length>1;B("Next").IsEnabled=files.Length>1;
-        Lights();if(viewing&&RailVisible&&!big)Reel(index-Capacity/2);
+        Lights();if(viewing&&RailVisible&&!big)Reel(index-Capacity/2);else{reelId++;strip.Children.Clear();}
     }
-    static BitmapSource Thumb(string path){
-        using(var f=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
-            var bmp=new BitmapImage();
-            bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.StreamSource=f;bmp.DecodePixelWidth=130;bmp.EndInit();bmp.Freeze();return bmp;
-        }
-    }
+    static BitmapSource Thumb(string path){return Decode(path,220);}
     async void Reel(int at){
-        if(!viewing||!RailVisible||big||files.Length<1||strip.ActualWidth<1)return;
+        if(!viewing||!RailVisible||big||files.Length<1||gallery||N<Border>("RailSlot").ActualWidth<1)return;
         int count=Capacity,id=++reelId;
         first=Math.Max(0,Math.Min(files.Length-count,at));int last=Math.Min(first+count,files.Length);
         B("PageL").IsEnabled=first>0;B("PageR").IsEnabled=last<files.Length;
@@ -231,9 +198,9 @@ internal sealed partial class Frame {
         for(int i=first;i<last;i++){
             int n=i;
             var item=files[n];
-            var image=new Image{Stretch=Stretch.Uniform,Width=88,Height=57};
+            var image=new Image{Stretch=Stretch.Uniform,Width=railSize-11,Height=railSize*.57};
             RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);
-            var tile=new Button{Content=image,Width=95,Height=65,Margin=new Thickness(2,0,2,0),Padding=new Thickness(1),ToolTip=Path.GetFileName(item),Background=Brushes.Black,BorderBrush=Brushes.DimGray,Focusable=false};
+            var tile=new Button{Content=image,Width=railSize-4,Height=railSize*.65,Margin=new Thickness(2,0,2,0),Padding=new Thickness(1),ToolTip=Path.GetFileName(item),Background=Brushes.Black,BorderBrush=Brushes.DimGray,Focusable=false};
             if(n==index){
                 tile.SetResourceReference(Button.BorderBrushProperty,"accent");tile.SetResourceReference(Button.BackgroundProperty,"active");
                 image.Source=original;
@@ -242,35 +209,53 @@ internal sealed partial class Frame {
             tile.Click+=delegate{Go(n);};strip.Children.Add(tile);
         }
         foreach(var job in batch){
-            if(id!=reelId)return;
+            if(id!=reelId||closed)return;
+            await smallJobs.WaitAsync();
             try{
+                if(id!=reelId||closed)return;
                 var bmp=await Task.Run(()=>Thumb(job.Value));
-                if(id!=reelId)return;
-                if(cache.Count>=90)cache.Clear();
-                cache[job.Value]=bmp;job.Key.Source=bmp;
+                if(id!=reelId||closed)return;
+                Remember(job.Value,bmp);job.Key.Source=bmp;
             }catch(Exception){var b=job.Key.Parent as Button;if(b!=null)b.Content=Path.GetExtension(job.Value).ToUpperInvariant();}
+            finally{smallJobs.Release();}
         }
     }
     int pending=-1;
-    void Step(int d){if(files.Length>1)Go(((pending<0?index:pending)+d+files.Length)%files.Length);}
-    async void Go(int n){
+    void Step(int d){
+        if(files.Length<2)return;
+        int n=(pending<0?index:pending)+d;
+        Go(wrap?(n+files.Length)%files.Length:n);
+    }
+    void Go(int n){
         if(n<0||n>=files.Length||!viewing)return;
-        int id=++generation;string path=files[n];pending=n;
+        Request(files[n],n,false,null);
+    }
+    readonly System.Threading.SemaphoreSlim loader=new System.Threading.SemaphoreSlim(1);
+    async void Request(string path,int n,bool editor,string[] list){
+        int id=++generation;pending=n;
+        if(original==null&&!gallery)Note("Opening "+Path.GetFileName(path)+"…");
+        await loader.WaitAsync();
         try{
-            var pic=await Task.Run(()=>{var bitmap=new WriteableBitmap(Decode(path));bitmap.Freeze();return bitmap;});
-            if(id!=generation)return;
-            Load(path,pic);
-        }catch(Exception ex){if(id==generation)Note("Cannot open "+Path.GetFileName(path)+"  ·  "+ex.GetBaseException().Message);}
-        finally{if(pending==n)pending=-1;}
+            if(closed||id!=generation)return;
+            var pic=await Task.Run(()=>Decode(path));
+            if(closed||id!=generation)return;
+            scan++;CloseSheet();
+            if(list!=null&&list.Length>0)files=list;
+            else if(n<0)files=new string[0];
+            pending=-1;Load(path,pic);
+            if(editor)EditImage(false);else if(!viewing)ShowView();else{Page();if(win.IsActive)win.Focus();}
+        }catch(Exception ex){if(!closed&&id==generation)Note("Cannot open "+Path.GetFileName(path)+"  ·  "+ex.GetBaseException().Message);}
+        finally{loader.Release();if(id==generation)pending=-1;}
     }
     void ShowView(){
         viewing=true;
         N<Border>("EditorPart").Visibility=Visibility.Collapsed;
         N<Grid>("Viewer").Visibility=Visibility.Visible;
-        Lights();UpdateStrip();Position();if(win.IsActive)win.Focus();
+        Lights();if(original!=null)UpdateStrip();Position();if(win.IsActive)win.Focus();
     }
     void EditImage(bool wallpaper){
         if(big)FullScreen();
+        N<Image>("Backdrop").Source=N<Image>("Ambience").Source;
         viewing=false;reelId++;generation++;pending=-1;
         N<Grid>("Viewer").Visibility=Visibility.Collapsed;
         N<Border>("EditorPart").Visibility=Visibility.Visible;
@@ -282,13 +267,16 @@ internal sealed partial class Frame {
         Mark("Sync",sync);Mark("Film",RailVisible);
         B("Mat").Content=new[]{"Image glow","Graphite","Black"}[mat];
         N<Grid>("Monitor").Background=new SolidColorBrush(Hex(mat==2?"#000000":mat==1?"#242529":"#08090C"));
-        N<Image>("Ambience").Visibility=mat==0?Visibility.Visible:Visibility.Collapsed;
+        var wash=N<Image>("Ambience");
+        wash.Visibility=Vis(mat==0);
+        if(mat==0&&wash.Source==null&&original!=null)wash.Source=Glow(original);
         var grid=N<Grid>("Viewer");var rail=N<Border>("Rail");
         Grid.SetRow(rail,lower?2:1);Grid.SetRow(N<Grid>("Monitor"),lower?1:2);
         grid.RowDefinitions[1].Height=lower?new GridLength(1,GridUnitType.Star):GridLength.Auto;
         grid.RowDefinitions[2].Height=lower?GridLength.Auto:new GridLength(1,GridUnitType.Star);
         rail.Visibility=RailVisible&&!big?Visibility.Visible:Visibility.Collapsed;
-        N<StackPanel>("Head").Visibility=N<Border>("Foot").Visibility=big?Visibility.Collapsed:Visibility.Visible;
+        N<StackPanel>("Head").Visibility=Vis(!big);
+        Page();
     }
     void SetCaption(int height){
         var chrome=(WindowChrome)WindowChrome.GetWindowChrome(win).Clone();chrome.CaptionHeight=height;
@@ -313,6 +301,7 @@ internal sealed partial class Frame {
         }
         big=!big;Lights();UpdateStrip();
     }
+    double PixelScale{get{var src=PresentationSource.FromVisual(win);return src==null?1:src.CompositionTarget.TransformFromDevice.M11;}}
     Point Centre{get{return new Point(surface.ActualWidth/2,surface.ActualHeight/2);}}
     void FitPicture(){fitting=true;px=py=0;Position();}
     void ZoomView(double s, Point at){
@@ -323,34 +312,38 @@ internal sealed partial class Frame {
     void Position(){
         if(original==null||surface.ActualWidth<=0||surface.ActualHeight<=0)return;
         var c=Centre;
-        if(fitting)scale=Math.Min(c.X*2/original.PixelWidth,c.Y*2/original.PixelHeight);
+        if(fitting)scale=Math.Min(shrinkOnly?PixelScale:double.MaxValue,Math.Min(c.X*2/original.PixelWidth,c.Y*2/original.PixelHeight));
+        RenderOptions.SetBitmapScalingMode(print,sharp&&scale>PixelScale?BitmapScalingMode.NearestNeighbor:BitmapScalingMode.HighQuality);
         double w=original.PixelWidth*scale,h=original.PixelHeight*scale;
         double dx=Math.Max(0,w/2-c.X),dy=Math.Max(0,h/2-c.Y);
         px=Clamp(px,-dx,dx);py=Clamp(py,-dy,dy);
-        surface.Cursor=dx>.5||dy>.5?Cursors.Hand:Cursors.Arrow;
+        surface.Cursor=inspecting?Cursors.Cross:dx>.5||dy>.5?Cursors.Hand:Cursors.Arrow;
         Locate(print,new Rect(c.X-w/2+px,c.Y-h/2+py,w,h));
-        Text("Percent",(scale*100).ToString("0.#")+"%");
-        Mark("FitView",fitting);Mark("Real",!fitting&&Math.Abs(scale-1)<.001);
+        PlaceReference();
+        Text("Percent",(scale*100/PixelScale).ToString("0.#")+"%");
+        Mark("FitView",fitting);Mark("Real",!fitting&&Math.Abs(scale-PixelScale)<.001);
     }
     void ViewKey(KeyEventArgs e){
         bool ctrl=(Keyboard.Modifiers&ModifierKeys.Control)!=0;
         if((Keyboard.Modifiers&ModifierKeys.Alt)!=0)return;
         if(ctrl){
-            if(e.Key==Key.O)OpenFile();else if(e.Key==Key.C)CopyView();else return;
+            if(e.Key==Key.O)OpenFile();else if(e.Key==Key.C)CopyView();else if(e.Key==Key.S)Export();else return;
         }else switch(e.Key){
+            case Key.A:Compare();break;case Key.I:Inspector();break;
+            case Key.Tab:Gallery();break;case Key.R:Spin();break;
             case Key.F11:case Key.Enter:FullScreen();break;
-            case Key.Escape:if(big)FullScreen();else win.Close();break;
+            case Key.Escape:if(inspecting)Inspector();else if(reference!=null)Compare();else if(big)FullScreen();else win.Close();break;
             case Key.Right:case Key.PageDown:Step(1);break;
             case Key.Left:case Key.PageUp:Step(-1);break;
             case Key.Home:Go(0);break;case Key.End:Go(files.Length-1);break;
             case Key.Add:case Key.OemPlus:ZoomView(scale*1.25,Centre);break;
             case Key.Subtract:case Key.OemMinus:ZoomView(scale/1.25,Centre);break;
-            case Key.D1:case Key.NumPad1:ZoomView(1,Centre);break;
+            case Key.D1:case Key.NumPad1:ZoomView(PixelScale,Centre);break;
             case Key.D0:case Key.NumPad0:FitPicture();break;
             case Key.G:ToggleStrip();break;
             case Key.B:Cycle();break;
             case Key.C:EditImage(false);break;case Key.W:EditImage(true);break;
-            case Key.F5:cache.Clear();ScanFolder();break;
+            case Key.F5:if(!pasted){cache.Clear();Request(file,-1,false,null);}break;
             default:return;
         }
         e.Handled=true;

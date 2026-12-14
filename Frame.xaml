@@ -120,7 +120,15 @@
          <UniformGrid Columns="2"><Button Name="Fill" Style="{StaticResource choice}" Content="Fill screen"/><Button Name="Fit" Style="{StaticResource choice}" Content="Fit image"/></UniformGrid>
          <TextBlock Name="ScreenInfo" Foreground="{DynamicResource soft}" FontSize="12" TextWrapping="Wrap" Margin="2,9,0,4"/>
         </StackPanel>
-        <Grid Margin="2,20,2,12"><TextBlock Text="Output" Style="{StaticResource subtle}"/><TextBlock Name="OutputInfo" Foreground="{DynamicResource fg}" HorizontalAlignment="Right" FontWeight="Medium"/></Grid>
+        <DockPanel Name="Sizing" Margin="2,14,2,0">
+         <TextBlock Text="Width" VerticalAlignment="Center" Style="{StaticResource subtle}"/>
+         <Button Name="Native" DockPanel.Dock="Right" Content="Original size" Height="28" FontSize="12" Padding="7,1"/>
+         <Grid Margin="9,2,6,2">
+          <TextBox Name="ResizeWidth" Background="{StaticResource glass}" BorderBrush="#111214" Foreground="{DynamicResource fg}" CaretBrush="{DynamicResource accent}" Padding="5,0" VerticalContentAlignment="Center" FontFamily="Consolas" MaxLength="5" ToolTip="Width in pixels. Height follows the crop."/>
+          <TextBlock Name="WidthHint" IsHitTestVisible="False" Text="Auto" Margin="6,0" Foreground="{DynamicResource soft}" VerticalAlignment="Center" FontSize="12"/>
+         </Grid>
+        </DockPanel>
+        <Grid Margin="2,14,2,10"><TextBlock Text="Output" Style="{StaticResource subtle}"/><TextBlock Name="OutputInfo" Foreground="{DynamicResource fg}" HorizontalAlignment="Right" FontWeight="Medium"/></Grid>
         <Border Height="1" Background="{DynamicResource line}"/>
         <StackPanel Margin="0,14,0,8">
          <Button Name="CopyImage" HorizontalContentAlignment="Left" ToolTip="Copy this frame to the clipboard  ·  Ctrl+C"><Grid Width="216"><Path HorizontalAlignment="Left" Stroke="{DynamicResource accent}" StrokeThickness="1.3" Data="M6 6 H17 V18 H6 Z M3 13 H1 V1 H12 V3" Height="20" Width="20"/><TextBlock Text="Copy image" Margin="32,0,0,0"/><TextBlock HorizontalAlignment="Right" Style="{StaticResource subtle}" Text="Ctrl+C"/></Grid></Button>
@@ -155,13 +163,23 @@
    </StackPanel>
    <TextBlock Name="Folder" Margin="134,0,133,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#C5C8CC" FontSize="11"/>
    <StackPanel Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True" HorizontalAlignment="Right" Margin="0,0,6,0">
-<Button Name="HideWin" ToolTip="Minimise" Width="32"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M3 11 H13" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button><Button Name="SizeWin" ToolTip="Maximise or restore" Width="32"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M3 3 H13 V13 H3 Z M3 5 H13" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button><Button Name="Exit" ToolTip="Close" Width="35"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M3 3 L13 13 M3 13 L13 3" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button>
+<Button Name="HideWin" ToolTip="Minimise" Width="32"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M3 11 H13" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button>
+    <Button Name="SizeWin" ToolTip="Maximise or restore" Width="32"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M3 3 H13 V13 H3 Z M3 5 H13" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button>
+    <Button Name="Exit" ToolTip="Close" Width="35"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M3 3 L13 13 M3 13 L13 3" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button>
    </StackPanel>
   </Grid>
-  <Border Height="42" BorderBrush="#0A0B0D" BorderThickness="0,1" Background="{StaticResource plate}">
+  <Border Name="Toolbar" Height="42" BorderBrush="#0A0B0D" BorderThickness="0,1" Background="{StaticResource plate}">
   <DockPanel Margin="9,0">
-   <StackPanel Orientation="Horizontal" DockPanel.Dock="Left"><Button Name="Browse" ToolTip="Open image   Ctrl+O" ><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M1 4 H6 L8 6 H14 V8 M1 4 V13 H13 L15 8 H4 L1 13" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock VerticalAlignment="Center" Text="Open"/></StackPanel></Button><Button Name="Film" ToolTip="Show or hide thumbnails   G" ><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M1 3 H15 V13 H1 Z M5 3 V13 M11 3 V13" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock VerticalAlignment="Center" Text="Strip"/></StackPanel></Button><Border BorderBrush="#55565B" BorderThickness="0,0,1,0" Background="#17181B" Width="2" Height="19" Margin="6,0"/><Button Name="Prev" ToolTip="Previous image   ←" Width="34"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M3 3 V13 M13 3 L5 8 L13 13 Z" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button><Button Name="Next" ToolTip="Next image   →" Width="34"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M13 3 V13 M3 3 L11 8 L3 13 Z" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button></StackPanel>
-   <StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button Name="Trim" ToolTip="Crop a copy   C" ><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M4 1 V12 H15 M1 4 H12 V15" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock VerticalAlignment="Center" Text="Crop"/></StackPanel></Button><Button Name="Desk" ToolTip="Preview wallpaper   W" ><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M1 2 H15 V12 H1 Z M8 12 V15 M4 15 H12" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock VerticalAlignment="Center" Text="Wallpaper"/></StackPanel></Button><Border BorderBrush="#55565B" BorderThickness="0,0,1,0" Background="#17181B" Width="2" Height="19" Margin="6,0"/><Button Name="Screen" ToolTip="Full screen   F11 or double-click" Width="36"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M2 6 V2 H6 M10 2 H14 V6 M14 10 V14 H10 M6 14 H2 V10" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button></StackPanel>
+   <StackPanel Orientation="Horizontal" DockPanel.Dock="Left"><Button Name="Browse" ToolTip="Open image   Ctrl+O" ><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M1 4 H6 L8 6 H14 V8 M1 4 V13 H13 L15 8 H4 L1 13" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock VerticalAlignment="Center" Text="Open"/></StackPanel></Button>
+    <Button Name="GridView" ToolTip="Browse folder   Tab" Width="33" Padding="3,0"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.25" Data="M2 2 H7 V7 H2Z M10 2 H15 V7 H10Z M2 10 H7 V15 H2Z M10 10 H15 V15 H10Z" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center"/></Button>
+    <Button Name="Film" ToolTip="Show or hide thumbnails   G" ><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M1 3 H15 V13 H1 Z M5 3 V13 M11 3 V13" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock VerticalAlignment="Center" Text="Strip"/></StackPanel></Button>
+    <Border BorderBrush="#55565B" BorderThickness="0,0,1,0" Background="#17181B" Width="2" Height="19" Margin="6,0"/><Button Name="Prev" ToolTip="Previous image   ←" Width="34"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M3 3 V13 M13 3 L5 8 L13 13 Z" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button>
+    <Button Name="Next" ToolTip="Next image   →" Width="34"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M13 3 V13 M3 3 L11 8 L3 13 Z" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button></StackPanel>
+   <StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button Name="Compare" Content="A/B" ToolTip="Pin or clear the comparison image   A" Width="37" Padding="2"/>
+    <Button Name="Spin" ToolTip="Rotate right   R" Width="33" Padding="3,0"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.25" Data="M13 7 A5.5 5.5 0 1 0 12 12 M9 7 H14 V2" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center"/></Button>
+    <Button Name="Trim" ToolTip="Crop or resize a copy   C" ><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M4 1 V12 H15 M1 4 H12 V15" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock VerticalAlignment="Center" Text="Crop"/></StackPanel></Button>
+    <Button Name="Desk" ToolTip="Preview wallpaper   W" ><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M1 2 H15 V12 H1 Z M8 12 V15 M4 15 H12" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock VerticalAlignment="Center" Text="Wallpaper"/></StackPanel></Button>
+    <Border BorderBrush="#55565B" BorderThickness="0,0,1,0" Background="#17181B" Width="2" Height="19" Margin="6,0"/><Button Name="Screen" ToolTip="Full screen   F11 or double-click" Width="36"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M2 6 V2 H6 M10 2 H14 V6 M14 10 V14 H10 M6 14 H2 V10" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button></StackPanel>
    <Border Margin="9,5" BorderThickness="1" CornerRadius="2" BorderBrush="#111214" Background="{StaticResource glass}">
     <DockPanel Margin="9,0">
      <TextBlock Name="Count" DockPanel.Dock="Right" Foreground="{DynamicResource accent}" VerticalAlignment="Center" FontSize="13" FontFamily="Consolas"/>
@@ -174,18 +192,115 @@
   <DockPanel Margin="9,0">
    <Button Name="PageL" DockPanel.Dock="Left" Content="‹" Padding="0" Width="20" Height="64" FontSize="18" ToolTip="Previous thumbnails"/>
    <Button Name="PageR" DockPanel.Dock="Right" Content="›" Padding="0" Width="20" Height="64" FontSize="18" ToolTip="Next thumbnails"/>
-   <StackPanel Name="Reel" Orientation="Horizontal" Background="Transparent" ClipToBounds="True" Margin="4,0"/>
+   <Border Name="RailSlot" Margin="4,0" ClipToBounds="True" Background="Transparent"><StackPanel Name="Reel" Orientation="Horizontal" HorizontalAlignment="Left" Background="Transparent"/></Border>
   </DockPanel>
  </Border>
  <Grid Name="Monitor" Grid.Row="2" Background="#090A0B" ClipToBounds="True">
   <Image Name="Ambience" Opacity=".35" Stretch="Fill" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="Linear"/>
   <Canvas Name="Surface" Background="Transparent" ClipToBounds="True"><Image Name="Print" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/></Canvas>
+  <Canvas HorizontalAlignment="Left" Name="LeftSide" Background="{DynamicResource deep}" Visibility="Collapsed" IsHitTestVisible="False" ClipToBounds="True">
+   <Image Name="Reference" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
+   <Border Canvas.Left="12" Canvas.Top="12" Padding="10,5" Background="#DF121316" BorderThickness="1" BorderBrush="{DynamicResource edge}">
+    <TextBlock Name="RefName" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource accent}"/>
+   </Border>
+  </Canvas>
+  <Canvas>
+   <Border Name="Divider" Visibility="Collapsed" Background="Transparent" Cursor="SizeWE">
+    <Grid>
+     <Border Width="3" Background="#77000000"/><Border Width="1" Background="{DynamicResource accent}"/>
+     <Border Height="41" Background="{StaticResource plate}" BorderThickness="1" BorderBrush="Black" CornerRadius="2">
+      <Path Data="M1 0 V17 M4 0 V17 M7 0 V17" Stroke="{DynamicResource accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+    </Grid>
+   </Border>
+  </Canvas>
+  <Border Name="Readout" IsHitTestVisible="False" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="11" Background="#F015161A" BorderThickness="1" BorderBrush="{DynamicResource edge}" Padding="7">
+   <StackPanel Orientation="Horizontal"><Border Name="Chip" Width="16" Height="16" BorderBrush="#50FFFFFF" BorderThickness="1"/>
+    <TextBlock Name="Value" FontFamily="Consolas" Foreground="White" Margin="9,0,2,0" VerticalAlignment="Center"/>
+   </StackPanel>
+  </Border>
  </Grid>
  <Border Name="Foot" Grid.Row="3" Background="{StaticResource plate}" Height="40" BorderBrush="#08090B" BorderThickness="0,1,0,0">
   <DockPanel Margin="9,0">
-   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Name="Sync" ToolTip="Link controls to your desktop wallpaper colour" ><StackPanel Orientation="Horizontal"><TextBlock VerticalAlignment="Center" Text="Sync"/></StackPanel></Button><Button Name="Mat" Width="96" ToolTip="Cycle image glow, graphite and black   B"/><Border BorderBrush="#55565B" BorderThickness="0,0,1,0" Background="#17181B" Width="2" Height="19" Margin="6,0"/><Button Name="Smaller" ToolTip="Zoom out   −" Width="32"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M2 8 H14" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button><Border Width="66" Background="{StaticResource glass}" BorderBrush="#141518" BorderThickness="1" Margin="2" Height="26"><TextBlock Name="Percent" FontFamily="Consolas" Foreground="{DynamicResource accent}" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center"/></Border><Button Name="Bigger" ToolTip="Zoom in   +" Width="32"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M2 8 H14 M8 2 V14" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button><Button Name="Real" ToolTip="Actual pixels   1" Width="43"><StackPanel Orientation="Horizontal"><TextBlock VerticalAlignment="Center" Text="1:1"/></StackPanel></Button><Button Name="FitView" ToolTip="Fit to window   0" Width="44"><StackPanel Orientation="Horizontal"><TextBlock VerticalAlignment="Center" Text="Fit"/></StackPanel></Button></StackPanel>
-   <StackPanel DockPanel.Dock="Left" Orientation="Horizontal"><Button Name="RevealFile" ToolTip="Show in folder" ><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M1 4 H6 L8 6 H14 V8 M1 4 V13 H13 L15 8 H4 L1 13" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock VerticalAlignment="Center" Text="Folder"/></StackPanel></Button><Button Name="Duplicate" ToolTip="Copy image   Ctrl+C" ><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M5 5 H14 V15 H5 Z M2 11 V2 H11" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock VerticalAlignment="Center" Text="Copy"/></StackPanel></Button><Border BorderBrush="#55565B" BorderThickness="0,0,1,0" Background="#17181B" Width="2" Height="19" Margin="6,0"/></StackPanel>
+   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Name="Options" ToolTip="Customise   Ctrl+comma" Width="33" Padding="3,0"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.25" Data="M1 4 H5 M8 4 H15 M1 12 H9 M12 12 H15 M5 2 H8 V6 H5 Z M9 10 H12 V14 H9 Z" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center"/></Button>
+    <Button Name="Sync" ToolTip="Link controls to your desktop wallpaper colour" ><StackPanel Orientation="Horizontal"><TextBlock VerticalAlignment="Center" Text="Sync"/></StackPanel></Button>
+    <Button Name="Mat" Width="96" ToolTip="Cycle image glow, graphite and black   B"/><Border BorderBrush="#55565B" BorderThickness="0,0,1,0" Background="#17181B" Width="2" Height="19" Margin="6,0"/><Button Name="Smaller" ToolTip="Zoom out   −" Width="32"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M2 8 H14" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button>
+    <Border Width="66" Background="{StaticResource glass}" BorderBrush="#141518" BorderThickness="1" Margin="2" Height="26"><TextBlock Name="Percent" FontFamily="Consolas" Foreground="{DynamicResource accent}" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center"/></Border><Button Name="Bigger" ToolTip="Zoom in   +" Width="32"><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M2 8 H14 M8 2 V14" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,0,0"/><TextBlock VerticalAlignment="Center" Text=""/></StackPanel></Button>
+    <Button Name="Real" ToolTip="Actual pixels   1" Width="43"><StackPanel Orientation="Horizontal"><TextBlock VerticalAlignment="Center" Text="1:1"/></StackPanel></Button>
+    <Button Name="FitView" ToolTip="Fit to window   0" Width="44"><StackPanel Orientation="Horizontal"><TextBlock VerticalAlignment="Center" Text="Fit"/></StackPanel></Button></StackPanel>
+   <StackPanel DockPanel.Dock="Left" Orientation="Horizontal"><Button Name="RevealFile" ToolTip="Show in folder" ><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M1 4 H6 L8 6 H14 V8 M1 4 V13 H13 L15 8 H4 L1 13" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock VerticalAlignment="Center" Text="Folder"/></StackPanel></Button>
+    <Button Name="Duplicate" ToolTip="Copy image   Ctrl+C" ><StackPanel Orientation="Horizontal"><Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" Data="M5 5 H14 V15 H5 Z M2 11 V2 H11" StrokeLineJoin="Round" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0"/><TextBlock VerticalAlignment="Center" Text="Copy"/></StackPanel></Button>
+    <Border BorderBrush="#55565B" BorderThickness="0,0,1,0" Background="#17181B" Width="2" Height="19" Margin="6,0"/></StackPanel>
    <TextBlock Name="Info" TextTrimming="CharacterEllipsis" Foreground="#DFE1E4" FontSize="12" Margin="6,0,6,0" FontFamily="Consolas" VerticalAlignment="Center"/>
+  </DockPanel>
+ </Border>
+ <Grid Name="StartPage" Grid.Row="1" Grid.RowSpan="3" Visibility="Collapsed">
+  <Grid.Background><RadialGradientBrush Center=".5,.42" GradientOrigin=".5,.42" RadiusX=".66" RadiusY=".82"><GradientStop Color="#242629"/><GradientStop Offset="1" Color="#101113"/></RadialGradientBrush></Grid.Background>
+  <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,26">
+   <Viewbox Width="122" Height="122">
+    <Grid Width="128" Height="128">
+     <Ellipse Stroke="#3D4044" Fill="#08090B" StrokeThickness="1"/>
+     <Ellipse Margin="4" Fill="{StaticResource plate}" Stroke="#777A80" StrokeThickness="1"/>
+     <Ellipse Margin="8" Fill="#101114" Stroke="#09090C" StrokeThickness="2"/>
+     <Ellipse Margin="12" Stroke="{DynamicResource edge}" StrokeThickness="2" StrokeDashArray="0.5,2.35"/>
+     <Canvas Name="Iris" Width="128" Height="128"/>
+     <Ellipse Margin="48" Fill="{StaticResource glass}" Stroke="#08090B" StrokeThickness="1"/>
+     <Ellipse Width="8" Height="5" Margin="0,0,9,11" Fill="{DynamicResource accent}" Opacity=".54"/>
+     <Path Data="M61 7 H67 L64 12Z" Fill="{DynamicResource accent}"/>
+    </Grid>
+   </Viewbox>
+   <TextBlock Text="S T I L L" FontFamily="Arial" FontWeight="Black" FontStyle="Italic" FontSize="28" Margin="0,15,0,6" HorizontalAlignment="Center"/>
+   <TextBlock Text="Drop images or a folder here" Foreground="{DynamicResource soft}" HorizontalAlignment="Center" FontSize="13"/>
+   <StackPanel Margin="0,24,0,0" Orientation="Horizontal" HorizontalAlignment="Center">
+    <Button Name="StartOpen" Width="108" Height="32" Tag="on" Content="Open image" ToolTip="Ctrl+O"/>
+    <Button Name="StartFolder" Width="108" Height="32" Content="Open folder" ToolTip="Ctrl+Shift+O"/>
+    <Button Name="StartPaste" Width="82" Height="32" Content="Paste" ToolTip="Ctrl+V"/>
+   </StackPanel>
+  </StackPanel>
+  <Border VerticalAlignment="Bottom" Background="{StaticResource plate}" BorderThickness="0,1,0,0" BorderBrush="Black" Height="39">
+   <DockPanel Margin="12,0">
+    <Button Name="StartOptions" DockPanel.Dock="Right" Content="Customise" ToolTip="Ctrl+comma"/>
+    <TextBlock Name="StartStatus" VerticalAlignment="Center" FontFamily="Consolas" Foreground="{DynamicResource soft}" TextTrimming="CharacterEllipsis" Text="Ready"/>
+   </DockPanel>
+  </Border>
+ </Grid>
+ <Grid Name="Sheet" Grid.Row="1" Grid.RowSpan="3" Visibility="Collapsed" Background="#141518">
+  <Grid.RowDefinitions><RowDefinition Height="43"/><RowDefinition/><RowDefinition Height="37"/></Grid.RowDefinitions>
+  <DockPanel Background="{StaticResource plate}">
+   <Button Name="SheetBack" Content="‹  Back" Margin="10,0,4,0" ToolTip="Esc"/>
+   <Button Name="SheetOpen" Content="Open folder" ToolTip="Ctrl+Shift+O"/>
+   <Button Name="SheetLarge" DockPanel.Dock="Right" Content="+" Width="30" Margin="1,0,10,0" ToolTip="Larger thumbnails"/>
+   <Button Name="SheetSmall" DockPanel.Dock="Right" Content="−" Width="30" ToolTip="Smaller thumbnails"/>
+   <Button Name="SheetSort" DockPanel.Dock="Right" Content="A → Z" Width="64" Margin="1,0,8,0" ToolTip="Reverse file order"/>
+   <Grid Margin="12,7"><TextBox Name="Find" Padding="9,0" Background="{StaticResource glass}" Foreground="{DynamicResource fg}" CaretBrush="{DynamicResource accent}" VerticalContentAlignment="Center" BorderBrush="#08090C"/>
+    <TextBlock Name="Hint" Margin="10,0" Text="Filter filenames" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="#919599"/>
+   </Grid>
+  </DockPanel>
+  <ScrollViewer Name="Shelf" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Padding="9,5">
+   <Canvas VerticalAlignment="Top" Name="Tiles" Background="Transparent" ClipToBounds="True"/>
+  </ScrollViewer>
+  <TextBlock Grid.Row="1" Name="EmptySheet" Foreground="{DynamicResource soft}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+  <DockPanel Grid.Row="2" Background="{StaticResource plate}">
+   <TextBlock DockPanel.Dock="Right" Name="SheetCount" Margin="14,0" VerticalAlignment="Center" FontFamily="Consolas" Foreground="{DynamicResource accent}"/>
+   <TextBlock Name="SheetInfo" Margin="14,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+  </DockPanel>
+ </Grid>
+
+</Grid>
+<Grid Name="Prefs" KeyboardNavigation.TabNavigation="Cycle" Visibility="Collapsed" Background="#15000000">
+ <Border HorizontalAlignment="Right" Width="358" BorderThickness="1,0,0,0" BorderBrush="#08090C" Background="{DynamicResource panel}" TextElement.FontFamily="Tahoma" TextElement.FontSize="12">
+  <DockPanel>
+   <DockPanel Height="40" DockPanel.Dock="Top" Background="{StaticResource plate}">
+    <TextBlock Text="Customise Still" FontWeight="Bold" Margin="14,0" VerticalAlignment="Center" FontSize="14"/>
+   </DockPanel>
+   <DockPanel DockPanel.Dock="Bottom" Height="47" Background="{StaticResource plate}" LastChildFill="False">
+    <Button Name="Defaults" Height="29" Content="Defaults" Margin="10,0,0,0"/>
+    <Button Name="Keep" DockPanel.Dock="Right" Height="29" Tag="go" Width="76" Content="Save" Margin="4,0,10,0"/>
+    <Button Name="Discard" DockPanel.Dock="Right" Height="29" Width="72" Content="Cancel"/>
+   </DockPanel>
+   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Name="SettingsRows" Margin="14,4,14,16"/>
+   </ScrollViewer>
   </DockPanel>
  </Border>
 </Grid>

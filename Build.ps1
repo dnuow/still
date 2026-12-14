@@ -12,7 +12,7 @@ try {
         '/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Xaml.dll',
         "/r:$framework\WPF\WindowsBase.dll","/r:$framework\WPF\PresentationCore.dll",
         "/r:$framework\WPF\PresentationFramework.dll",'/resource:Frame.xaml,Frame.xaml',
-        'Editor.cs','Viewer.cs')
+        'Editor.cs','Viewer.cs','DesktopAccent.cs','Library.cs','Options.cs','Inspect.cs')
     & $csc /out:bin\Still.exe @flags
     if ($LASTEXITCODE) { throw 'Release build failed' }
     Write-Host "Built $out\Still.exe"

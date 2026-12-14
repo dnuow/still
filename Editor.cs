@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -18,7 +18,7 @@ using Brush=System.Windows.Media.Brush;
 
 [assembly:AssemblyTitle("Still")]
 [assembly:AssemblyDescription("Still image viewer")]
-[assembly:AssemblyVersion("1.0.0.0")]
+[assembly:AssemblyVersion("1.1.0.0")]
 internal sealed partial class Frame {
     Window win;
     Canvas board;
@@ -41,7 +41,10 @@ internal sealed partial class Frame {
     Button B(string id){return N<Button>(id);}
     void Text(string id,string s){N<TextBlock>(id).Text=s;}
     void Mark(string id,bool on){B(id).Tag=on?"on":"";}
-    void Note(string s){Text("Message",s);if(viewing)Text("Info",s);}
+    void Note(string s){
+        Text("Message",s);
+        if(viewing)Text(gallery?"SheetInfo":original==null?"StartStatus":"Info",s);
+    }
     void Safe(Action act) {
         try{act();}catch(Exception ex){Note(ex.Message);}
     }
@@ -50,14 +53,7 @@ internal sealed partial class Frame {
     static Color Mix(Color a,Color b,double f){return Color.FromRgb((byte)(a.R*(1-f)+b.R*f),(byte)(a.G*(1-f)+b.G*f),(byte)(a.B*(1-f)+b.B*f));}
     void Colour(string k, Color c){var b=new SolidColorBrush(c);b.Freeze();win.Resources[k]=b;}
     void Palette(){
-        string hex="#a2cbee";
-        try{
-            var css=File.ReadAllText(Path.Combine(PaletteFolder,"desktop.css"));
-            var m=System.Text.RegularExpressions.Regex.Match(css,@"--mint-desktop:\s*(#[0-9A-Fa-f]{6})");
-            if(sync && m.Success)hex=m.Groups[1].Value;
-        }catch(IOException){}
-        accent=Hex(hex);
-        Color tone=Color.FromRgb((byte)Math.Max(0,accent.R*2-252),(byte)Math.Max(0,accent.G*2-252),(byte)Math.Max(0,accent.B*2-252));
+        accent=Hex(sync&&desktop!=null?desktop:custom);
         deep=Hex("#101114");
         Colour("accent",accent); Colour("fg",Mix(accent,Colors.White,.79)); Colour("deep",deep);
         Colour("soft",Mix(accent,Hex("#b9bebe"),.63));Colour("panel",Hex("#242529"));
@@ -79,16 +75,21 @@ internal sealed partial class Frame {
         board.LostMouseCapture+=delegate{drag=false;Draw();};
         board.MouseWheel+=Wheel;
         SetupViewer();win.PreviewKeyDown+=KeyDown;
-        win.Activated+=delegate{Palette();};
+
         win.Drop+=delegate(object o,DragEventArgs e){
             var list=e.Data.GetData(DataFormats.FileDrop) as string[];
-            if(list!=null && list.Length>0)Safe(()=>{Load(list[0]);ShowView();});
+            if(list!=null && list.Length>0)Safe(()=>OpenPaths(list));
         };
         Click("Min",()=>win.WindowState=WindowState.Minimized);
         Click("Max",()=>win.WindowState=win.WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized);
         Click("Quit",()=>win.Close());
         Click("Open",()=>OpenFile());
-        Click("Reset",()=>{turn=0;source=original;picture.Source=source;kept=Full;beforeWall="Free";Choose("Free");});
+        Click("Native",()=>N<TextBox>("ResizeWidth").Clear());
+        N<TextBox>("ResizeWidth").TextChanged+=delegate{
+            N<TextBlock>("WidthHint").Visibility=Vis(N<TextBox>("ResizeWidth").Text.Length==0);
+            UpdateDimensions();
+        };
+        Click("Reset",()=>{N<TextBox>("ResizeWidth").Clear();turn=0;source=original;picture.Source=source;kept=Full;beforeWall="Free";Choose("Free");});
         Click("TurnL",()=>Rotate(3));Click("TurnR",()=>Rotate(1));
         Click("CropTab",()=>Mode(false));Click("WallTab",()=>Mode(true));
         Click("Fit",()=>{fit=true;Choose(preset);});Click("Fill",()=>{fit=false;Choose(preset);});
@@ -100,16 +101,14 @@ internal sealed partial class Frame {
         Text("ScreenInfo","Primary resolution  ·  All monitors");
     }
     bool OpenFile(){
-        var dlg=new OpenFileDialog{Title="Open image",Filter="Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.heic;*.avif;*.jfif|All files|*.*"};
+        var dlg=new OpenFileDialog{Multiselect=true,Title="Open image",Filter="Pictures|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.heic;*.avif;*.jfif|All files|*.*"};
         if((win.IsVisible?dlg.ShowDialog(win):dlg.ShowDialog())!=true)return false;
-        Load(dlg.FileName);return true;
+        OpenPaths(dlg.FileNames,!viewing);return true;
     }
     Rect Full{get{return new Rect(0,0,source.PixelWidth,source.PixelHeight);}}
-    static BitmapSource Decode(string path){
-        BitmapSource img;
-        using(var fileStream=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
-            var dec=BitmapDecoder.Create(fileStream,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
-            if(dec.Frames.Count==0)throw new NotSupportedException("No image in this file.");
+    static BitmapSource Decode(string path,int edge=0){
+        using(var input=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
+            var dec=BitmapDecoder.Create(input,BitmapCreateOptions.DelayCreation|BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnDemand);
             var f=dec.Frames[0];
             if((long)f.PixelWidth*f.PixelHeight>150000000)throw new NotSupportedException("This image is too large for Still.");
             int orientation=1;
@@ -117,26 +116,34 @@ internal sealed partial class Frame {
                 var md=f.Metadata as BitmapMetadata;
                 if(md!=null)orientation=Convert.ToInt32(md.GetQuery("/app1/ifd/{ushort=274}")??md.GetQuery("/ifd/{ushort=274}")??1);
             }catch(Exception){}
-            img=f;
+            BitmapSource img;
+            if(edge>0){
+                int w=f.PixelWidth,h=f.PixelHeight;
+                input.Position=0;
+                var bmp=new BitmapImage();
+                bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.StreamSource=input;
+                if(w>=h)bmp.DecodePixelWidth=Math.Min(w,edge);else bmp.DecodePixelHeight=Math.Min(h,edge);
+                bmp.EndInit();img=bmp;
+            }else img=new WriteableBitmap(f);
             if(orientation>=2&&orientation<=8){
                 var t=new TransformGroup();
                 if(orientation==2||orientation==4||orientation==5||orientation==7)t.Children.Add(new ScaleTransform(-1,1));
                 t.Children.Add(new RotateTransform(orientation==3||orientation==4?180:orientation==6||orientation==7?90:orientation==5||orientation==8?270:0));
                 img=new TransformedBitmap(img,t);
             }
-            img.Freeze();
+            img.Freeze();return img;
         }
-        return img;
     }
-    void Load(string name,BitmapSource ready=null){
+    void Load(string name,BitmapSource ready=null,bool memory=false){
         string path=Path.GetFullPath(name);
         var decoded=ready??Decode(path);
+        pasted=memory;
+        B("RevealFile").IsEnabled=B("Reveal").IsEnabled=B("CopyPath").IsEnabled=!memory;
         file=path;original=source=decoded;turn=0;wall=false;fit=false;preset="Free";
         Text("FileName",Path.GetFileName(file));win.Title="Still — "+Path.GetFileName(file);
         picture.Source=source;
-        var small=new TransformedBitmap(source,new ScaleTransform(Math.Min(1,84.0/source.PixelWidth),Math.Min(1,84.0/source.PixelWidth)));
-        small.Freeze();N<Image>("Backdrop").Source=small;
-        selection=kept=Full;beforeWall="Free";Mode(false);Choose("Free");
+        N<Image>("Backdrop").Source=null;
+        selection=kept=Full;beforeWall="Free";N<TextBox>("ResizeWidth").Clear();Mode(false);Choose("Free");
         NewPicture();
     }
     void Rotate(int amount){
@@ -154,7 +161,8 @@ internal sealed partial class Frame {
         Mark("WallTab",wall);Mark("CropTab",!wall);
         N<StackPanel>("WallPanel").Visibility=wall?Visibility.Visible:Visibility.Collapsed;
         N<StackPanel>("CropPanel").Visibility=wall?Visibility.Collapsed:Visibility.Visible;
-        Text("Heading",wall?"Desktop":"Crop image");
+        N<DockPanel>("Sizing").Visibility=Vis(!wall);
+        Text("Heading",wall?"Desktop":"Crop and resize");
         B("Save").Content=wall?"Set as wallpaper":"Save a copy";
         B("Save").ToolTip=wall?"Apply the preview to your Windows desktop":"Save this crop as a new file  ·  Ctrl+S";
         if(wall)Choose(preset);
@@ -227,7 +235,25 @@ internal sealed partial class Frame {
             lines.Children.Add(new LineGeometry(new Point(frame.Left,yy),new Point(frame.Right,yy)));
         }
         N<Shape.Path>("Thirds").Data=lines;
-        Text("OutputInfo",wall?sw+" × "+sh+" px":Crop.Width+" × "+Crop.Height+" px");
+        UpdateDimensions();
+    }
+    const string ResizeError="Check output size";
+    bool Dimensions(out int width,out int height){
+        var area=Crop;
+        width=area.Width;height=area.Height;
+        string setting=N<TextBox>("ResizeWidth").Text.Trim();
+        if(setting.Length==0)return true;
+        if(!int.TryParse(setting,out width)||width<1||width>32768)return false;
+        double h=Math.Round((double)area.Height*width/area.Width);
+        if(h>32768||h*width>100000000)return false;
+        height=Math.Max(1,(int)h);return true;
+    }
+    void UpdateDimensions(){
+        if(source==null)return;
+        int w=sw,h=sh;
+        var valid=wall||Dimensions(out w,out h);
+        B("Save").IsEnabled=B("CopyImage").IsEnabled=valid;
+        Text("OutputInfo",valid?w+" × "+h+" px":ResizeError);
     }
     static double Clamp(double v,double a,double b){return Math.Max(a,Math.Min(b,v));}
     Point InImage(Point pt){return new Point(Clamp((pt.X-display.X)/zoom,0,Full.Width),Clamp((pt.Y-display.Y)/zoom,0,Full.Height));}
@@ -281,7 +307,15 @@ internal sealed partial class Frame {
         Draw();
     }
     void KeyDown(object sender,KeyEventArgs e){
-        if(viewing){Safe(()=>ViewKey(e));return;}
+        if(viewing){
+            Safe(()=>{if(LibraryKey(e))e.Handled=true;else if(!optionsOpen&&!gallery&&original!=null)ViewKey(e);});
+            return;
+        }
+        if(N<TextBox>("ResizeWidth").IsKeyboardFocused){
+            if(e.Key==Key.Enter||e.Key==Key.Escape){board.Focus();e.Handled=true;}
+            else if(e.Key==Key.S&&Keyboard.Modifiers==ModifierKeys.Control){Safe(Save);e.Handled=true;}
+            return;
+        }
         if(e.Key==Key.Escape){if(drag){selection=start;drag=false;board.ReleaseMouseCapture();Draw();}else ShowView();e.Handled=true;return;}
         bool ctrl=(Keyboard.Modifiers&ModifierKeys.Control)!=0;
         if(e.Key==Key.C&&ctrl)Safe(()=>ClipboardCopy());
@@ -299,7 +333,16 @@ internal sealed partial class Frame {
     void ClipboardCopy(){Clipboard.SetImage(Output());Note("Image copied.");}
     BitmapSource Output(){
         var crop=new CroppedBitmap(source,Crop);
-        if(!wall)return crop;
+        if(!wall){
+            int w,h;
+            if(!Dimensions(out w,out h))throw new InvalidOperationException(ResizeError);
+            if(w==crop.PixelWidth&&h==crop.PixelHeight)return crop;
+            var drawing=new DrawingVisual();
+            RenderOptions.SetBitmapScalingMode(drawing,BitmapScalingMode.HighQuality);
+            using(var ctx=drawing.RenderOpen())ctx.DrawImage(crop,new Rect(0,0,w,h));
+            var resized=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+            resized.Render(drawing);resized.Freeze();return resized;
+        }
         var v=new DrawingVisual();
         RenderOptions.SetBitmapScalingMode(v,BitmapScalingMode.HighQuality);
         using(var ctx=v.RenderOpen()){
@@ -324,7 +367,16 @@ internal sealed partial class Frame {
             File.Move(temp,dest);
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
+    void Export(){
+        var dlg=new SaveFileDialog{Title="Save a copy",Filter="PNG image|*.png|JPEG image|*.jpg",AddExtension=true,
+            InitialDirectory=pasted?Environment.GetFolderPath(Environment.SpecialFolder.MyPictures):Path.GetDirectoryName(file),
+            FileName=Path.GetFileNameWithoutExtension(file)+" - copy",OverwritePrompt=false};
+        if(dlg.ShowDialog(win)!=true)return;
+        if(File.Exists(dlg.FileName)){Note("Choose a new filename to keep the original.");return;}
+        Encode(dlg.FileName,original);Note("Saved  ·  "+Path.GetFileName(dlg.FileName));
+    }
     void Save(){
+        if(!B("Save").IsEnabled){Note(ResizeError);return;}
         if(wall){
             Directory.CreateDirectory(root);
             var dest=Path.Combine(root,"Wallpaper-"+Guid.NewGuid().ToString("N")+".jpg");
@@ -333,7 +385,7 @@ internal sealed partial class Frame {
             Note("Desktop wallpaper applied.");
         }else{
             var dlg=new SaveFileDialog{Title="Save a cropped copy",Filter="PNG image|*.png|JPEG image|*.jpg",AddExtension=true,
-                InitialDirectory=Path.GetDirectoryName(file),FileName=Path.GetFileNameWithoutExtension(file)+" - crop",OverwritePrompt=false};
+                InitialDirectory=pasted?Environment.GetFolderPath(Environment.SpecialFolder.MyPictures):Path.GetDirectoryName(file),FileName=Path.GetFileNameWithoutExtension(file)+" - crop",OverwritePrompt=false};
             if(dlg.ShowDialog(win)!=true)return;
             if(File.Exists(dlg.FileName)||string.Equals(dlg.FileName,file,StringComparison.OrdinalIgnoreCase)){
                 Note("That file already exists. Choose a new filename.");return;
@@ -355,9 +407,8 @@ internal sealed partial class Frame {
             if(test){tool.CheckBuild();return 0;}
 #endif
             bool editor=args.Length==2&&args[0]=="--edit";
-            if(args.Length>0)tool.Load(args[editor?1:0]);
-            else if(!tool.OpenFile())return 0;
-            if(!editor)tool.ShowView();
+            tool.BeginHome();
+            if(args.Length>0)tool.OpenPaths(editor?new[]{args[1]}:args,editor);
             tool.win.Closed+=delegate{app.Shutdown();};
             return app.Run(tool.win);
         }catch(Exception e){
