@@ -218,7 +218,7 @@ partial class Still:Form {
             Invalidate();return;
         }
         switch(k){
-        case Keys.Escape:if(sliding)StopSlide();else if(inspect)inspect=false;else if(reference!=null)Compare();else if(full)Fullscreen();else Close();break;
+        case Keys.Escape:if(sliding)StopSlide();else if(inspect)inspect=false;else if(reference!=null)Compare();else if(full)Fullscreen();else LeavePhoto();break;
         case Keys.Left:case Keys.PageUp:Next(-1);break;
         case Keys.Right:case Keys.PageDown:Next(1);break;
         case Keys.Home:Request(names,0);break;case Keys.End:Request(names,names.Length-1);break;

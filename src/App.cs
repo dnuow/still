@@ -255,7 +255,11 @@ partial class Still:Form {
         if(n<0||n>=names.Length){if(sliding)Play();return;}
         Request(names,n);
     }
+    string[] backSheet;
+    string backFolder="";
     void ShowPhoto(Bitmap b,string path,string[] list,int n,bool memory){
+        if(gallery){backSheet=sheet;backFolder=folder;}
+        else if(photo==null){backSheet=null;backFolder="";}
         FreeArt();StopGif();DoubleBuffered=true;
         LeaveEdit(true);
         if(gallery){ClearPicks();sheet=filtered=new string[0];painted.Clear();ClearThumbs();}
@@ -267,6 +271,22 @@ partial class Still:Form {
         bytes=0;if(!memory)try{bytes=new FileInfo(path).Length;}catch(IOException){}
         if(!memory&&On("history"))AddRecent(path);
         Fit();Invalidate();
+    }
+    void LeavePhoto(){
+        string[] prevSheet=backSheet;string prevFolder=backFolder;
+        backSheet=null;backFolder="";
+        StopSlide();inspect=false;
+        ReleasePictures();
+        photo=null;reference=null;glow=null;edit=null;
+        file="";names=new string[0];current=0;pasted=false;bytes=0;
+        if(prevSheet!=null&&prevSheet.Length>0){
+            Text="Still — "+prevFolder;
+            Sheet(prevSheet,prevFolder);
+        }else{
+            Text="Still";
+            ReleaseStartBuffer();
+            Invalidate();
+        }
     }
     void ReleasePictures(){
         StopGif();
