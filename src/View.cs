@@ -69,10 +69,14 @@ partial class Still:Form {
             var left=new Rectangle(0,screen.Y,x,screen.Height);
             var keep=g.Save();g.SetClip(left,CombineMode.Intersect);Box(left,ink);
             other=Inside(reference,picture);g.DrawImage(reference,other);
-            var label=new Rectangle(10,screen.Y+10,Math.Max(1,Math.Min(x-20,280)),25);Well(label);Label("A   "+refTitle,Rectangle.Inflate(label,-6,0),accent);
-            g.Restore(keep);Line(x,screen.Y,x,screen.Bottom,accent);
-            Button(new Rectangle(x-8,Center.Y-22,16,44),"Ⅱ",()=>{},true);
-            hits.RemoveAt(hits.Count-1);
+            g.Restore(keep);
+            int aWidth=Math.Min(x-24,258),bWidth=Math.Min(W-x-24,258);
+            if(aWidth>=34)CompareLabel(new Rectangle(12,screen.Y+12,aWidth,27),"A",refTitle);
+            if(bWidth>=34)CompareLabel(new Rectangle(W-bWidth-12,screen.Y+12,bWidth,27),"B",Path.GetFileName(file));
+            Line(x-1,screen.Y,x-1,screen.Bottom,ink);Line(x,screen.Y,x,screen.Bottom,signal);
+            var handle=new Rectangle(x-9,Center.Y-25,19,50);
+            Plate(handle,true);Edge(handle,signal);
+            for(int i=-1;i<=1;i++)Seam(x-1+i*4,Center.Y-8,16);
         }
         if(inspect&&screen.Contains(mouse)){
             var val=Pixel(mouse);
@@ -83,6 +87,11 @@ partial class Still:Form {
             }
         }
         g.Restore(saved);
+    }
+    void CompareLabel(Rectangle area,string tag,string name){
+        Well(area);var badge=new Rectangle(area.X+2,area.Y+2,26,23);
+        Display(badge);DisplayText(badge,tag,dial);
+        Label(name,new Rectangle(area.X+35,area.Y,area.Width-41,area.Height),light);
     }
     string Pixel(Point p){
         bool left=reference!=null&&p.X<(int)(W*split);

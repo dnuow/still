@@ -30,7 +30,7 @@ partial class Still:Form {
         cols=Math.Max(1,(W-28)/Number("tiles"));rowOffset=selectedIndex/cols;
     }
     void ReleaseStartBuffer(){
-        if(photo!=null||gallery||settings||!DoubleBuffered)return;
+        if(photo!=null||gallery||settings||guide||!DoubleBuffered)return;
         DoubleBuffered=false;
         BufferedGraphicsManager.Current.Invalidate();
     }
@@ -69,21 +69,27 @@ partial class Still:Form {
     int visibleTiles;
     void Thumb(string path,Rectangle rect,bool active,Action select,bool caption,int index=-1){
         painted.Add(path);
-        Box(rect,active?Mix(ink,accent,19):rect.Contains(mouse)?Rgb(0x34363a):Rgb(0x111215));
-        Edge(rect,active?accent:Rgb(0x35373a));
+        bool chosen=caption&&picks.Contains(path),hover=rect.Contains(mouse);
+        Box(rect,active||chosen?Mix(ink,signal,17):hover?Rgb(0x33363a):Rgb(0x101114));
+        Edge(rect,active||hover?signal:Rgb(0x34363a));
         var area=Rectangle.Inflate(rect,-5,-5);
-        if(caption)area.Height-=22;
+        if(caption)area.Height-=23;else area=Rectangle.Inflate(rect,-3,-5);
         Bitmap source;
         if(!thumbs.TryGetValue(path,out source))QueueThumb(path);
         else if(source!=null)g.DrawImage(source,Inside(source,area));
         else Label(Path.GetExtension(path),area,muted,small,1);
         if(caption){
-            var band=new Rectangle(rect.X+1,rect.Bottom-26,rect.Width-2,25);
-            Shade(band,active?Mix(ink,accent,25):Rgb(0x2b2d31),active?Mix(ink,accent,13):Rgb(0x1b1c20));
-            Line(band.Left,band.Top,band.Right-1,band.Top,active?accent:Rgb(0x414347));
-            Label(Path.GetFileName(path),Rectangle.Inflate(band,-6,0),active?accent:light,font,1);
+            var band=new Rectangle(rect.X+1,rect.Bottom-27,rect.Width-2,26);
+            Box(band,chosen?Mix(ink,signal,22):active?Mix(ink,signal,16):hover?Rgb(0x36393e):Rgb(0x232529));
+            Line(band.Left,band.Top,band.Right-1,band.Top,active?signal:Rgb(0x414347));
+            int digits=band.Width>=146?39:0;
+            if(digits>0){
+                Label((index+1).ToString("000"),new Rectangle(band.X+3,band.Y,digits-4,band.Height),chosen||active?signal:muted,micro,1);
+                Line(band.X+digits,band.Top+6,band.X+digits,band.Bottom-7,chosen?Mix(ink,signal,43):Rgb(0x484b50));
+            }
+            Label(Path.GetFileName(path),new Rectangle(band.X+digits+7,band.Y,band.Width-digits-12,band.Height),light,font);
         }else if(active){
-            Box(new Rectangle(rect.Left+1,rect.Bottom-4,rect.Width-2,3),accent);
+            Box(new Rectangle(rect.Left+1,rect.Bottom-4,rect.Width-2,3),signal);
         }
         Hot(rect,select,path);
         if(caption&&(selecting||picks.Contains(path)||rect.Contains(mouse))){
@@ -103,13 +109,17 @@ partial class Still:Form {
         painted.Clear();visibleTiles=count;
         if(railFirst<0)railFirst=Math.Max(0,current-count/2);
         railFirst=Math.Min(railFirst,Math.Max(0,names.Length-count));
-        Box(rail,ink);
-        Button(new Rectangle(6,rail.Y+7,21,rail.Height-14),"‹",()=>ScrollRail(-count));
-        Button(new Rectangle(W-27,rail.Y+7,21,rail.Height-14),"›",()=>ScrollRail(count));
+        Shade(rail,Rgb(0x0c0d0f),Rgb(0x1b1c20));
+        Button(new Rectangle(7,rail.Y+7,21,rail.Height-14),"",()=>ScrollRail(-count),false,"Previous thumbnails","prev");
+        Button(new Rectangle(W-28,rail.Y+7,21,rail.Height-14),"",()=>ScrollRail(count),false,"Next thumbnails","next");
+        int span=W-66,offset=names.Length<count?(span-names.Length*w)/2:0;
         for(int i=0;i<count&&i+railFirst<names.Length;i++){
             int n=i+railFirst;
-            Thumb(names[n],new Rectangle(33+i*w,rail.Y+6,w-4,rail.Height-12),n==current,()=>Request(names,n),false);
+            int x=offset+(names.Length<count?i*w:i*span/count);
+            int cell=names.Length<count?w:(i+1)*span/count-i*span/count;
+            Thumb(names[n],new Rectangle(35+x,rail.Y+6,cell-4,rail.Height-12),n==current,()=>Request(names,n),false);
         }
+        Line(0,rail.Bottom-1,W,rail.Bottom-1,ink);
     }
     void ScrollRail(int d){railFirst=Math.Max(0,railFirst+d);tileVersion++;Invalidate();}
     int scrollGrab=-1,scrollTravel,scrollMax;
@@ -122,7 +132,7 @@ partial class Still:Form {
         TitleBar();Plate(new Rectangle(0,32,W,42));barY=39;
         int x=Key(9,59,"Back",LeaveSheet);
         x=Key(x,99,"Open folder",()=>Pick(true),"open");
-        x=Key(x,93,"Favourites",Faves,"star");x=Key(x,69,"Recent",Recent);
+        x=Key(x,93,"Favourites",Faves,"star");x=Key(x,79,"Recent",Recent,"clock");
         var bar=new Rectangle(x+8,39,W-x-168,27);Well(bar);
         Glyph("search",bar.X+8,bar.Y+5,filter==""?muted:accent);
         Label(filter.Length==0?"Type to find images":filter+"|",new Rectangle(bar.X+32,bar.Y,bar.Width-65,27),filter==""?muted:light);
@@ -135,7 +145,16 @@ partial class Still:Form {
         int w=(W-26)/cols;
         int max=Math.Max(0,(filtered.Length+cols-1)/cols-rows);
         rowOffset=Math.Max(0,Math.Min(max,rowOffset));painted.Clear();visibleTiles=cols*rows;
-        if(filtered.Length==0)Label(filter==""?"No images here":"No matching filenames",new Rectangle(0,100,W,H-200),muted,null,1);
+        if(filtered.Length==0){
+            bool search=filter!="",stars=folder=="Favourites",history=folder=="Recent pictures";
+            string title=search?"No matching filenames":stars?"No favourites yet":history?"No recent images":"No images here";
+            string hintText=search?"Try a shorter search or clear the filter.":stars?"Press F while viewing a picture to save it here.":history&&!On("history")?"Recent history is off. Enable it in Browsing.":"Choose a folder containing pictures.";
+            Label(title,new Rectangle(0,H/2-56,W,33),light,heading,1);
+            Label(hintText,new Rectangle(0,H/2-19,W,25),muted,font,1);
+            if(search)Primary(new Rectangle(W/2-72,H/2+20,144,32),"Clear filter",()=>{filter="";Filter();});
+            else if(history&&!On("history"))Primary(new Rectangle(W/2-72,H/2+20,144,32),"Browsing settings",()=>{tab=1;Options();});
+            else Primary(new Rectangle(W/2-72,H/2+20,144,32),"Open folder",()=>Pick(true));
+        }
         for(int k=0;k<cols*rows&&k+rowOffset*cols<filtered.Length;k++){
             int n=k+rowOffset*cols;
             Thumb(filtered[n],new Rectangle(10+k%cols*w,82+k/cols*height,w-6,height-6),selectedIndex==n,()=>TileClick(n,ModifierKeys),true,n);

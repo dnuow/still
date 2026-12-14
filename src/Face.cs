@@ -43,16 +43,16 @@ partial class Still:Form {
         using(var brush=new LinearGradientBrush(r,a,b,90f))g.FillRectangle(brush,r);
     }
     void Plate(Rectangle r,bool key=false){
-        var tint=On("tint")?accent:Rgb(0xb1b5bc);
+        var tint=On("tint")?accent:Rgb(0xbabec5);
         if(!key){
-            Shade(r,Mix(ink,tint,26),Mix(ink,tint,12));
+            Shade(r,Mix(ink,tint,23),Mix(ink,tint,13));
             Line(r.X,r.Y,r.Right-1,r.Y,Mix(ink,tint,41));
             Line(r.X,r.Bottom-1,r.Right-1,r.Bottom-1,ink);
             return;
         }
         int mid=r.Height*4/9;
-        Shade(new Rectangle(r.X,r.Y,r.Width,mid+1),Mix(ink,tint,55),Mix(ink,tint,35));
-        Shade(new Rectangle(r.X,r.Y+mid,r.Width,r.Height-mid),Mix(ink,tint,29),Mix(ink,tint,22));
+        Shade(new Rectangle(r.X,r.Y,r.Width,mid+1),Mix(ink,tint,58),Mix(ink,tint,40));
+        Shade(new Rectangle(r.X,r.Y+mid,r.Width,r.Height-mid),Mix(ink,tint,32),Mix(ink,tint,23));
         Line(r.X+1,r.Y+1,r.Right-2,r.Y+1,Mix(ink,tint,78));
         Line(r.X+1,r.Y+2,r.X+1,r.Bottom-3,Mix(ink,tint,43));
         Line(r.X+1,r.Bottom-2,r.Right-2,r.Bottom-2,Rgb(0x191a1d));
@@ -64,27 +64,31 @@ partial class Still:Form {
         bool pressed=over&&(MouseButtons&MouseButtons.Left)!=0;
         if(on||pressed){
             Shade(r,Mix(ink,accent,8),Mix(ink,accent,23));
-            Line(r.Left+3,r.Bottom-3,r.Right-4,r.Bottom-3,accent);
+            Line(r.Left+r.Width/4,r.Bottom-3,r.Right-1-r.Width/4,r.Bottom-3,signal);
         }else{
             Plate(r,true);
             if(over)using(var brush=new SolidBrush(Color.FromArgb(48,icon=="exit"?Color.IndianRed:accent)))
                 g.FillRectangle(brush,Rectangle.Inflate(r,-1,-1));
         }
         Edge(r,over?accent:Rgb(0x08090b));
-        Color c=action==null?Rgb(0x989ba1):on?accent:light;
+        Color c=action==null?Rgb(0x989ba1):on?signal:light;
         int shift=0;
         if(icon.Length>0){
-            int x=text.Length==0?r.X+(r.Width-16)/2:r.X+8;
-            Glyph(icon,x,r.Y+(r.Height-16)/2,c);
-            if(text.Length>0)shift=19;
+            int tw=text.Length==0?0:TextRenderer.MeasureText(g,text,font,new Size(512,40),TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width;
+            int pad=tw==0?0:5;
+            int left=Math.Max(4,(r.Width-16-pad-tw)/2);
+            Glyph(icon,r.X+left,r.Y+(r.Height-16)/2,c);
+            if(tw>0)shift=left+16+pad;
         }
-        Label(text,new Rectangle(r.X+shift,r.Y,r.Width-shift,r.Height),c,null,1);
+        if(text.Length>0)Label(text,new Rectangle(r.X+shift,r.Y+(pressed?1:0),r.Width-shift-2,r.Height),c,null,shift==0?1:0);
         if(action!=null)Hot(r,action,tip);
     }
     void Glyph(string name,int x,int y,Color c){
         var state=g.Save();g.TranslateTransform(x,y);g.SmoothingMode=SmoothingMode.AntiAlias;
         using(var p=new Pen(c,1.25f)){
             switch(name){
+            case "clock":g.DrawEllipse(p,1,1,14,14);g.DrawLines(p,new[]{new Point(8,4),new Point(8,8),new Point(12,10)});break;
+            case "prev":case "next":if(name=="next"){g.TranslateTransform(16,0);g.ScaleTransform(-1,1);}g.DrawLines(p,new[]{new Point(11,2),new Point(5,8),new Point(11,14)});break;
             case "search":g.DrawEllipse(p,2,2,9,9);g.DrawLine(p,10,10,15,15);break;
             case "play":g.DrawPolygon(p,new[]{new Point(4,2),new Point(14,8),new Point(4,14)});break;
             case "pause":g.DrawRectangle(p,3,3,3,10);g.DrawRectangle(p,10,3,3,10);break;
@@ -97,7 +101,7 @@ partial class Still:Form {
             case "full":for(int i=0;i<4;i++){g.DrawLines(p,new[]{new Point(2,6),new Point(2,2),new Point(6,2)});g.TranslateTransform(16,0);g.RotateTransform(90);}break;
             case "copy":g.DrawRectangle(p,5,5,9,10);g.DrawLines(p,new[]{new Point(3,11),new Point(2,11),new Point(2,2),new Point(11,2),new Point(11,3)});break;
             case "settings":g.DrawLine(p,1,5,15,5);g.DrawLine(p,1,11,15,11);g.DrawRectangle(p,4,3,2,4);g.DrawRectangle(p,10,9,2,4);break;
-            case "rotate":g.DrawArc(p,2,2,12,12,30,289);g.DrawLines(p,new[]{new Point(9,5),new Point(14,5),new Point(14,0)});break;
+            case "rotateL":case "rotate":if(name=="rotateL"){g.TranslateTransform(16,0);g.ScaleTransform(-1,1);}g.DrawArc(p,2,2,12,12,30,289);g.DrawLines(p,new[]{new Point(9,5),new Point(14,5),new Point(14,0)});break;
             case "star":g.DrawPolygon(p,Enumerable.Range(0,10).Select(i=>new PointF(8+(i%2==0?7:3)* (float)Math.Sin(i*Math.PI/5),8-(i%2==0?7:3)*(float)Math.Cos(i*Math.PI/5))).ToArray());break;
             case "exit":g.DrawLine(p,3,3,13,13);g.DrawLine(p,13,3,3,13);break;
             case "max":g.DrawRectangle(p,3,3,10,10);g.DrawLine(p,3,5,13,5);break;
@@ -120,11 +124,12 @@ partial class Still:Form {
         Label("S T I L L",new Rectangle(41,0,99,32),light,brand);
         Line(127,8,127,24,ink);Line(128,8,128,24,Rgb(0x494b50));
         string mode=settings?"SETTINGS":gallery?"GALLERY":editing?(wallMode?"DESKTOP":"EDITOR"):reference!=null?"COMPARE":photo!=null?"VIEWER":"READY";
-        Label(mode,new Rectangle(141,0,79,32),accent,mono);
+        Pilot(141,13,true);Label(mode,new Rectangle(158,0,78,32),signal,micro);
         string path=gallery?folder:photo==null?"":pasted?"Clipboard":Path.GetDirectoryName(file);
         if(!String.IsNullOrEmpty(path)){
             string leaf=Path.GetFileName(path);
-            Label(leaf==""?path:leaf,new Rectangle(225,0,W-407,32),muted);
+            Seam(236,10,12);
+            Label(leaf==""?path:leaf,new Rectangle(252,0,W-433,32),muted);
         }
         Button(new Rectangle(W-154,4,32,24),"",Options,settings,"Customise   F2","settings");
         Button(new Rectangle(W-110,3,32,26),"",()=>WindowState=FormWindowState.Minimized,false,"Minimise","min");
@@ -141,7 +146,7 @@ partial class Still:Form {
         int x=Key(10,68,"Open",()=>Pick(false),"open","Open pictures   Ctrl+O");
         x=Key(x,W>=950?84:32,W>=950?"Gallery":"",()=>ShowFolder(),"grid","Browse folder   Tab");
         x=Key(x,63,"Strip",ToggleStrip,"film","Thumbnail strip   G",ShowStrip);
-        x=Key(x+10,33,"",names.Length>1?(Action)(()=>Next(-1)):null,"left","Previous");
+        Seam(x+4,barY+4,19);x=Key(x+12,33,"",names.Length>1?(Action)(()=>Next(-1)):null,"left","Previous");
         x=Key(x,33,"",names.Length>1?(Action)(()=>Next(1)):null,"right","Next");
         int y=W-46;
         Key(y,36,"",Fullscreen,"full","Full screen   F11");
@@ -149,11 +154,13 @@ partial class Still:Form {
         if(On("crop"))Key(y-=72,69,"Edit",()=>Editor(false),"crop","Crop, resize and adjust   C");
         if(On("rotate"))Key(y-=36,33,"",()=>Rotate(false),"rotate","Rotate right   R");
         if(On("compare"))Key(y-=41,38,"A/B",Compare,"","Compare   A",reference!=null);
-        var slot=new Rectangle(x+7,barY,y-x-16,27);Well(slot);
+        var slot=new Rectangle(x+7,barY-1,y-x-16,29);Well(slot);
+        int countWidth=names.Length<1000?94:114;
+        var countBox=new Rectangle(slot.Right-countWidth,slot.Y,countWidth,slot.Height);
+        Display(countBox);
         if(!pasted)Hot(slot,Reveal,file+"   ·   Show in Explorer");
-        Line(slot.Right-96,slot.Y+6,slot.Right-96,slot.Bottom-7,Rgb(0x3b3d40));
-        Label(Path.GetFileName(file),new Rectangle(slot.X+9,barY,slot.Width-101,27),light);
-        Label((current+1).ToString("000")+" / "+names.Length.ToString("000"),new Rectangle(slot.Right-92,barY,83,27),accent,mono,2);
+        Label(Path.GetFileName(file),new Rectangle(slot.X+10,barY,slot.Width-countWidth-16,27),light);
+        DisplayText(countBox,(current+1).ToString("000")+" / "+names.Length.ToString("000"),dial);
         Plate(new Rectangle(0,H-bottom,W,bottom));barY=H-(bottom+27)/2;
         x=10;
         if(On("folder"))x=Key(x,72,"Folder",Reveal,"open","Show in Explorer");
@@ -161,37 +168,23 @@ partial class Still:Form {
         x=Key(x,32,"",Favourite,"star","Favourite   F",favourites.Contains(file));
         y=W-430;
         Label(native.Width+" × "+native.Height+(bytes==0?"":bytes<1048576?"   "+Math.Ceiling(bytes/1024d)+" KB":"   "+(bytes/1048576d).ToString("0.0")+" MB"),new Rectangle(x+10,barY,y-x-14,27),muted,mono);
+        if(y-x>=272){
+            string type=pasted?"CLIP":Path.GetExtension(file).TrimStart('.').ToUpperInvariant();
+            var badge=new Rectangle(y-72,barY+3,53,21);
+            Well(badge);Label(type,badge,signal,micro,1);
+        }
+        Seam(y-10,barY+4,19);
         x=y;
         x=Key(x,46,"Sync",()=>Cycle("sync"),"","Match wallpaper",On("sync"));
         x=Key(x,89,cfg["mat"],()=>Cycle("mat"),"","Surround   B");
         x=Key(x+9,33,"−",()=>Zoom(.8,Center));
-        Well(new Rectangle(x,barY,67,27));Label((scale*100).ToString("0.#")+"%",new Rectangle(x,barY,67,27),accent,mono,1);
+        var zoomBox=new Rectangle(x,barY,67,27);Display(zoomBox);
+        DisplayText(zoomBox,(scale*100).ToString("0.#")+"%",dial);
+        Hot(zoomBox,()=>{if(fit)Zoom(1/scale,Center);else Fit();},"Toggle fit and actual size");
         x=Key(x+70,33,"+",()=>Zoom(1.25,Center));
         x=Key(x,43,"1:1",()=>Zoom(1/scale,Center),"","Actual pixels   1",!fit&&scale==1);
         x=Key(x,41,"Fit",Fit,"","Fit   0",fit);
         Key(x,39,"",Play,sliding?"pause":"play","Slideshow   Space",sliding);
-    }
-    void StartPage(){
-        TitleBar();var r=new Rectangle(0,32,W,H-71);
-        Shade(r,Rgb(0x212327),Rgb(0x111214));
-        int x=W/2,y=H/2-58;
-        var bezel=new Rectangle(x-54,y-54,108,108);
-        Plate(bezel);Edge(bezel,ink);bezel.Inflate(-6,-6);Well(bezel);Stripes(x-30,y-18,3);
-        using(var title=new Font("Arial Black",21,FontStyle.Bold|FontStyle.Italic))Label("S T I L L",new Rectangle(0,y+62,W,38),light,title,1);
-        Label("Drop pictures or a folder here",new Rectangle(0,y+102,W,22),muted,font,1);
-        barY=y+143;int b=Key(x-150,110,"Open image",()=>Pick(false),"open");
-        b=Key(b,108,"Open folder",()=>Pick(true),"grid");
-        Key(b,75,"Paste",Paste,"copy","Paste image   Ctrl+V");
-        int line=y+190;
-        Line(x-150,line,x-18,line,Rgb(0x383a3e));Line(x+18,line,x+150,line,Rgb(0x383a3e));
-        Stripes(x-10,line-6,1);
-        Hot(bezel,()=>Pick(false),"Open image");
-
-        Plate(new Rectangle(0,H-39,W,39));barY=H-33;
-        Key(10,101,"Favourites",Faves,"star");
-        Key(114,85,"Recent",Recent);
-        Label(busy?"Opening…":"F2   Customise",new Rectangle(215,barY,W-350,27),muted);
-        Key(W-118,108,"Shortcuts",HelpKeys);
     }
     protected override void OnPaintBackground(PaintEventArgs e){}
     protected override void OnPaint(PaintEventArgs e){
@@ -199,16 +192,17 @@ partial class Still:Form {
         // The start page paints the full surface. Keep its hover redraws clipped.
         if(gallery||photo!=null)g.Clear(dark);
         if(gallery)GridView();
-        else if(photo==null)StartPage();
+        else if(photo==null)Welcome();
         else if(editing)PaintEdit();
         else{
             Arrange();DrawPhoto();
             if(!full){Bars();if(ShowStrip)Strip();}
         }
         if(settings)DrawOptions();
-        if(notice.Length>0&&!settings){
+        if(guide)Guide();
+        if(notice.Length>0&&!settings&&!guide){
             int w=Math.Min(W-36,TextRenderer.MeasureText(notice,font).Width+26);
-            var msg=new Rectangle((W-w)/2,H-85,w,30);Well(msg);Label(notice,Rectangle.Inflate(msg,-8,0),accent,font,1);
+            var msg=new Rectangle((W-w)/2,H-88,w,33);Well(msg);Box(new Rectangle(msg.X+2,msg.Y+2,3,msg.Height-4),signal);Label(notice,Rectangle.Inflate(msg,-8,0),light,font,1);
         }
         g=null;
     }

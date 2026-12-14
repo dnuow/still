@@ -1,0 +1,129 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Windows.Forms;
+
+partial class Still {
+    readonly Font dial=new Font("D-DIN",10.5f,FontStyle.Bold);
+    readonly Font micro=new Font("D-DIN",8.5f,FontStyle.Bold);
+    readonly Font heading=new Font("D-DIN",15,FontStyle.Bold);
+    bool guide;
+    Color signal {get{return accent.GetBrightness()<.56f?Mix(accent,Color.White,48):accent;}}
+    void DisplayText(Rectangle r,string text,Font face){
+        var old=g.TextRenderingHint;
+        try{
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
+            using(var brush=new SolidBrush(Rgb(0x17191b)))
+                g.DrawString(text,face,brush,r,format);
+        }finally{g.TextRenderingHint=old;}
+    }
+    void Display(Rectangle r){
+        Well(r);
+        var a=Rectangle.Inflate(r,-2,-2);
+        Shade(a,Mix(signal,ink,9),Mix(signal,ink,25));
+        Line(a.Left,a.Top,a.Right-1,a.Top,Mix(signal,ink,35));
+    }
+    void Seam(int x,int y,int h){
+        Line(x,y,x,y+h,ink);Line(x+1,y,x+1,y+h,Rgb(0x515359));
+    }
+    void Rule(int x,int y,int w){
+        Line(x,y,x+w,y,Rgb(0x101114));Line(x,y+1,x+w,y+1,Rgb(0x414348));
+    }
+    void Pilot(int x,int y,bool lit){
+        Box(new Rectangle(x,y,9,6),ink);
+        Box(new Rectangle(x+1,y+1,7,4),lit?signal:Rgb(0x424549));
+        if(lit)Line(x+2,y+1,x+6,y+1,Mix(signal,Color.White,60));
+    }
+    void Primary(Rectangle r,string label,Action action,string tip=""){
+        bool hover=r.Contains(mouse);
+        Box(r,ink);var a=Rectangle.Inflate(r,-1,-1);
+        Shade(a,Mix(signal,Color.White,hover?56:31),Mix(signal,ink,hover?6:18));
+        Line(a.X,a.Y,a.Right-1,a.Y,Mix(signal,Color.White,70));
+        Line(a.X,a.Bottom-1,a.Right-1,a.Bottom-1,Mix(signal,ink,52));
+        DisplayText(r,label,dial);Hot(r,action,tip);
+    }
+    void Section(string title,int x,int y,int width){
+        int len=TextRenderer.MeasureText(title,micro).Width+9;
+        Label(title,new Rectangle(x,y,len,21),signal,micro);
+        Rule(x+len,y+10,width-len);
+    }
+    void Pad(int x,int y,string icon,string label,string key,Action click){
+        var r=new Rectangle(x,y,260,42);
+        Plate(r,true);Edge(r,r.Contains(mouse)?signal:ink);
+        if(r.Contains(mouse))Box(Rectangle.Inflate(r,-2,-2),Color.FromArgb(40,signal));
+        Glyph(icon,x+14,y+13,signal);Seam(x+43,y+9,23);
+        Label(label,new Rectangle(x+57,y,124,42),light,dial);
+        Label(key,new Rectangle(x+174,y,72,42),muted,small,2);
+        Hot(r,click,label+"   "+key);
+    }
+    void Welcome(){
+        TitleBar();
+        int x=W/2,y=(H-7)/2;
+        Shade(new Rectangle(0,32,W,H-71),Rgb(0x222429),Rgb(0x101114));
+        var body=new Rectangle(x-306,y-118,612,236);
+        Box(new Rectangle(body.X,body.Bottom,body.Width,4),Rgb(0x0c0d0f));
+        Plate(body);Edge(body,ink);
+        Line(body.Left+1,body.Top+1,body.Right-2,body.Top+1,Rgb(0x606268));
+        var display=new Rectangle(x-284,y-94,274,188);
+        Well(display);
+        Shade(Rectangle.Inflate(display,-3,-3),Mix(ink,signal,5),Mix(ink,signal,12));
+        Stripes(x-246,y-20,3);
+        using(var logo=new Font("Arial Black",25,FontStyle.Italic|FontStyle.Bold))
+            Label("STILL",new Rectangle(x-174,y-30,153,52),light,logo);
+        Label("I M A G E    V I E W E R",new Rectangle(x-281,y+19,268,25),signal,micro,1);
+        for(int i=0;i<=30;i++){
+            int u=x-267+8*i;
+            Line(u,y-74,u,y-74+(i%5==0?8:3),Mix(ink,signal,i%5==0?68:34));
+        }
+        Label("Drop images or a folder here",new Rectangle(x-282,y+53,270,25),muted,font,1);
+        Hot(display,()=>Pick(false),"Open image");
+        Seam(x+7,y-93,185);
+        Pad(x+25,y-94,"open","Open image","Ctrl+O",()=>Pick(false));
+        Pad(x+25,y-48,"grid","Open folder","Ctrl+Shift+O",()=>Pick(true));
+        Pad(x+25,y-2,"copy","Paste image","Ctrl+V",Paste);
+        Button(new Rectangle(x+25,y+52,129,42),"Favourites",Faves,false,"Ctrl+L","star");
+        Button(new Rectangle(x+157,y+52,128,42),"Recent",Recent,false,"Ctrl+H","clock");
+        Plate(new Rectangle(0,H-39,W,39));barY=H-33;
+        Pilot(14,H-22,true);
+        Label(busy?"Opening image…":"Still   /   "+typeof(Still).Assembly.GetName().Version.ToString(2),new Rectangle(32,H-39,W-330,39),muted);
+        Key(W-249,118,"Shortcuts   F1",HelpKeys);
+        Key(W-128,118,"Customise   F2",Options);
+    }
+    void HelpKeys(){
+        guide=!guide;
+        if(guide){StopSlide();DoubleBuffered=true;hits.Clear();}
+        else ReleaseStartBuffer();
+        Invalidate();
+    }
+    void Guide(){
+        hits.Clear();
+        Box(ClientRectangle,Color.FromArgb(164,0,0,0));
+        Hot(ClientRectangle,HelpKeys);
+        int x=W/2-352,y=H/2-220;
+        var frame=new Rectangle(x,y,704,440);
+        Box(frame,Rgb(0x212327));Edge(frame,ink);Hot(frame,()=>{});
+        Plate(new Rectangle(x+1,y+1,702,47));
+        Stripes(x+20,y+18,1);
+        Label("Keyboard shortcuts",new Rectangle(x+54,y,460,48),light,heading);
+        Button(new Rectangle(x+660,y+10,32,28),"",HelpKeys,false,"Close   Esc","exit");
+        string[][] groups={
+            new[]{"OPEN","Open image|Ctrl+O","Open folder|Ctrl+Shift+O","Paste image|Ctrl+V","Favourites|Ctrl+L","Recent pictures|Ctrl+H"},
+            new[]{"GALLERY","Select range|Shift+click","Mark picture|Ctrl+click","All matches|Ctrl+A","Open selection|Enter","Export copies|Ctrl+S"},
+            new[]{"VIEWER","Previous / next|Left / Right","Gallery / filmstrip|Tab / G","Fit / actual size|0 / 1","Slideshow|Space","Full screen|F11","Star image|F"},
+            new[]{"TOOLS","Crop / wallpaper|C / W","Rotate right / left|R / Shift+R","Compare / inspect|A / I","Copy colour|Ctrl+click","Copy / save image|Ctrl+C / Ctrl+S","Customise|F2"}
+        };
+        for(int i=0;i<4;i++){
+            int u=x+22+(i%2)*343,v=y+60+(i/2)*160;
+            Section(groups[i][0],u,v,315);
+            for(int j=1;j<groups[i].Length;j++){
+                string[] entry=groups[i][j].Split('|');
+                var row=new Rectangle(u,v+j*25,315,23);
+                Label(entry[0],row,light);
+                Label(entry[1],row,signal,mono,2);
+            }
+        }
+        Seam(x+351,y+64,322);
+        Label("Esc or F1 to close",new Rectangle(x+22,y+399,650,27),muted,small,2);
+    }
+}

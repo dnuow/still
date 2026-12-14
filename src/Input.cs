@@ -49,6 +49,7 @@ partial class Still:Form {
         mouse=e.Location;Safe(()=>Press(e));
     }
     void Press(MouseEventArgs e){
+        if(guide){var target=Over(mouse);if(target!=null&&e.Button==MouseButtons.Left)target.click();return;}
         if(batch!=null){
             if(e.Button==MouseButtons.Left&&new Rectangle(W-99,H-32,88,27).Contains(mouse))batch.Cancel();
             return;
@@ -110,7 +111,7 @@ partial class Still:Form {
         if(inspect)Invalidate(new Rectangle(8,screen.Bottom-48,225,40));
     }
     protected override void OnMouseWheel(MouseEventArgs e){
-        if(settings||batch!=null)return;
+        if(guide||settings||batch!=null)return;
         int dir=e.Delta>0?-1:1;
         if(gallery){if(ModifierKeys==Keys.Control)ResizeTiles(-32*dir);else ScrollSheet(dir);return;}
         if(photo==null)return;
@@ -122,13 +123,14 @@ partial class Still:Form {
     protected override void OnKeyDown(KeyEventArgs e){Safe(()=>KeyAction(e));}
     protected override bool IsInputKey(Keys key){return true;}
     protected override void OnKeyPress(KeyPressEventArgs e){
-        if(batch!=null||settings||Char.IsControl(e.KeyChar))return;
+        if(guide||batch!=null||settings||Char.IsControl(e.KeyChar))return;
         if(gallery){filter+=e.KeyChar;Filter();}
         else if(sizing&&e.KeyChar>='0'&&e.KeyChar<='9'&&widthText.Length<5){widthText+=e.KeyChar;Invalidate();}
     }
     void KeyAction(KeyEventArgs e){
         Keys k=e.KeyCode;
         if(batch!=null){e.SuppressKeyPress=true;if(k==Keys.Escape)batch.Cancel();return;}
+        if(guide){e.SuppressKeyPress=true;if(k==Keys.F1||k==Keys.Escape)HelpKeys();return;}
         if(k==Keys.F1){HelpKeys();return;}
         if(settings){if(k==Keys.Escape)EndOptions(false);else if(k==Keys.Enter||k==Keys.F2)EndOptions(true);return;}
         if(k==Keys.F2||(e.Control&&k==Keys.Oemcomma)){Options();return;}
@@ -196,20 +198,24 @@ partial class Still:Form {
     }
     class MenuPaint:ToolStripProfessionalRenderer{
         public Color accent;
-        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){e.Graphics.Clear(Rgb(0x24262a));}
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){e.Graphics.Clear(Rgb(0x202226));using(var b=new SolidBrush(accent))e.Graphics.FillRectangle(b,1,1,e.ToolStrip.Width-2,2);}
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){
-            if(e.Item.Selected)using(var b=new SolidBrush(Mix(Rgb(0x17191b),accent,24)))e.Graphics.FillRectangle(b,e.Item.ContentRectangle);
+            if(e.Item.Selected){
+                using(var b=new SolidBrush(Mix(Rgb(0x17191b),accent,26)))e.Graphics.FillRectangle(b,2,0,e.Item.Width-4,e.Item.Height);
+                using(var b=new SolidBrush(accent))e.Graphics.FillRectangle(b,3,2,3,e.Item.Height-4);
+            }
+        }
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){
+            if(e.Text!=e.Item.Text)e.TextColor=accent;
+            base.OnRenderItemText(e);
         }
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){e.Graphics.DrawLine(Pens.DimGray,6,3,e.Item.Width-6,3);}
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e){e.Graphics.DrawRectangle(Pens.DimGray,0,0,e.ToolStrip.Width-1,e.ToolStrip.Height-1);}
     }
-    void HelpKeys(){
-        MessageBox.Show(this,"Open pictures    Ctrl+O        Open folder    Ctrl+Shift+O\nPaste    Ctrl+V        Copy    Ctrl+C        Save a copy    Ctrl+S\n\nGallery    Ctrl+click to select    Shift+click for range\nSpace to mark    Ctrl+A all matches    Ctrl+S export\n\nBrowse folder    Tab        Filmstrip    G        Slideshow    Space\nFavourites    Ctrl+L        Star picture    F        Recent    Ctrl+H\nPrevious / next    ← →        First / last    Home / End\n\nFit    0        Actual pixels    1        Full screen    F11\nZoom    Wheel / + / −        Pan    Drag        Surround    B\nCompare    A then ← or →        Inspect    I        Copy colour    Ctrl+click\n\nCrop and adjust    C        Wallpaper    W        Rotate    R / Shift+R\nCustomise    F2        Reload    F5        Back or close    Esc", "Still   /   Shortcuts", MessageBoxButtons.OK);
-    }
     void MenuAt(Point p){
-        var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=accent}};
+        var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=signal}};
         Action<string,string,Action> add=(label,key,click)=>{
-            var item=new ToolStripMenuItem(label){ShortcutKeyDisplayString=key,ForeColor=light,Padding=new Padding(8,5,10,5)};
+            var item=new ToolStripMenuItem(label){ShortcutKeyDisplayString=key,ForeColor=light,Padding=new Padding(10,4,12,4)};
             item.Click+=delegate{Safe(click);};menu.Items.Add(item);
         };
         add("Open images…","Ctrl+O",()=>Pick(false));add("Open folder…","Ctrl+Shift+O",()=>Pick(true));add("Paste","Ctrl+V",Paste);
@@ -223,14 +229,15 @@ partial class Still:Form {
         }
         if(photo!=null&&!gallery){
             menu.Items.Add(new ToolStripSeparator());
-            add("Copy image","Ctrl+C",CopyPhoto);if(!pasted)add("Copy path","",()=>Clipboard.SetText(file));
+            add(editing?"Copy result":"Copy image","Ctrl+C",CopyPhoto);if(!pasted)add("Copy path","",()=>Clipboard.SetText(file));
             add(editing&&wallMode?"Apply wallpaper":"Save a copy…","Ctrl+S",SaveCopy);
+            menu.Items.Add(new ToolStripSeparator());
             add("Crop and resize","C",()=>Editor(false));add("Set wallpaper…","W",()=>Editor(true));
             add("Rotate right","R",()=>Rotate(false));
             if(!editing){
-                menu.Items.Add(new ToolStripSeparator());add("Browse folder","Tab",ShowFolder);add("Slideshow","Space",Play);
+                menu.Items.Add(new ToolStripSeparator());add("Browse folder","Tab",ShowFolder);add(sliding?"Pause slideshow":"Start slideshow","Space",Play);
                 add(reference==null?"Compare images":"End comparison","A",Compare);
-                add("Inspect pixel colour","I",()=>{FullPixels();inspect=!inspect;Invalidate();});
+                add(inspect?"Stop inspecting":"Inspect pixel colour","I",()=>{FullPixels();inspect=!inspect;Invalidate();});
                 add("Full screen","F11",Fullscreen);
             }else add("Back to viewer","Esc",()=>LeaveEdit(true));
         }

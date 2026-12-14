@@ -17,7 +17,7 @@ partial class Still:Form {
     List<string> favourites=new List<string>(),recent=new List<string>();
     Dictionary<string,string> cfg=new Dictionary<string,string>(),snapshot;
     string[] labels={
-        "Appearance","sync|Desktop accent|On|Off","custom|Custom accent|#A2CBEE","font|Interface font|Tahoma|Segoe UI|Arial|Consolas|D-DIN|IBM Plex Sans|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size",
+        "Appearance","sync|Desktop accent|On|Off","custom|Custom accent|#A2CBEE","font|Interface font|IBM Plex Sans|Tahoma|Segoe UI|Arial|Consolas|D-DIN|Zen Kaku Gothic New|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size",
         "Browsing","eco|Lightweight previews|On|Off","strip|Filmstrip|Top|Bottom|Off","rail|Filmstrip size|99|128|78","tiles|Gallery size|176","wheel|Wheel action|Zoom|Browse","step|Zoom step %|20|25|30|5|10|15","loop|Loop at end|On|Off","delay|Slide interval (s)|4|6|8|12|20|1|2|3","history|Remember recent|Off|On","jpeg|JPEG quality|95|98|100|75|85|90",
         "Buttons","rotate|Rotate|On|Off","wall|Wallpaper|On|Off","crop|Edit|On|Off","compare|A/B|On|Off","folder|Show in folder|On|Off","copy|Copy|On|Off"
     };
@@ -79,7 +79,7 @@ partial class Still:Form {
     void ChooseSetting(string key,Rectangle bounds){
         string[] values=key=="tiles"?new[]{"112","144","176","208","240","272","304"}:Choices(key);
         if(values.Length<=2){Cycle(key);return;}
-        var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=accent}};
+        var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=signal}};
         foreach(string val in values){
             string choice=val;
             var item=new ToolStripMenuItem(choice){ForeColor=choice==cfg[key]?accent:light,
@@ -99,7 +99,8 @@ partial class Still:Form {
         Hot(new Rectangle(W-154,4,32,24),()=>EndOptions(true),"Save and close");
         var frame=new Rectangle(x,32,352,H-32);
         Box(frame,Rgb(0x232528));Edge(frame,ink);
-        Plate(new Rectangle(x,33,352,40));Label("Customise Still",new Rectangle(x+13,33,300,40),light);
+        Plate(new Rectangle(x,33,352,40));Label("Customise",new Rectangle(x+15,33,204,40),light,heading);
+        Label("LIVE PREVIEW",new Rectangle(x+205,33,129,40),signal,micro,2);
         barY=82;int b=x+12;
         for(int i=0;i<3;i++){int j=i;b=Key(b,107,new[]{"Appearance","Browsing","Buttons"}[i],()=>{tab=j;Invalidate();},"","",tab==i);}
         int section=-1,y=119,step=Math.Min(38,(H-169)/(tab==1?11:10));
@@ -107,15 +108,25 @@ partial class Still:Form {
             var a=line.Split('|');if(a.Length==1){section++;continue;}
             if(section!=tab)continue;
             string k=a[0];string v=cfg[k];
-            Label(a[1],new Rectangle(x+14,y,147,27),light);
+            if(y>119)Rule(x+15,y-(step-27)/2-1,322);
+            Label(a[1],new Rectangle(x+15,y,143,27),light);
             var r=new Rectangle(x+160,y,177,27);
-            Button(r,k=="sync"&&On(k)?"On    #"+(accent.ToArgb()&0xffffff).ToString("X6"):v+(a.Length>4||k=="tiles"?"   ▾":""),()=>ChooseSetting(k,r),On(k));
-            if(k=="custom")Box(new Rectangle(r.X+7,y+6,15,15),Rgb(Convert.ToInt32(v.Substring(1),16)));
+            if(v=="On"||v=="Off"){
+                bool enabled=On(k);
+                int u=r.Right-104;
+                if(k=="sync")Box(new Rectangle(r.X+19,y+6,27,15),accent);
+                Button(new Rectangle(u,y,51,27),"Off",()=>{if(On(k))Cycle(k);},!enabled);
+                Button(new Rectangle(u+53,y,51,27),"On",()=>{if(!On(k))Cycle(k);},enabled);
+            }else{
+                Button(r,v,()=>ChooseSetting(k,r),false,a[1]);
+                if(k=="custom")Box(new Rectangle(r.X+8,y+6,15,15),Rgb(Convert.ToInt32(v.Substring(1),16)));
+                else if(a.Length>4||k=="tiles")Glyph("next",r.Right-22,y+5,signal);
+            }
             y+=step;
         }
         if(tab==1)Button(new Rectangle(x+160,y,177,27),"Clear recent list",()=>{recent.Clear();Store("recent",recent);});
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;
-        Key(x+10,86,"Defaults",()=>{Defaults();Apply();Palette();});Key(W-176,81,"Cancel",()=>EndOptions(false));Key(W-92,81,"Save",()=>EndOptions(true),"","",true);
+        Key(x+10,86,"Defaults",()=>{Defaults();Apply();Palette();});Key(W-176,81,"Cancel",()=>EndOptions(false));Primary(new Rectangle(W-92,barY,81,27),"Save",()=>EndOptions(true));
     }
 
 }

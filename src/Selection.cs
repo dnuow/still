@@ -69,7 +69,7 @@ partial class Still {
             int edge=limits[limitIndex];
             x=Key(x,118,edge==0?"Original size":edge+" px max",()=>limitIndex=(limitIndex+1)%limits.Length,"","Limit longest side without enlarging");
             Label(jpegBatch?"White background  /  Quality "+Number("jpeg"):"Preserve transparency",new Rectangle(x+8,H-37,W-x-180,37),light);
-            Key(W-165,154,"Export "+picks.Count+" copies…",ChooseExport,"","Choose destination folder",true);
+            Primary(new Rectangle(W-165,barY,154,27),"Export "+picks.Count+" copies…",ChooseExport,"Choose destination folder");
             return;
         }
         x=Key(x,70,selecting?"Done":"Select",()=>selecting=!selecting,"","Select by clicking tiles, or use Ctrl / Shift + click",selecting);
@@ -79,7 +79,7 @@ partial class Still {
                 x=Key(x,68,"Open",OpenPicks,"","Browse only selected images   Enter");
                 x=Key(x,78,"Copy files",CopyPicks,"","Copy files to clipboard   Ctrl+C");
                 x=Key(x,100,"Favourite",StarPicks,"star");
-                x=Key(x,80,"Export…",()=>exportPanel=true,"","Resize and convert copies   Ctrl+S");
+                Primary(new Rectangle(x,barY,80,27),"Export…",()=>exportPanel=true,"Resize and convert copies   Ctrl+S");x+=83;
             }
             x=Key(x,62,"Clear",ClearPicks);
             Label(picks.Count+" selected"+(filter==""?"":" total"),new Rectangle(x+6,H-37,W-x-20,37),accent,mono,2);

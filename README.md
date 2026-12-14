@@ -12,6 +12,8 @@ The executable also runs directly. Preferences, favourites, optional history, th
 
 ## Viewer and editor controls
 
+Press F1 to open the in-window shortcut guide. Esc closes it. Click the zoom readout to toggle fit and actual size. The two comparison labels identify the pinned image and the current image. Drag the ridged divider to change the split.
+
 Click the filename display to reveal the file in Explorer. The title bar shows the current mode and folder. The settings key opens the F2 panel. Click a setting with a down arrow to choose its value directly.
 
 Use the gallery scrollbar to jump or drag through a folder. The plus and minus buttons change grid density while keeping the selected tile or first visible item in view. Clear the filename filter with the cross at its right end.

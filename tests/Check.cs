@@ -165,6 +165,16 @@ partial class Still {
         Assert(thumbs.Count==1&&DoubleBuffered,"Gallery initialisation "+thumbs.Count+" buffered "+DoubleBuffered);
         LeaveSheet();Assert(!DoubleBuffered&&thumbs.Count==0,"Back to empty");
         Log("Start and Back memory checks OK");
+        KeyAction(new KeyEventArgs(Keys.F1));Shot("Guide");
+        Assert(guide&&hits.Count==3,"Shortcut guide should block underlying controls");
+        KeyAction(new KeyEventArgs(Keys.Escape));Assert(!guide&&!DoubleBuffered,"Guide did not release buffer");
+        Recent();Shot("EmptyHistory");
+        var action=hits.First(h=>h.rect.Width==144);action.click();
+        Assert(settings&&tab==1,"History settings link");
+        EndOptions(false);LeaveSheet();
+        Sheet(new[]{path},"Example");filter="unmatched";Filter();Shot("NoResults");
+        hits.First(h=>h.rect.Width==144).click();Assert(filtered.Length==1,"Clear filter");
+        LeaveSheet();Log("Guide and empty gallery actions OK");
     }
     void InspectTest(){
         inspect=true;mouse=Center;Shot("Inspect");Assert(Pixel(Center).StartsWith("#"),"Pixel");inspect=false;

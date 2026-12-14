@@ -201,9 +201,9 @@ partial class Still:Form {
             foreach(var u in new[]{r.Left,r.Right})foreach(var v in new[]{r.Top,r.Bottom})Box(new Rectangle(u-3,v-3,6,6),accent);
         }
         x=W-243;
-        Line(x-12,74,x-12,H,ink);
-        Label(wallMode?"DESKTOP FIT":"CROP  /  RESIZE",new Rectangle(x,81,219,26),accent,mono);
-        Line(x+134,94,W-17,94,Rgb(0x414348));
+        Box(new Rectangle(W-256,74,256,H-74),Rgb(0x212327));
+        Seam(W-256,74,H-74);
+        Section(wallMode?"01   DESKTOP FIT":"01   CROP  /  RESIZE",x,83,227);
         if(wallMode){
             Button(new Rectangle(x,116,112,28),"Fill",()=>{contain=false;ResetCrop();},!contain);
             Button(new Rectangle(x+115,116,112,28),"Fit",()=>{contain=true;ResetCrop();},contain);
@@ -215,11 +215,10 @@ partial class Still:Form {
             Button(new Rectangle(x+172,181,55,27),"Reset",()=>{widthText="";Invalidate();});
         }
         var dims=OutputSize();
-        Well(new Rectangle(x,215,228,27));
-        Label(dims.IsEmpty?"Invalid size":"Output   "+dims.Width+" × "+dims.Height,new Rectangle(x+8,215,211,27),accent,mono);
-        int y=Math.Min(302, H-282);
-        Label("TONE",new Rectangle(x,y-14,57,22),accent,mono);
-        Line(x+52,y-3,W-17,y-3,Rgb(0x414348));
+        Display(new Rectangle(x,215,228,27));
+        DisplayText(new Rectangle(x+8,215,211,27),dims.IsEmpty?"Invalid size":"OUTPUT     "+dims.Width+" × "+dims.Height,dial);
+        int y=Math.Min(286, H-282);
+        Section("02   TONE",x,y-14,227);
         int step=Math.Min(63,(H-y-145)/3);
         y+=11;
         Adjust(y,"Brightness",bright,n=>bright=n);Adjust(y+step,"Contrast",contrast,n=>contrast=n);Adjust(y+2*step,"Saturation",saturation,n=>saturation=n);
@@ -227,11 +226,12 @@ partial class Still:Form {
         Button(new Rectangle(x,y,66,28),"Mono",()=>{saturation=saturation==-100?0:-100;Invalidate();},saturation==-100);
         Button(new Rectangle(x+69,y,66,28),"Mirror",()=>{edit.RotateFlip(RotateFlipType.RotateNoneFlipX);Invalidate();});
         Button(new Rectangle(x+138,y,90,28),"Before",()=>{beforeTone=true;Capture=true;Invalidate();},beforeTone,"Hold to bypass tone adjustments");
-        Line(x,H-104,W-16,H-104,Rgb(0x414348));
+        if(H-135>y+32)Section("03   OUTPUT",x,H-126,227);
+        else Rule(x,H-103,227);
         Button(new Rectangle(x,H-94,228,31),"Copy result",CopyPhoto);
-        Button(new Rectangle(x,H-57,228,40),wallMode?"Set as wallpaper":"Save a copy",SaveCopy,true);
+        Primary(new Rectangle(x,H-57,228,40),wallMode?"Set as wallpaper":"Save a copy",SaveCopy,"Ctrl+S");
         Plate(new Rectangle(0,H-41,W-256,41));barY=H-34;
-        Key(10,72,"Left",()=>Rotate(true));Key(85,72,"Right",()=>Rotate(false),"rotate");
+        Key(10,75,"Left",()=>Rotate(true),"rotateL","Rotate left   Shift+R");Key(88,75,"Right",()=>Rotate(false),"rotate","Rotate right   R");
         Label(wallMode&&contain?"Fit the whole picture":beforeTone?"Original colours":"Drag a corner to crop   ·   Wheel to resize",new Rectangle(177,barY,W-446,27),muted);
     }
 
