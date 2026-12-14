@@ -13,7 +13,7 @@ using Timer=System.Windows.Forms.Timer;
 // Everything that defines the full-window start background. Saved as key=value lines.
 class Backdrop {
     public string source="sky",path="",folder="",tintMode="sync";
-    public int colour=0x1d2532,hue=0x82bfff,zoom=100,x=500,y=500,dim=18,blur=0,saturation=0,tint=100,every=0;
+    public int colour=0x1d2532,hue=0x82bfff,zoom=100,x=500,y=500,dim=10,blur=0,saturation=0,tint=100,every=0;
     public bool pixel;
     public Backdrop Copy(){return (Backdrop)MemberwiseClone();}
     public static Backdrop Preset(string mode){
@@ -41,7 +41,7 @@ class Backdrop {
         if(d.TryGetValue("tint-mode",out s)&&new[]{"sync","blue","custom","none"}.Contains(s))b.tintMode=s;
         b.colour=hex("colour",b.colour);b.hue=hex("hue",b.hue);
         b.zoom=num("zoom",100,300,100);b.x=num("x",0,1000,500);b.y=num("y",0,1000,500);
-        b.dim=num("dim",0,90,18);b.blur=num("blur",0,40,0);b.saturation=num("saturation",-100,100,0);
+        b.dim=num("dim",0,90,10);b.blur=num("blur",0,40,0);b.saturation=num("saturation",-100,100,0);
         b.tint=num("tint",0,100,100);b.every=num("every",0,60,0);
         b.pixel=d.TryGetValue("pixel",out s)&&s=="on";
         return b;
@@ -258,7 +258,7 @@ partial class Still {
         float k=back.tintMode=="none"?0:back.tint/100f,dim=1-back.dim/100f;
         if(k>0f||dim<1f)LuminosityTint(next,BackTint,k,dim);
         using(var p=Graphics.FromImage(next))
-        using(var fade=new LinearGradientBrush(new Rectangle(0,0,w,h),Color.FromArgb(10,ink),Color.FromArgb(84,ink),90f))
+        using(var fade=new LinearGradientBrush(new Rectangle(0,0,w,h),Color.FromArgb(0,ink),Color.FromArgb(32,ink),90f))
             p.FillRectangle(fade,0,0,w,h);
         if(back.pixel)PixelScene(next);
         if(scenery!=null)scenery.Dispose();
@@ -388,7 +388,7 @@ partial class Still {
         Section("IMAGE",u,y,322);y+=24;
         int step=Math.Max(36,Math.Min(42,(H-54-y-31)/4));
         BackSlider(u,y,"Zoom",back.zoom,100,300,100,"%",v=>back.zoom=v);y+=step;
-        BackSlider(u,y,"Dim",back.dim,0,90,18,"%",v=>back.dim=v);y+=step;
+        BackSlider(u,y,"Dim",back.dim,0,90,10,"%",v=>back.dim=v);y+=step;
         BackSlider(u,y,"Blur",back.blur,0,40,0,"",v=>back.blur=v);y+=step;
         BackSlider(u,y,"Saturation",back.saturation,-100,100,0,"",v=>back.saturation=v);y+=step;
         barY=y+1;
