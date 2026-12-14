@@ -86,6 +86,7 @@ partial class Still {
         add("Desktop wallpaper",artSource=="",()=>LoadArt("",true));
         add("Stripes only",artSource=="-",()=>LoadArt("-",true));
         menu.Items.Add(new ToolStripSeparator());
+        add("Pixelate",artPixel!=1,()=>{artPixel=artPixel==1?0:1;SaveArt();});
         add("Fine dither",artPixel==0,()=>{artPixel=0;SaveArt();});
         foreach(int n in new[]{2,3,4,6,1}){
             int step=n;
@@ -176,6 +177,7 @@ partial class Still {
         WallpaperFx.Apply(frame,new Backdrop{pixel=true,effect=1,intensity=1,cell=2,fade=false,light=false},
             new Rectangle(Point.Empty,frame.Size),96);
     }
+    int logoCacheKey;
     void PaintArt(){
         var display=ArtBounds;
         Well(display);
@@ -183,11 +185,38 @@ partial class Still {
         Box(panel,Mix(ink,signal,5));
         if(HomeVisible&&!artTried)LoadArt(artSource,false);
         if(LogoOnly){
-            Shade(panel,Rgb(0x202329),Rgb(0x0d0e11));
-            using(var logo=StripeCuts(new Rectangle(panel.X+51,panel.Y+67,80,48),4))
-            using(var paint=new SolidBrush(SkyColour)){
-                var smooth=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
-                g.FillPath(paint,logo);g.SmoothingMode=smooth;
+            if(artPixel==1){
+                Shade(panel,Rgb(0x202329),Rgb(0x0d0e11));
+                using(var logo=StripeCuts(new Rectangle(panel.X+51,panel.Y+67,80,48),4))
+                using(var paint=new SolidBrush(SkyColour)){
+                    var smooth=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
+                    g.FillPath(paint,logo);g.SmoothingMode=smooth;
+                }
+            }else{
+                int step=artPixel==0?2:artPixel;
+                int key=SkyColour.ToArgb()^(artPixel*397);
+                if(artFrame==null||logoCacheKey!=key){
+                    if(artFrame!=null)artFrame.Dispose();
+                    int w=(182+step-1)/step,h=(182+step-1)/step;
+                    artFrame=new Bitmap(w,h,PixelFormat.Format32bppPArgb);
+                    using(var painter=Graphics.FromImage(artFrame)){
+                        using(var bg=new LinearGradientBrush(new Rectangle(0,0,w,h),Rgb(0x202329),Rgb(0x0d0e11),90f))
+                            painter.FillRectangle(bg,0,0,w,h);
+                        painter.ScaleTransform(w/182f,h/182f);
+                        painter.SmoothingMode=SmoothingMode.None;
+                        using(var logo=StripeCuts(new Rectangle(51,67,80,48),4))
+                        using(var paint=new SolidBrush(SkyColour))
+                            painter.FillPath(paint,logo);
+                    }
+                    if(artPixel==0)Halftone(artFrame);
+                    else PixelPalette(artFrame);
+                    logoCacheKey=key;
+                }
+                var state=g.Save();
+                g.InterpolationMode=InterpolationMode.NearestNeighbor;g.PixelOffsetMode=PixelOffsetMode.Half;
+                g.SetClip(panel,CombineMode.Intersect);
+                g.DrawImage(artFrame,new Rectangle(panel.X,panel.Y,artFrame.Width*step,artFrame.Height*step),0,0,artFrame.Width,artFrame.Height,GraphicsUnit.Pixel);
+                g.Restore(state);
             }
         }else if(art!=null){
             int step=Math.Max(1,artPixel),pw=ArtInnerW;
