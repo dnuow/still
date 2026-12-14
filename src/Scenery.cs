@@ -12,8 +12,8 @@ using Timer=System.Windows.Forms.Timer;
 
 // Everything that defines the full-window start background. Saved as key=value lines.
 class Backdrop {
-    public string source="colour",path="",folder="",tintMode="none";
-    public int colour=0x101114,hue=0x82bfff,zoom=100,x=500,y=500,dim=0,blur=0,saturation=0,tint=100,every=0;
+    public string source="colour",path="",folder="",tintMode="sync";
+    public int colour=0x1e2024,hue=0x82bfff,zoom=100,x=500,y=500,dim=0,blur=0,saturation=0,tint=100,every=0;
     public bool pixel;
     public int cell=2,effect=1,intensity=1,density=1;
     public bool light,fade=false;
@@ -158,8 +158,23 @@ partial class Still {
     void PaintScenery(Rectangle bounds){
         if(busy){Shade(bounds,Rgb(0x212327),Rgb(0x101114));return;}
         if(back.source=="colour"){
-            var c=Mix(Rgb(back.colour),ink,back.dim*2/3);
-            Shade(bounds,c,Mix(c,ink,55));
+            Color topCol,botCol;
+            if(back.tintMode=="sync"&&On("sync")){
+                var t=BackTint;
+                topCol=Mix(Rgb(0x1c1e22),t,14);
+                botCol=Mix(Rgb(0x141619),t,9);
+            }else if(back.tintMode=="sync"||back.tintMode=="none"){
+                topCol=Rgb(0x1e2024);
+                botCol=Rgb(0x15171a);
+            }else{
+                topCol=Mix(Rgb(back.colour),ink,back.dim*2/3);
+                botCol=Mix(topCol,ink,45);
+            }
+            if(back.dim>0&&(back.tintMode=="sync"||back.tintMode=="none")){
+                topCol=Mix(topCol,ink,back.dim*2/3);
+                botCol=Mix(botCol,ink,back.dim*2/3);
+            }
+            Shade(bounds,topCol,botCol);
             return;
         }
         string file=BackFile(),key=SceneKey(bounds,file);
@@ -361,7 +376,7 @@ partial class Still {
         Section("SOURCE",u,y,322);y+=24;barY=y;
         Key(u,106,"Sky",()=>back.source="sky","","Painted sky",back.source=="sky");
         Key(u+108,106,"Desktop",()=>back.source="desktop","desk","Windows wallpaper",back.source=="desktop");
-        Key(u+216,106,"Colour…",()=>{var c=PickColour(back.colour);if(c!=null){back.colour=c.Value;back.source="colour";}},"","Solid colour",back.source=="colour");
+        Key(u+216,106,"Colour…",()=>{var c=PickColour(back.colour);if(c!=null){back.colour=c.Value;back.source="colour";back.tintMode="custom";}},"","Solid colour",back.source=="colour");
         y+=30;barY=y;
         Key(u,106,"Picture…",ChooseBackPicture,"open","One picture",back.source=="picture");
         Key(u+108,106,"Folder…",ChooseBackFolder,"grid","Shuffle a folder",back.source=="folder");
