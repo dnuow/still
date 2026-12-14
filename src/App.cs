@@ -49,8 +49,9 @@ partial class Still:Form {
 #endif
     }
     protected override bool ShowWithoutActivation{get{return test;}}
+    bool launchedWithFile;
     Still(string[] args,bool testing){
-        test=testing;
+        test=testing;launchedWithFile=!testing&&args.Length>0;
         if(test){data=Environment.CurrentDirectory;wallPath=Path.Combine(data,"TranscodedWallpaper");}
         Text="Still";FormBorderStyle=FormBorderStyle.None;
         var bounds=Screen.PrimaryScreen.WorkingArea;
@@ -282,6 +283,8 @@ partial class Still:Form {
         if(prevSheet!=null&&prevSheet.Length>0){
             Text="Still — "+prevFolder;
             Sheet(prevSheet,prevFolder);
+        }else if(launchedWithFile){
+            Close();
         }else{
             Text="Still";
             ReleaseStartBuffer();

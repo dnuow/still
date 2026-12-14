@@ -37,6 +37,7 @@ partial class Still:Form {
     void LeaveSheet(){
         ClearPicks();gallery=false;++scan;++serial;busy=false;requested=-1;tileVersion++;
         sheet=filtered=new string[0];painted.Clear();ClearThumbs();
+        if(photo==null&&launchedWithFile){Close();return;}
         SyncGifTimer();
         ReleaseStartBuffer();Invalidate();
     }
