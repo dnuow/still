@@ -1,0 +1,94 @@
+using System;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Diagnostics;
+using System.Windows.Forms;
+using System.Threading.Tasks;
+
+partial class Still {
+    static void Log(string s){File.AppendAllText("log",s+Environment.NewLine);}
+    static void Assert(bool pass,string reason){if(!pass)throw new Exception(reason);}
+    static async Task Until(Func<bool> pass){
+        var t=Stopwatch.StartNew();while(!pass()&&t.ElapsedMilliseconds<6000)await Task.Delay(15);
+        Assert(pass(),"Timed out: "+pass.Method.Name);
+    }
+    void Shot(string name){
+        using(var img=new Bitmap(W,H))using(var painter=Graphics.FromImage(img)){
+            OnPaint(new PaintEventArgs(painter,ClientRectangle));
+            img.Save(name+".png",System.Drawing.Imaging.ImageFormat.Png);
+        }
+    }
+    static int Check(string[] args){
+        try{
+            Directory.CreateDirectory("Set");
+            string path=Path.GetFullPath(@"Set\Field 1.png");
+            if(args.Length>1)File.Copy(args[1],path);
+            else using(var img=new Bitmap(1280,960))using(var p=Graphics.FromImage(img)){
+                p.Clear(Color.SteelBlue);p.FillEllipse(Brushes.Ivory,600,130,260,260);
+                img.Save(path,System.Drawing.Imaging.ImageFormat.Png);
+            }
+            using(var app=new Still(new[]{args.Length>1?args[1]:path},true)){
+                bool success=false;
+                app.Shown+=async delegate{
+                    try{await app.Verify(path);success=true;}
+                    catch(Exception ex){Log(ex.ToString()+" "+app.notice);}
+                    finally{app.Close();}
+                };
+                Application.Run(app);if(!success)return 1;
+            }
+            File.WriteAllText("OK","Passed");return 0;
+        }catch(Exception e){Log(e.ToString());return 1;}
+    }
+    async Task Verify(string path){
+        await Until(()=>!busy&&photo!=null);
+        using(var painter=CreateGraphics())OnPaint(new PaintEventArgs(painter,ClientRectangle));
+        var p=Process.GetCurrentProcess();
+        Log("To first draw "+(DateTime.Now-p.StartTime).TotalMilliseconds.ToString("0")+" ms");
+        await Task.Delay(450);p.Refresh();
+        var cpu=p.TotalProcessorTime;
+        await Task.Delay(1350);p.Refresh();
+        Log("Working set "+p.WorkingSet64+" bytes. Private "+p.PrivateMemorySize64+" bytes. Idle CPU ms "+(p.TotalProcessorTime-cpu).TotalMilliseconds);
+        Assert(photo.Width>1&&picture.Height>10,"Load");
+        cfg["strip"]="Off";Shot("Photo");Options();Shot("Options");EndOptions(false);cfg["strip"]="Top";
+        cfg["step"]="25";SaveConfig();cfg["step"]="20";ReadConfig();Assert(Number("step")==25,"Save settings");
+        FullPixels();Assert(photo.Size==native,"Original dimensions");InspectTest();
+        Editor(false);ratio=3;ResetCrop();widthText="960";bright=10;contrast=20;
+        Shot("Editor");Editor(true);Editor(false);Assert(widthText=="960"&&ratio==3,"Editor toggle");
+        using(var result=Output()){
+            Assert(result.Width==960&&result.Height==540,"Resize");Write(result,"result.png");
+            bool rejected=false;try{Write(result,"result.png");}catch(IOException){rejected=true;}Assert(rejected,"Overwrite");
+        }
+        Editor(true);Shot("Wallpaper");using(var dest=Output())Assert(dest.Size==DesktopSize,"Wallpaper dimensions");LeaveEdit(true);
+        Compare();Rotate(false);Shot("Comparison");Assert(photo.Width==reference.Height,"Comparison");Compare();Rotate(true);
+        using(var thumb=Raster(photo,140)){
+            for(int i=2;i<=1000;i++)Write(thumb,@"Set\Field "+i+".jpg");
+        }
+        var clock=Stopwatch.StartNew();Scan(Path.GetDirectoryName(path),true);await Until(()=>filtered.Length==1000);
+        Shot("Gallery");Log("Scan + layout "+clock.ElapsedMilliseconds+" ms");
+        Assert(Path.GetFileName(filtered[1])=="Field 2.jpg","Natural sort");
+        for(int i=0;i<50;i++){ScrollSheet(4);Refresh();}
+        MoveSelection(999);Shot("End");await Until(()=>queued.Count==0);
+        Assert(thumbs.Count<=Math.Max(48,visibleTiles+8),"Too many thumbnails");
+        Log("Gallery cached "+thumbs.Count+" thumbnails, end "+rowOffset);
+        filter="999.";Filter();Assert(filtered.Length==1,"Find");
+        filter="";Filter();Request(filtered,100);await Until(()=>!gallery&&!busy);
+        for(int i=0;i<106;i++)Next(1);
+        await Until(()=>!busy);Assert(current==206,"Rapid navigation "+current);
+        Favourite();Faves();Assert(filtered.Length==1,"Favourites");LeaveSheet();
+        ToggleStrip();ToggleStrip();Play();Assert(sliding,"Play");StopSlide();
+        using(var blue=new Bitmap(68,42)){
+            using(var brush=Graphics.FromImage(blue))brush.Clear(Color.Blue);
+            blue.Save("wall.png",System.Drawing.Imaging.ImageFormat.Png);File.Move("wall.png",wallPath);
+        }
+        await Until(()=>tone.ToLower()=="#a4a4d8");
+        Log("Desktop sync OK");Size=MinimumSize;Shot("Small");
+        string old=file;File.WriteAllText("invalid.png","invalid");Open(new[]{"invalid.png"});await Until(()=>!busy);
+        Assert(file==old&&notice.StartsWith("Cannot"),"Invalid image recovery");
+        Size=new Size(1170,744);photo.Dispose();photo=null;tone="#BDC59B";notice="";Shot("Start");
+    }
+    void InspectTest(){
+        inspect=true;mouse=Center;Shot("Inspect");Assert(Pixel(Center).StartsWith("#"),"Pixel");inspect=false;
+        Zoom(2,Center);Arrange();Assert(!fit,"Zoom");Fit();
+    }
+}

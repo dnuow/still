@@ -1,0 +1,102 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Drawing.Drawing2D;
+using System.Diagnostics;
+using System.Globalization;
+using System.Windows.Forms;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Threading;
+using Timer=System.Windows.Forms.Timer;
+
+partial class Still:Form {
+    List<string> favourites=new List<string>(),recent=new List<string>();
+    Dictionary<string,string> cfg=new Dictionary<string,string>(),snapshot;
+    string[] labels={
+        "Appearance","sync|Desktop accent|On|Off","custom|Custom accent|#A2CBEE","font|Interface font|Tahoma|Segoe UI|Arial|Consolas|D-DIN|IBM Plex Sans|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size",
+        "Browsing","eco|Lightweight previews|On|Off","strip|Filmstrip|Top|Bottom|Off","rail|Filmstrip size|99|128|78","tiles|Gallery size|176","wheel|Wheel action|Zoom|Browse","step|Zoom step %|20|25|30|5|10|15","loop|Loop at end|On|Off","delay|Slide interval (s)|4|6|8|12|20|1|2|3","history|Remember recent|Off|On","jpeg|JPEG quality|95|98|100|75|85|90",
+        "Buttons","rotate|Rotate|On|Off","wall|Wallpaper|On|Off","crop|Edit|On|Off","compare|A/B|On|Off","folder|Show in folder|On|Off","copy|Copy|On|Off"
+    };
+    bool On(string k){return cfg[k]=="On";}
+    int Number(string k){return Int32.Parse(cfg[k]);}
+    static bool ValidHex(string s){return s.Length==7&&s[0]=='#'&&s.Skip(1).All(Uri.IsHexDigit);}
+    string[] Read(string name){
+        try{return File.ReadAllLines(Path.Combine(data,name));}catch(Exception){return new string[0];}
+    }
+    void Store(string name,IEnumerable<string> lines){
+        try{Directory.CreateDirectory(data);File.WriteAllLines(Path.Combine(data,name),lines);}
+        catch(Exception){Say("Couldn't save "+name);}
+    }
+    void ReadConfig(){
+        Defaults();
+        foreach(string s in Read("still.ini")){
+            var p=s.Split('=');if(p.Length!=2||!cfg.ContainsKey(p[0]))continue;
+            var a=Choices(p[0]);int n;
+            if(p[0]=="custom"?ValidHex(p[1]):p[0]=="tiles"?Int32.TryParse(p[1],out n)&&n>=112&&n<=304:a.Contains(p[1]))cfg[p[0]]=p[1];
+        }
+        if(!File.Exists(Path.Combine(data,"still.ini"))){
+            var old=Read("view.ini");
+            if(old.Contains("wheel=browse"))cfg["wheel"]="Browse";
+            if(old.Contains("sync=off"))cfg["sync"]="Off";
+            if(old.Contains("strip=bottom"))cfg["strip"]="Bottom";
+            if(old.Contains("strip=off"))cfg["strip"]="Off";
+            if(old.Contains("mat=1"))cfg["mat"]="Graphite";if(old.Contains("mat=2"))cfg["mat"]="Black";
+        }
+        favourites=Read("favourites").ToList();recent=Read("recent").ToList();Apply();
+    }
+    void Defaults(){foreach(var s in labels){var a=s.Split('|');if(a.Length>2)cfg[a[0]]=a[2];}}
+    void SaveConfig(){if(!settings)Store("still.ini",cfg.Select(p=>p.Key+"="+p.Value));}
+    string[] Choices(string name){return labels.First(x=>x.StartsWith(name+"|")).Split('|').Skip(2).ToArray();}
+    void Apply(){
+        font.Dispose();font=new Font(cfg["font"],9);railFirst=-1;
+        slide.Interval=Number("delay")*1000;Invalidate();
+    }
+    void Cycle(string k){
+        if(k=="custom"){
+            using(var picker=new ColorDialog{FullOpen=true,Color=accent}){
+                if(picker.ShowDialog(this)==DialogResult.OK){cfg["custom"]="#"+(picker.Color.ToArgb()&0xffffff).ToString("X6");cfg["sync"]="Off";}
+            }
+        }else if(k=="tiles")ResizeTiles(Number("tiles")>=304?-192:32);
+        else{
+            var a=Choices(k);cfg[k]=a[(Array.IndexOf(a,cfg[k])+1)%a.Length];
+            if(k=="sync")Palette();
+        }
+        Apply();SaveConfig();
+    }
+    int tab;
+    void Options(){
+        if(settings){EndOptions(true);return;}
+        StopSlide();snapshot=new Dictionary<string,string>(cfg);settings=true;Invalidate();
+    }
+    void EndOptions(bool keep){
+        if(!keep)cfg=snapshot;
+        settings=false;Apply();if(keep)SaveConfig();Palette();
+    }
+    void DrawOptions(){
+        hits.Clear();int x=W-352;
+        var frame=new Rectangle(x,32,352,H-32);
+        Box(frame,Rgb(0x232528));Edge(frame,ink);
+        Plate(new Rectangle(x,33,352,40));Label("Customise Still",new Rectangle(x+13,33,300,40),light);
+        barY=82;int b=x+12;
+        for(int i=0;i<3;i++){int j=i;b=Key(b,107,new[]{"Appearance","Browsing","Buttons"}[i],()=>{tab=j;Invalidate();},"","",tab==i);}
+        int section=-1,y=123,step=Math.Min(37,(H-174)/10);
+        foreach(var line in labels){
+            var a=line.Split('|');if(a.Length==1){section++;continue;}
+            if(section!=tab)continue;
+            string k=a[0];string v=cfg[k];
+            Label(a[1],new Rectangle(x+14,y,147,27),light);
+            var r=new Rectangle(x+160,y,177,27);
+            Button(r,k=="sync"&&On(k)?"On    #"+(accent.ToArgb()&0xffffff).ToString("X6"):v+(a.Length>4?"   ›":""),()=>Cycle(k),On(k));
+            if(k=="custom")Box(new Rectangle(r.X+7,y+6,15,15),Rgb(Convert.ToInt32(v.Substring(1),16)));
+            y+=step;
+        }
+        if(tab==1)Button(new Rectangle(x+160,y,177,27),"Clear recent list",()=>{recent.Clear();Store("recent",recent);});
+        Plate(new Rectangle(x,H-46,352,46));barY=H-36;
+        Key(x+10,86,"Defaults",()=>{Defaults();Apply();Palette();});Key(W-176,81,"Cancel",()=>EndOptions(false));Key(W-92,81,"Save",()=>EndOptions(true),"","",true);
+    }
+
+}

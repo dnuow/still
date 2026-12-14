@@ -1,0 +1,74 @@
+#define BuildVersion GetVersionNumbersString("bin\Still.exe")
+[Setup]
+AppId={{7E2BC55A-A118-4A6F-BA6B-A06B245097CF}
+AppName=Still
+AppVersion={#BuildVersion}
+AppVerName=Still {#BuildVersion}
+AppPublisher=Still
+DefaultDirName={localappdata}\Programs\Still
+DisableProgramGroupPage=yes
+DisableDirPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+OutputDir=bin
+OutputBaseFilename=Still-Setup-x64
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+SetupIconFile=Still.ico
+UninstallDisplayIcon={app}\Still.exe
+ChangesAssociations=yes
+CloseApplications=no
+RestartApplications=no
+UsePreviousTasks=yes
+
+[Tasks]
+Name: desktopicon; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts"
+
+[Files]
+Source: "bin\Still.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "Still.ico"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{userprograms}\Still"; Filename: "{app}\Still.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Still.ico"; Comment: "Browse and edit pictures"
+Name: "{userdesktop}\Still"; Filename: "{app}\Still.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Still.ico"; Tasks: desktopicon; Comment: "Browse and edit pictures"
+
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Still"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Still.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Still.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\Still"; ValueType: string; ValueName: ""; ValueData: "View with Still"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\Still"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\Still.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\Still"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Single"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\Still\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Still.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\StillEdit"; ValueType: string; ValueName: ""; ValueData: "Edit with Still"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\StillEdit"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\Still.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\StillEdit"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Single"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\StillEdit\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Still.exe"" --edit ""%1"""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".jpg"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".jpeg"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".png"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".jfif"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".bmp"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".gif"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".tif"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".tiff"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".webp"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".heic"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".avif"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".ico"; ValueData: ""
+
+[Code]
+procedure CurStepChanged(Step: TSetupStep);
+var
+  LegacyKey, OldCommand: string;
+begin
+  if Step = ssPostInstall then begin
+    LegacyKey := 'Software\Classes\SystemFileAssociations\image\shell\MintFrame';
+    if RegQueryStringValue(HKCU, LegacyKey + '\command', '', OldCommand) then
+      if CompareText(OldCommand, '"' + ExpandConstant('{app}\Still.exe') + '" --edit "%1"') = 0 then
+        RegDeleteKeyIncludingSubkeys(HKCU, LegacyKey);
+  end;
+end;

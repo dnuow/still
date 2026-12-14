@@ -7,3 +7,4 @@
 *.pdb
 /verify-error.txt
 /sync-test/
+/legacy/bin/

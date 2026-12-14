@@ -1,43 +1,60 @@
 # Still
 
-A small Windows image viewer with a graphite toolbar, a collapsible filmstrip, image-coloured margins, a crop editor and desktop wallpaper previews.
+A small Windows picture viewer and copy editor. Open a file, drop a folder, paste from the clipboard or browse a collection of favourites. Still runs in one process. Closing the last window leaves no Still service or tray agent.
 
-![Still viewer with a generated test picture](docs/viewer.png)
+![Still](docs/mark.png)
 
-## Build and run
+## Install and update
 
-On x64 Windows with .NET Framework 4.8, open PowerShell in this folder.
+Run `Still-Setup-x64.exe` on x64 Windows 10 or 11 with .NET Framework 4.8. The setup installs for the current user under `%LOCALAPPDATA%\Programs\Still`. It adds a Start menu entry, an optional desktop shortcut and the Explorer commands **View with Still** and **Edit with Still**. It keeps Windows' existing default image associations. Close Still and run a newer installer to update in place. The installer has a fixed application ID. Windows Settings → Apps can uninstall it.
+
+The executable also runs directly. Preferences, favourites, optional history, the wallpaper accent cache and any applied desktop pictures are kept in `%LOCALAPPDATA%\Still`. Recent history is off by default. Favourites store local paths. File contents are never uploaded. The app has no network updater.
+
+## Controls
+
+| Action | Key |
+| --- | --- |
+| Show shortcuts or customise | F1 or F2 |
+| Open pictures or a folder | Ctrl+O or Ctrl+Shift+O |
+| Paste a bitmap or file selection | Ctrl+V |
+| Show the gallery | Tab, then type a filename filter |
+| Browse the gallery | Arrows, Page Up/Down, Enter, Esc |
+| Switch photos | Left/Right, Home/End, side mouse buttons |
+| Toggle filmstrip or cycle the surround | G or B |
+| Star the current image | F |
+| Favourites or recent pictures | Ctrl+L or Ctrl+H |
+| Play or pause a slideshow | Space |
+| Fit or actual pixels | 0 or 1 |
+| Zoom and pan | Wheel or +/−, then drag |
+| Compare against the current picture | A, change picture, drag the divider, A to clear |
+| Inspect a pixel or copy its hex colour | I or Ctrl+click |
+| Edit or preview wallpaper | C or W |
+| Rotate right or left | R or Shift+R |
+| Copy the picture or editor result | Ctrl+C |
+| Save a new file | Ctrl+S |
+| Reload from disk | F5 |
+| Full screen | F11, Enter or double-click |
+| Back or close | Esc |
+
+To crop, choose a ratio and drag the corners or scroll over the selection. Arrow keys nudge by one pixel. Hold Shift for ten. Enter a width to resize proportionally. Brightness, contrast, saturation, monochrome and mirror affect the exported copy. Click a numeric adjustment to reset it. Save a new PNG or JPEG to keep edits. Existing files are never overwritten. Leaving the editor or opening another picture discards unexported adjustments. In wallpaper mode Ctrl+S applies the preview to the Windows desktop using the primary screen resolution.
+
+## Build
+
+Run from the repository root in PowerShell. The project uses the Windows .NET Framework compiler and no downloaded NuGet packages. Packaging is optional and requires Inno Setup 6 with ISCC on PATH.
 
 ```powershell
 .\Build.ps1 -Test
 .\bin\Still.exe
+.\bin\Still.exe --edit "C:\Pictures\example.png"
+ISCC.exe .\Still.iss
 ```
 
-The release executable contains its layout and icon. Copy it anywhere. Starting it alone opens a file picker. Drop a photo onto its icon, pass a path, or use the editor directly.
+The tests use a temporary directory under bin, generated fixtures and an off-screen window. The test build cannot apply a system wallpaper. Pass `-Picture` for a custom sample. The test harness writes renderings and timings under bin. The installed-build probe in `tests\Installed.ps1` loads the installed assembly off-screen with isolated settings, reads the real desktop accent and reports working set and private memory. It accepts an optional `-Pictures` array. For a release, update the assembly versions in `src\Version.cs`, rerun the tests and recompile the installer without changing AppId.
 
-```powershell
-.\bin\Still.exe "C:\Pictures\image.png"
-.\bin\Still.exe --edit "C:\Pictures\image.png"
-```
+## Implementation
 
-## Controls
-
-| Key | Action |
-| --- | --- |
-| Left / Right | Previous or next photo |
-| G | Toggle the filmstrip |
-| B | Switch between image glow, graphite and black |
-| F11 or double click | Toggle full screen |
-| Wheel / drag | Zoom / pan |
-| 0 / 1 | Fit / actual pixels |
-| C / W | Crop / preview wallpaper |
-| Ctrl+S | Save a cropped copy in the crop editor |
-| Esc | Leave full screen, return from the editor or close the viewer |
-
-Right-click the image to move the strip, change wheel behaviour or toggle accent sync. The viewer reads the first frame of each image through Windows codecs. Extra formats such as HEIC and WebP depend on installed codecs.
-
-## Development
-
-- `Frame.xaml` defines the UI. `Viewer.cs` handles browsing, thumbnails, zoom and settings. `Editor.cs` handles decoding, cropping, output and wallpaper application.
-- `Build.ps1 -Test` compiles both configurations and runs the off-screen smoke tests in `tests/Verify.cs`. The tests generate their own pictures and temporary theme file under `bin`. They leave the desktop wallpaper and file associations alone.
-- Local preferences and applied wallpapers live under `%LOCALAPPDATA%\Still`. The optional desktop colour integration reads `--mint-desktop` from `%LOCALAPPDATA%\Vivaldi\Mint-UI\desktop.css`. Without that file, Still uses its built-in accent.
+- C# and Windows Forms provide the window and input. GDI+ draws the controls on demand. Windows Imaging Component decodes and scales the first frame of each image. WebP, HEIC and AVIF depend on installed Windows codecs. Animation, RAW development and metadata-preserving export are outside this version.
+- Fit previews use roughly 1.55 million pixels at most by default. The original is decoded for zoom, pixel inspection, edits and copying. A separate worker reads bounded thumbnails for the current rows. A newer navigation request supersedes queued work. Extremely large sources above 135 megapixels are refused.
+- The 50 MB target covers ordinary fit-view use. Full-resolution operations, large displays, decoders and two-image comparisons can require more memory. One 6000 × 4000 32-bit bitmap alone takes 96 MB.
+- The desktop watcher samples Windows' TranscodedWallpaper with the shared 68 × 42 HSL algorithm and stores a small timestamped colour cache. The custom accent works independently. No browser integration is required.
+- The original WPF prototype is preserved at commit 67e52b9. The active build compiles only src and the icon tool.

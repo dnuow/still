@@ -1,0 +1,226 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Drawing.Drawing2D;
+using System.Diagnostics;
+using System.Globalization;
+using System.Windows.Forms;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Threading;
+using Timer=System.Windows.Forms.Timer;
+
+partial class Still:Form {
+    [DllImport("user32.dll")]static extern bool SetProcessDPIAware();
+    [DllImport("shlwapi.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]static extern int StrCmpLogicalW(string a,string b);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool SystemParametersInfoW(uint action,uint param,string file,uint flags);
+    const string Types="*.png;*.jpg;*.jpeg;*.jfif;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.heic;*.avif;*.ico";
+    static readonly string[] extensions=Types.Replace("*","").Split(';');
+    static readonly string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Still");
+    static readonly string wallpaper=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Microsoft\Windows\Themes\TranscodedWallpaper");
+    string data=home,wallPath=wallpaper;
+    bool test;
+    string[] names={},sheet={},filtered={};
+    string file="",folder="",notice="",filter="";
+    Bitmap photo,glow;
+    bool gallery,full,editing,settings,pasted,sliding;
+    int current,serial,scan,requested=-1;
+    readonly ToolTip hint=new ToolTip{InitialDelay=520,ReshowDelay=110,AutoPopDelay=3500};
+    readonly Timer toast=new Timer{Interval=3300},slide=new Timer(),debounce=new Timer{Interval=230};
+    readonly SemaphoreSlim decoding=new SemaphoreSlim(1);
+    FileSystemWatcher watcher;
+    string tone="#BDC59B";
+    [STAThread]static int Main(string[] args){
+        SetProcessDPIAware();
+        Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+#if TEST
+        return Check(args);
+#else
+        using(var s=new Still(args,false))Application.Run(s);
+        return 0;
+#endif
+    }
+    protected override bool ShowWithoutActivation{get{return test;}}
+    Still(string[] args,bool testing){
+        test=testing;
+        if(test){data=Environment.CurrentDirectory;wallPath=Path.Combine(data,"TranscodedWallpaper");}
+        Text="Still";FormBorderStyle=FormBorderStyle.None;
+        var bounds=Screen.PrimaryScreen.WorkingArea;
+        MinimumSize=new Size(804,540);Size=new Size(Math.Min(1170,bounds.Width),Math.Min(744,bounds.Height));
+        StartPosition=FormStartPosition.CenterScreen;
+        if(test){ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Location=new Point(-16000,-16000);}
+        DoubleBuffered=true;ResizeRedraw=true;KeyPreview=true;AllowDrop=true;
+        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        ReadConfig();
+        DragEnter+=(o,e)=>e.Effect=e.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;
+        DragDrop+=(o,e)=>Safe(()=>Open((string[])e.Data.GetData(DataFormats.FileDrop)));
+        toast.Tick+=delegate{toast.Stop();notice="";Invalidate();};
+        slide.Tick+=delegate{if(!busy)Next(1);};
+        debounce.Tick+=delegate{debounce.Stop();Palette();};
+        Shown+=delegate{
+            Watch();
+            bool crop=args.Length==2&&args[0]=="--edit";
+            if(args.Length>0)Safe(()=>Open(crop?args.Skip(1).ToArray():args,crop));
+        };
+        FormClosed+=delegate{
+            ++serial;++scan;++tileVersion;hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
+            if(watcher!=null)watcher.Dispose();
+            ClearThumbs();ReleasePictures();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();
+        };
+    }
+    void Safe(Action a){try{a();}catch(Exception e){Say(e.GetBaseException().Message);}}
+    void Say(string message){notice=message;toast.Stop();toast.Start();Invalidate();}
+    void Watch(){
+        debounce.Start();
+        try{
+            watcher=new FileSystemWatcher(Path.GetDirectoryName(wallPath),Path.GetFileName(wallPath)){SynchronizingObject=this};
+            FileSystemEventHandler change=delegate{if(!IsDisposed){debounce.Stop();debounce.Start();}};
+            watcher.Created+=change;watcher.Changed+=change;watcher.Renamed+=(o,e)=>change(o,e);
+            watcher.EnableRaisingEvents=true;
+        }catch(Exception){}
+    }
+    int paletteId;
+    async void Palette(){
+        int id=++paletteId;
+        if(!On("sync"))return;
+        try{
+            string next=await Task.Run(()=>{
+                var info=new FileInfo(wallPath);
+                string key=info.LastWriteTimeUtc.Ticks+" "+info.Length+" ";
+                string cache=Path.Combine(data,"desktop.cache");
+                try{
+                    string stored=File.ReadAllText(cache);
+                    if(stored.StartsWith(key)&&ValidHex(stored.Substring(key.Length)))return stored.Substring(key.Length);
+                }catch(IOException){}
+                string hex=DesktopAccent.Sample(wallPath);
+                info.Refresh();if(info.LastWriteTimeUtc.Ticks+" "+info.Length+" "!=key)throw new IOException();
+                try{Directory.CreateDirectory(data);File.WriteAllText(cache,key+hex);}catch(Exception){}
+                return hex;
+            });
+            if(id==paletteId&&!IsDisposed){tone=next;Invalidate();}
+        }catch(Exception){}
+    }
+    void Pick(bool directory){
+        if(directory){
+            using(var d=new FolderBrowserDialog{Description="Open pictures in a folder",ShowNewFolderButton=false}){
+                if(d.ShowDialog(this)==DialogResult.OK)Open(new[]{d.SelectedPath});
+            }
+        }else using(var d=new OpenFileDialog{Filter="Pictures|"+Types+"|All files|*.*",Multiselect=true}){
+            if(d.ShowDialog(this)==DialogResult.OK)Open(d.FileNames);
+        }
+    }
+    void Paste(){
+        if(Clipboard.ContainsFileDropList()){Open(Clipboard.GetFileDropList().Cast<string>().ToArray());return;}
+        using(var img=Clipboard.GetImage()){
+            if(img==null){Say("Copy a picture first");return;}
+            ++serial;++scan;busy=false;ShowPhoto(new Bitmap(img),"Clipboard.png",new[]{"Clipboard.png"},0,true);
+        }
+    }
+    void Open(string[] paths,bool crop=false){
+        if(paths==null||paths.Length==0||settings)return;
+        if(Directory.Exists(paths[0])){Scan(Path.GetFullPath(paths[0]),true);return;}
+        var list=paths.Where(x=>paths.Length==1||extensions.Contains(Path.GetExtension(x).ToLowerInvariant())).Select(Path.GetFullPath).ToArray();
+        if(list.Length==0){Say("No supported pictures");return;}
+        Request(list,0,crop,paths.Length==1);
+    }
+    async void Scan(string dir,bool show){
+        int id=++scan;
+        if(show){if(editing)LeaveEdit(true);serial++;busy=false;requested=-1;Sheet(new string[0],dir);Say("Reading folder…");}
+        try{
+            var paths=await Task.Run(()=>{
+                var a=Directory.EnumerateFiles(dir).Where(x=>extensions.Contains(Path.GetExtension(x).ToLowerInvariant())).ToArray();
+                Array.Sort(a,StrCmpLogicalW);return a;
+            });
+            if(IsDisposed||id!=scan)return;
+            if(show){notice="";Sheet(paths,dir);return;}
+            int at=Array.FindIndex(paths,x=>String.Equals(x,file,StringComparison.OrdinalIgnoreCase));
+            if(at<0)return;
+            names=paths;current=at;railFirst=-1;Invalidate();
+            if(gallery&&folder==dir)Sheet(paths,dir);
+        }catch(Exception ex){if(!IsDisposed&&id==scan)Say(ex.GetBaseException().Message);}
+    }
+    Size native;
+    DateTime stamp;
+    bool preview;
+    void FullPixels(){
+        if(!preview)return;
+        if(File.GetLastWriteTimeUtc(file)!=stamp)throw new IOException("Picture changed. Press F5 to reload.");
+        var next=Decode(file,0);
+        if(next.Size!=native){next.Dispose();throw new IOException("Picture changed. Press F5 to reload.");}
+        if(photo!=reference)photo.Dispose();
+        photo=next;preview=false;Arrange();Invalidate();
+    }
+    static Bitmap Decode(string path,int edge){
+        Size ignored;
+        return Decode(path,edge,out ignored);
+    }
+    // Negative edge requests a fit preview. Only explicit pixel operations need full resolution.
+    static Bitmap Decode(string path,int edge,out Size actual){
+        return WindowsImage.Load(path,edge,out actual);
+    }
+    static Bitmap Raster(Image image,int edge){
+        double ratio=edge==0?1:Math.Min(1,edge/(double)Math.Max(image.Width,image.Height));
+        var b=new Bitmap(Math.Max(1,(int)Math.Round(image.Width*ratio)),Math.Max(1,(int)Math.Round(image.Height*ratio)),PixelFormat.Format32bppPArgb);
+        try{
+            using(var g=Graphics.FromImage(b)){
+                g.CompositingMode=CompositingMode.SourceCopy;
+                g.InterpolationMode=ratio==1?InterpolationMode.NearestNeighbor:InterpolationMode.HighQualityBilinear;
+                g.PixelOffsetMode=PixelOffsetMode.Half;
+                g.DrawImage(image,new Rectangle(0,0,b.Width,b.Height),0,0,image.Width,image.Height,GraphicsUnit.Pixel);
+            }
+            return b;
+        }catch{b.Dispose();throw;}
+    }
+    bool busy;
+    async void Request(string[] list,int n,bool crop=false,bool discover=false){
+        if(n<0||n>=list.Length)return;
+        int id=++serial;requested=n;busy=true;
+        string path=list[n];Invalidate();
+        await decoding.WaitAsync();
+        try{
+            if(IsDisposed||id!=serial)return;
+            Size actual=Size.Empty;
+            var modified=File.GetLastWriteTimeUtc(path);
+            var b=await Task.Run(()=>Decode(path,On("eco")?-1:0,out actual));
+            if(IsDisposed||id!=serial){b.Dispose();return;}
+            scan++;ShowPhoto(b,path,list,n,false);native=actual;stamp=modified;preview=b.Size!=actual;
+            if(crop)Editor(false);else if(inspect)FullPixels();
+            if(discover)Scan(Path.GetDirectoryName(path),false);
+        }catch(Exception e){if(!IsDisposed&&id==serial)Say("Cannot open "+Path.GetFileName(path)+"   "+e.GetBaseException().Message);}
+        finally{if(id==serial){busy=false;requested=-1;if(!IsDisposed)Invalidate();}decoding.Release();}
+    }
+    void Next(int d){
+        if(names.Length<2)return;
+        int n=(requested>=0?requested:current)+d;
+        if(On("loop"))n=(n+names.Length)%names.Length;
+        if(n<0||n>=names.Length){if(sliding)Play();return;}
+        Request(names,n);
+    }
+    void ShowPhoto(Bitmap b,string path,string[] list,int n,bool memory){
+        LeaveEdit(true);
+        if(photo!=null&&photo!=reference)photo.Dispose();
+        if(glow!=null)glow.Dispose();
+        photo=b;native=b.Size;preview=false;glow=null;file=path;names=list;current=n;pasted=memory;requested=-1;
+        notice="";gallery=false;railFirst=-1;filter="";tileVersion++;
+        Text="Still — "+Path.GetFileName(path);
+        bytes=0;if(!memory)try{bytes=new FileInfo(path).Length;}catch(IOException){}
+        if(!memory&&On("history"))AddRecent(path);
+        Fit();Invalidate();
+    }
+    void ReleasePictures(){
+        if(photo!=null&&photo!=reference)photo.Dispose();
+        if(reference!=null)reference.Dispose();
+        if(glow!=null)glow.Dispose();
+        if(edit!=null&&edit!=photo)edit.Dispose();
+    }
+    void Play(){
+        sliding=!sliding&&names.Length>1;
+        slide.Interval=Number("delay")*1000;slide.Enabled=sliding;
+        Say(sliding?"Slideshow   ·   "+Number("delay")+" s":names.Length<2?"Open a folder for a slideshow":"Slideshow paused");
+    }
+    void StopSlide(){sliding=false;slide.Stop();}
+
+}

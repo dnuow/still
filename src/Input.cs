@@ -1,0 +1,186 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Drawing.Drawing2D;
+using System.Diagnostics;
+using System.Globalization;
+using System.Windows.Forms;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Threading;
+using Timer=System.Windows.Forms.Timer;
+
+partial class Still:Form {
+    [DllImport("user32.dll")]static extern bool ReleaseCapture();
+    [DllImport("user32.dll")]static extern IntPtr SendMessage(IntPtr handle,int message,IntPtr w,IntPtr l);
+    protected override void WndProc(ref Message m){
+        if(m.Msg==0x84&&!full&&WindowState==FormWindowState.Normal){
+            var p=PointToClient(new Point(unchecked((int)m.LParam.ToInt64())));
+            int x=p.X<5?1:p.X>=W-5?2:0;
+            if(p.Y<4||p.Y>=H-5||x!=0){m.Result=(IntPtr)(p.Y<4?12+x:p.Y>=H-5?15+x:9+x);return;}
+        }
+        base.WndProc(ref m);
+    }
+    protected override void OnMouseDown(MouseEventArgs e){
+        mouse=e.Location;Safe(()=>Press(e));
+    }
+    void Press(MouseEventArgs e){
+        if(e.Button==MouseButtons.Right){if(!settings)MenuAt(e.Location);return;}
+        if(e.Button==MouseButtons.XButton1||e.Button==MouseButtons.XButton2){
+            if(!settings&&!editing&&!gallery)Next(e.Button==MouseButtons.XButton1?-1:1);
+            return;
+        }
+        sizing=false;
+        var hit=Over(mouse);
+        if(hit!=null){if(e.Button==MouseButtons.Left)hit.click();Invalidate();return;}
+        if(settings)return;
+        if(!full&&e.Y<32){
+            if(e.Clicks==2)Maximise();else{ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}return;
+        }
+        if(gallery||photo==null)return;
+        if(editing){BeginCrop(mouse);return;}
+        if(!screen.Contains(mouse))return;
+        if(e.Button==MouseButtons.Middle){Fit();return;}
+        if(inspect||ModifierKeys==Keys.Control){
+            FullPixels();var v=Pixel(mouse);if(v!=""){Clipboard.SetText(v.Substring(0,7));Say("Copied "+v.Substring(0,7));}return;
+        }
+        if(e.Clicks==2){Fullscreen();return;}
+        dividing=reference!=null&&Math.Abs(mouse.X-split*W)<10;
+        dragging=true;Capture=true;
+    }
+    protected override void OnMouseUp(MouseEventArgs e){Capture=false;dragging=dividing=false;Invalidate();}
+    protected override void OnMouseMove(MouseEventArgs e){
+        var old=Over(mouse);Point prior=mouse;mouse=e.Location;
+        var next=Over(mouse);
+        if(dragging){
+            if(editing)DragCrop(mouse);
+            else if(dividing)split=Math.Max(.04,Math.Min(.96,mouse.X/(double)W));
+            else{dx+=e.X-prior.X;dy+=e.Y-prior.Y;}
+            Invalidate();return;
+        }
+        Cursor=next!=null?Cursors.Hand:settings||gallery?Cursors.Arrow:editing&&page.Contains(mouse)?Cursors.Cross:
+            reference!=null&&Math.Abs(mouse.X-split*W)<10?Cursors.SizeWE:inspect?Cursors.Cross:Cursors.Arrow;
+        if(old!=next){
+            hint.SetToolTip(this,next==null?"":next.tip);
+            if(old!=null)Invalidate(old.rect);if(next!=null)Invalidate(next.rect);}
+        if(inspect)Invalidate(new Rectangle(8,screen.Bottom-48,225,40));
+    }
+    protected override void OnMouseWheel(MouseEventArgs e){
+        if(settings)return;
+        int dir=e.Delta>0?-1:1;
+        if(gallery){if(ModifierKeys==Keys.Control)ResizeTiles(-32*dir);else ScrollSheet(dir);return;}
+        if(photo==null)return;
+        if(editing){ScaleCrop(e.Delta);return;}
+        if(rail.Contains(e.Location))ScrollRail(dir*3);
+        else if(cfg["wheel"]=="Browse"&&ModifierKeys!=Keys.Control)Next(dir);
+        else Safe(()=>Zoom(Math.Pow(1+Number("step")*.01,e.Delta/120d),e.Location));
+    }
+    protected override void OnKeyDown(KeyEventArgs e){Safe(()=>KeyAction(e));}
+    protected override bool IsInputKey(Keys key){return true;}
+    protected override void OnKeyPress(KeyPressEventArgs e){
+        if(settings||Char.IsControl(e.KeyChar))return;
+        if(gallery){filter+=e.KeyChar;Filter();}
+        else if(sizing&&e.KeyChar>='0'&&e.KeyChar<='9'&&widthText.Length<5){widthText+=e.KeyChar;Invalidate();}
+    }
+    void KeyAction(KeyEventArgs e){
+        Keys k=e.KeyCode;
+        if(k==Keys.F1){HelpKeys();return;}
+        if(settings){if(k==Keys.Escape)EndOptions(false);else if(k==Keys.Enter||k==Keys.F2)EndOptions(true);return;}
+        if(k==Keys.F2||(e.Control&&k==Keys.Oemcomma)){Options();return;}
+        if(e.Control){
+            e.SuppressKeyPress=true;
+            if(k==Keys.O)Pick(e.Shift);else if(k==Keys.V)Paste();
+            else if(k==Keys.C&&photo!=null&&!gallery)CopyPhoto();
+            else if(k==Keys.S&&photo!=null&&!gallery)SaveCopy();
+            else if(k==Keys.L&&!editing)Faves();
+            else if(k==Keys.H&&!editing)Recent();
+            return;
+        }
+        if(gallery){
+            if(k==Keys.Escape&&filter!=""){filter="";Filter();}
+            else if(k==Keys.Escape||k==Keys.Tab)LeaveSheet();
+            else if(k==Keys.Back&&filter!=""){filter=filter.Substring(0,filter.Length-1);Filter();}
+            else if(k==Keys.Enter)Request(filtered,selectedIndex);
+            else if(k==Keys.Left)MoveSelection(selectedIndex-1);
+            else if(k==Keys.Right)MoveSelection(selectedIndex+1);
+            else if(k==Keys.Up)MoveSelection(selectedIndex-cols);
+            else if(k==Keys.Down)MoveSelection(selectedIndex+cols);
+            else if(k==Keys.PageDown)MoveSelection(selectedIndex+cols*rows);
+            else if(k==Keys.PageUp)MoveSelection(selectedIndex-cols*rows);
+            else if(k==Keys.Home)MoveSelection(0);
+            else if(k==Keys.End)MoveSelection(filtered.Length-1);
+            return;
+        }
+        if(photo==null){if(k==Keys.Escape)Close();if(k==Keys.Enter)Pick(false);return;}
+        if(editing){
+            if(sizing){
+                if(k==Keys.Enter||k==Keys.Escape)sizing=false;
+                else if(k==Keys.Back&&widthText!="")widthText=widthText.Substring(0,widthText.Length-1);
+                Invalidate();return;
+            }
+            int step=e.Shift?10:1;
+            if(k==Keys.Escape)LeaveEdit(true);else if(k==Keys.R)Rotate(e.Shift);
+            else if(k==Keys.C||k==Keys.W)Editor(k==Keys.W);
+            else if(k==Keys.Left||k==Keys.Right)crop.X=Limit(crop.X+(k==Keys.Left?-step:step),0,edit.Width-crop.Width);
+            else if(k==Keys.Up||k==Keys.Down)crop.Y=Limit(crop.Y+(k==Keys.Up?-step:step),0,edit.Height-crop.Height);
+            Invalidate();return;
+        }
+        switch(k){
+        case Keys.Escape:if(sliding)StopSlide();else if(inspect)inspect=false;else if(reference!=null)Compare();else if(full)Fullscreen();else Close();break;
+        case Keys.Left:case Keys.PageUp:Next(-1);break;
+        case Keys.Right:case Keys.PageDown:Next(1);break;
+        case Keys.Home:Request(names,0);break;case Keys.End:Request(names,names.Length-1);break;
+        case Keys.Tab:ShowFolder();break;case Keys.Space:Play();break;case Keys.F:Favourite();break;
+        case Keys.G:ToggleStrip();break;case Keys.R:Rotate(e.Shift);break;case Keys.A:Compare();break;
+        case Keys.I:FullPixels();inspect=!inspect;break;case Keys.B:Cycle("mat");break;
+        case Keys.C:case Keys.W:Editor(k==Keys.W);break;
+        case Keys.F5:if(!pasted){ClearThumbs();Open(new[]{file});}break;
+        case Keys.Enter:case Keys.F11:Fullscreen();break;
+        case Keys.D0:case Keys.NumPad0:Fit();break;
+        case Keys.D1:case Keys.NumPad1:Zoom(1/scale,Center);break;
+        case Keys.Oemplus:case Keys.Add:Zoom(1.25,Center);break;
+        case Keys.OemMinus:case Keys.Subtract:Zoom(.8,Center);break;
+        }
+        Invalidate();
+    }
+    class MenuPaint:ToolStripProfessionalRenderer{
+        public Color accent;
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){e.Graphics.Clear(Rgb(0x24262a));}
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){
+            if(e.Item.Selected)using(var b=new SolidBrush(Mix(Rgb(0x17191b),accent,24)))e.Graphics.FillRectangle(b,e.Item.ContentRectangle);
+        }
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){e.Graphics.DrawLine(Pens.DimGray,6,3,e.Item.Width-6,3);}
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e){e.Graphics.DrawRectangle(Pens.DimGray,0,0,e.ToolStrip.Width-1,e.ToolStrip.Height-1);}
+    }
+    void HelpKeys(){
+        MessageBox.Show(this,"Open pictures    Ctrl+O        Open folder    Ctrl+Shift+O\nPaste    Ctrl+V        Copy    Ctrl+C        Save a copy    Ctrl+S\n\nBrowse folder    Tab        Filmstrip    G        Slideshow    Space\nFavourites    Ctrl+L        Star picture    F        Recent    Ctrl+H\nPrevious / next    ← →        First / last    Home / End\n\nFit    0        Actual pixels    1        Full screen    F11\nZoom    Wheel / + / −        Pan    Drag        Surround    B\nCompare    A then ← or →        Inspect    I        Copy colour    Ctrl+click\n\nCrop and adjust    C        Wallpaper    W        Rotate    R / Shift+R\nCustomise    F2        Reload    F5        Back or close    Esc", "Still   /   Shortcuts", MessageBoxButtons.OK);
+    }
+    void MenuAt(Point p){
+        var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=accent}};
+        Action<string,string,Action> add=(label,key,click)=>{
+            var item=new ToolStripMenuItem(label){ShortcutKeyDisplayString=key,ForeColor=light,Padding=new Padding(8,5,10,5)};
+            item.Click+=delegate{Safe(click);};menu.Items.Add(item);
+        };
+        add("Open images…","Ctrl+O",()=>Pick(false));add("Open folder…","Ctrl+Shift+O",()=>Pick(true));add("Paste","Ctrl+V",Paste);
+        if(!editing){add("Favourites","Ctrl+L",Faves);add("Recent pictures","Ctrl+H",Recent);}
+        if(photo!=null&&!gallery){
+            menu.Items.Add(new ToolStripSeparator());
+            add("Copy image","Ctrl+C",CopyPhoto);if(!pasted)add("Copy path","",()=>Clipboard.SetText(file));
+            add(editing&&wallMode?"Apply wallpaper":"Save a copy…","Ctrl+S",SaveCopy);
+            add("Crop and resize","C",()=>Editor(false));add("Set wallpaper…","W",()=>Editor(true));
+            add("Rotate right","R",()=>Rotate(false));
+            if(!editing){
+                menu.Items.Add(new ToolStripSeparator());add("Browse folder","Tab",ShowFolder);add("Slideshow","Space",Play);
+                add(reference==null?"Compare images":"End comparison","A",Compare);
+                add("Inspect pixel colour","I",()=>{FullPixels();inspect=!inspect;Invalidate();});
+                add("Full screen","F11",Fullscreen);
+            }else add("Back to viewer","Esc",()=>LeaveEdit(true));
+        }
+        menu.Items.Add(new ToolStripSeparator());add("Customise…","F2",Options);add("Keyboard shortcuts","F1",HelpKeys);
+        menu.Closed+=delegate{BeginInvoke(new Action(menu.Dispose));};menu.Show(this,p);
+    }
+
+}
