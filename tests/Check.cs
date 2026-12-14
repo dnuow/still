@@ -79,7 +79,20 @@ partial class Still {
         cfg["step"]="25";SaveConfig();cfg["step"]="20";ReadConfig();Assert(Number("step")==25,"Save settings");
         FullPixels();Assert(photo.Size==native,"Original dimensions");InspectTest();
         Editor(false);ratio=3;ResetCrop();widthText="960";bright=10;contrast=20;
-        Shot("Editor");Editor(true);Editor(false);Assert(widthText=="960"&&ratio==3,"Editor toggle");
+        Shot("Editor");
+        var slider=hits.First(h=>h.tip.StartsWith("Drag to adjust"));
+        mouse=new Point(W-130,slider.rect.Y+6);slider.click();
+        Assert(bright==0&&adjusting!=null,"Centre slider");
+        DragValue(W);Assert(bright==100,"Clamp high");DragValue(0);Assert(bright==-100,"Clamp low");
+        OnMouseUp(new MouseEventArgs(MouseButtons.Left,1,0,0,0));Assert(adjusting==null,"Release slider");
+        bright=10;
+        hits.First(h=>h.tip.StartsWith("Hold to bypass")).click();
+        Assert(beforeTone,"Before press");Shot("Before");OnMouseUp(new MouseEventArgs(MouseButtons.Left,1,0,0,0));
+        Assert(!beforeTone&&bright==10&&contrast==20,"Before release");
+        Size=MinimumSize;Shot("CompactEdit");Options();tab=1;Shot("CompactOptions");
+        Assert(hits.Any(h=>h.rect.Bottom<H-46&&h.rect.Top>H-110),"Settings bottom row");
+        EndOptions(false);Size=new Size(1170,744);
+        Editor(true);Editor(false);Assert(widthText=="960"&&ratio==3,"Editor toggle");
         using(var result=Output()){
             Assert(result.Width==960&&result.Height==540,"Resize");Write(result,"result.png");
             bool rejected=false;try{Write(result,"result.png");}catch(IOException){rejected=true;}Assert(rejected,"Overwrite");
@@ -91,6 +104,13 @@ partial class Still {
         }
         var clock=Stopwatch.StartNew();Scan(Path.GetDirectoryName(path),true);await Until(()=>filtered.Length==1000);
         Shot("Gallery");Log("Scan + layout "+clock.ElapsedMilliseconds+" ms");
+        var track=hits.First(h=>h.tip=="Drag to scroll");
+        mouse=new Point(track.rect.X+1,track.rect.Y+2);track.click();DragScroll(H);
+        Assert(rowOffset==(filtered.Length+cols-1)/cols-rows,"Scroll to end");
+        DragScroll(0);Assert(rowOffset==0,"Scroll to start");
+        OnMouseUp(new MouseEventArgs(MouseButtons.Left,1,0,0,0));
+        Assert(scrollGrab<0,"Release scrollbar");
+        Log("Slider, Before, compact settings and scrollbar OK");
         Assert(Path.GetFileName(filtered[1])=="Field 2.jpg","Natural sort");
         for(int i=0;i<50;i++){ScrollSheet(4);Refresh();}
         MoveSelection(999);Shot("End");await Until(()=>queued.Count==0);

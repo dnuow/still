@@ -10,6 +10,14 @@ Run `Still-Setup-x64.exe` on x64 Windows 10 or 11 with .NET Framework 4.8. The s
 
 The executable also runs directly. Preferences, favourites, optional history, the wallpaper accent cache and any applied desktop pictures are kept in `%LOCALAPPDATA%\Still`. Recent history is off by default. Favourites store local paths. File contents are never uploaded. The app has no network updater.
 
+## Viewer and editor controls
+
+Click the filename display to reveal the file in Explorer. The title bar shows the current mode and folder. The settings key opens the F2 panel. Click a setting with a down arrow to choose its value directly.
+
+Use the gallery scrollbar to jump or drag through a folder. The plus and minus buttons change grid density while keeping the selected tile or first visible item in view. Clear the filename filter with the cross at its right end.
+
+In the editor, drag a tone slider to adjust brightness, contrast or saturation. Click the corresponding number to reset only that adjustment. Hold Before to preview the image without tone adjustments. Crop and orientation stay in place.
+
 ## Select and export
 
 In the gallery, press Select to mark pictures with ordinary clicks, or use Ctrl+click to toggle a picture and Shift+click to add a range. Space marks the focused tile when the filter is empty or Select mode is on. Ctrl+A adds all current matches. Picks survive filtering and sorting, including hidden picks. Esc dismisses export options or clears the selection. Leaving the gallery ends the selection.

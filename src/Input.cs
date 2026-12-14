@@ -76,9 +76,23 @@ partial class Still:Form {
         dividing=reference!=null&&Math.Abs(mouse.X-split*W)<10;
         dragging=true;Capture=true;
     }
-    protected override void OnMouseUp(MouseEventArgs e){Capture=false;dragging=dividing=false;Invalidate();}
+    void ReleaseDrag(){
+        scrollGrab=-1;adjusting=null;beforeTone=dragging=dividing=false;
+        Invalidate();
+    }
+    protected override void OnMouseCaptureChanged(EventArgs e){
+        base.OnMouseCaptureChanged(e);
+        if(!Capture)ReleaseDrag();
+    }
+    protected override void OnMouseUp(MouseEventArgs e){Capture=false;ReleaseDrag();}
+    protected override void OnMouseLeave(EventArgs e){
+        base.OnMouseLeave(e);
+        if(!Capture){mouse=new Point(-1,-1);Invalidate();}
+    }
     protected override void OnMouseMove(MouseEventArgs e){
         var old=Over(mouse);Point prior=mouse;mouse=e.Location;
+        if(scrollGrab>=0){DragScroll(mouse.Y);return;}
+        if(adjusting!=null){DragValue(mouse.X);return;}
         var next=Over(mouse);
         if(dragging){
             if(editing)DragCrop(mouse);
@@ -100,7 +114,7 @@ partial class Still:Form {
         int dir=e.Delta>0?-1:1;
         if(gallery){if(ModifierKeys==Keys.Control)ResizeTiles(-32*dir);else ScrollSheet(dir);return;}
         if(photo==null)return;
-        if(editing){ScaleCrop(e.Delta);return;}
+        if(editing){if(e.X<W-256)ScaleCrop(e.Delta);return;}
         if(rail.Contains(e.Location))ScrollRail(dir*3);
         else if(cfg["wheel"]=="Browse"&&ModifierKeys!=Keys.Control)Next(dir);
         else Safe(()=>Zoom(Math.Pow(1+Number("step")*.01,e.Delta/120d),e.Location));

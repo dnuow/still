@@ -76,21 +76,40 @@ partial class Still:Form {
         if(!keep)cfg=snapshot;
         settings=false;ReleaseStartBuffer();Apply();if(keep)SaveConfig();Palette();
     }
+    void ChooseSetting(string key,Rectangle bounds){
+        string[] values=key=="tiles"?new[]{"112","144","176","208","240","272","304"}:Choices(key);
+        if(values.Length<=2){Cycle(key);return;}
+        var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=accent}};
+        foreach(string val in values){
+            string choice=val;
+            var item=new ToolStripMenuItem(choice){ForeColor=choice==cfg[key]?accent:light,
+                Padding=new Padding(12,5,18,5),ShortcutKeyDisplayString=choice==cfg[key]?"●":""};
+            item.Click+=delegate{
+                if(key=="tiles")ResizeTiles(Int32.Parse(choice)-Number(key));
+                else{cfg[key]=choice;Apply();}
+            };
+            menu.Items.Add(item);
+        }
+        menu.Closed+=delegate{if(!IsDisposed)BeginInvoke(new Action(menu.Dispose));};
+        menu.Show(this,new Point(bounds.X,bounds.Bottom));
+    }
     void DrawOptions(){
         hits.Clear();int x=W-352;
+        using(var dim=new SolidBrush(Color.FromArgb(92,0,0,0)))g.FillRectangle(dim,0,32,x,H-32);
+        Hot(new Rectangle(W-154,4,32,24),()=>EndOptions(true),"Save and close");
         var frame=new Rectangle(x,32,352,H-32);
         Box(frame,Rgb(0x232528));Edge(frame,ink);
         Plate(new Rectangle(x,33,352,40));Label("Customise Still",new Rectangle(x+13,33,300,40),light);
         barY=82;int b=x+12;
         for(int i=0;i<3;i++){int j=i;b=Key(b,107,new[]{"Appearance","Browsing","Buttons"}[i],()=>{tab=j;Invalidate();},"","",tab==i);}
-        int section=-1,y=123,step=Math.Min(37,(H-174)/10);
+        int section=-1,y=119,step=Math.Min(38,(H-169)/(tab==1?11:10));
         foreach(var line in labels){
             var a=line.Split('|');if(a.Length==1){section++;continue;}
             if(section!=tab)continue;
             string k=a[0];string v=cfg[k];
             Label(a[1],new Rectangle(x+14,y,147,27),light);
             var r=new Rectangle(x+160,y,177,27);
-            Button(r,k=="sync"&&On(k)?"On    #"+(accent.ToArgb()&0xffffff).ToString("X6"):v+(a.Length>4?"   ›":""),()=>Cycle(k),On(k));
+            Button(r,k=="sync"&&On(k)?"On    #"+(accent.ToArgb()&0xffffff).ToString("X6"):v+(a.Length>4||k=="tiles"?"   ▾":""),()=>ChooseSetting(k,r),On(k));
             if(k=="custom")Box(new Rectangle(r.X+7,y+6,15,15),Rgb(Convert.ToInt32(v.Substring(1),16)));
             y+=step;
         }

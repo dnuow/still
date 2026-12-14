@@ -77,7 +77,14 @@ partial class Still:Form {
         if(!thumbs.TryGetValue(path,out source))QueueThumb(path);
         else if(source!=null)g.DrawImage(source,Inside(source,area));
         else Label(Path.GetExtension(path),area,muted,small,1);
-        if(caption)Label(Path.GetFileName(path),new Rectangle(rect.X+5,rect.Bottom-26,rect.Width-10,23),active?accent:light,font,1);
+        if(caption){
+            var band=new Rectangle(rect.X+1,rect.Bottom-26,rect.Width-2,25);
+            Shade(band,active?Mix(ink,accent,25):Rgb(0x2b2d31),active?Mix(ink,accent,13):Rgb(0x1b1c20));
+            Line(band.Left,band.Top,band.Right-1,band.Top,active?accent:Rgb(0x414347));
+            Label(Path.GetFileName(path),Rectangle.Inflate(band,-6,0),active?accent:light,font,1);
+        }else if(active){
+            Box(new Rectangle(rect.Left+1,rect.Bottom-4,rect.Width-2,3),accent);
+        }
         Hot(rect,select,path);
         if(caption&&(selecting||picks.Contains(path)||rect.Contains(mouse))){
             bool marked=picks.Contains(path);
@@ -105,6 +112,11 @@ partial class Still:Form {
         }
     }
     void ScrollRail(int d){railFirst=Math.Max(0,railFirst+d);tileVersion++;Invalidate();}
+    int scrollGrab=-1,scrollTravel,scrollMax;
+    void DragScroll(int y){
+        int next=Limit((int)Math.Round((y-80-scrollGrab)*(double)scrollMax/scrollTravel),0,scrollMax);
+        if(next!=rowOffset)ScrollSheet(next-rowOffset);
+    }
     int rows;
     void GridView(){
         TitleBar();Plate(new Rectangle(0,32,W,42));barY=39;
@@ -112,11 +124,14 @@ partial class Still:Form {
         x=Key(x,99,"Open folder",()=>Pick(true),"open");
         x=Key(x,93,"Favourites",Faves,"star");x=Key(x,69,"Recent",Recent);
         var bar=new Rectangle(x+8,39,W-x-168,27);Well(bar);
-        Label(filter.Length==0?"Type to filter filenames":filter+"|",Rectangle.Inflate(bar,-9,0),filter==""?muted:light);
+        Glyph("search",bar.X+8,bar.Y+5,filter==""?muted:accent);
+        Label(filter.Length==0?"Type to find images":filter+"|",new Rectangle(bar.X+32,bar.Y,bar.Width-65,27),filter==""?muted:light);
+        if(filter!="")Button(new Rectangle(bar.Right-25,bar.Y+2,23,23),"",()=>{filter="";Filter();},false,"Clear filter","exit");
         Key(W-150,66,reverse?"Z → A":"A → Z",()=>{reverse=!reverse;Filter();});
         Key(W-81,33,"−",()=>ResizeTiles(-32));Key(W-45,33,"+",()=>ResizeTiles(32));
         int size=Number("tiles"),height=(int)(size*.73)+29;
-        cols=Math.Max(1,(W-26)/size);rows=Math.Max(1,(H-120)/height);
+        cols=Math.Max(1,(W-26)/size);rows=Math.Max(1,(int)Math.Round((H-120)/(double)height));
+        height=(H-120)/rows;
         int w=(W-26)/cols;
         int max=Math.Max(0,(filtered.Length+cols-1)/cols-rows);
         rowOffset=Math.Max(0,Math.Min(max,rowOffset));painted.Clear();visibleTiles=cols*rows;
@@ -128,12 +143,21 @@ partial class Still:Form {
         if(max>0){
             int range=H-122,thumb=Math.Max(15,range*rows/(max+rows));
             Box(new Rectangle(W-11,80,5,range),ink);Box(new Rectangle(W-11,80+(range-thumb)*rowOffset/max,5,thumb),accent);
-            Hot(new Rectangle(W-16,80,16,range),()=>ScrollSheet(max*(mouse.Y-80)/range-rowOffset));
+            Hot(new Rectangle(W-16,80,16,range),()=>{
+                int topY=80+(range-thumb)*rowOffset/max;
+                scrollGrab=mouse.Y>=topY&&mouse.Y<topY+thumb?mouse.Y-topY:thumb/2;
+                scrollTravel=range-thumb;scrollMax=max;Capture=true;DragScroll(mouse.Y);
+            },"Drag to scroll");
         }
         Plate(new Rectangle(0,H-37,W,37));
         PickBar();
     }
-    void ResizeTiles(int d){cfg["tiles"]=Limit(Number("tiles")+d,112,304).ToString();SaveConfig();rowOffset=0;tileVersion++;Invalidate();}
+    void ResizeTiles(int d){
+        int first=rowOffset*cols;
+        int focus=selectedIndex>=first&&selectedIndex<first+cols*rows?selectedIndex:first;
+        cfg["tiles"]=Limit(Number("tiles")+d,112,304).ToString();SaveConfig();
+        rowOffset=focus/Math.Max(1,(W-26)/Number("tiles"));tileVersion++;Invalidate();
+    }
     void ScrollSheet(int delta){rowOffset=Math.Max(0,rowOffset+delta);tileVersion++;Invalidate();}
     void MoveSelection(int n){
         if(filtered.Length==0)return;
