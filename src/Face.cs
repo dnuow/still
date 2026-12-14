@@ -36,7 +36,7 @@ partial class Still:Form {
     void Line(int x,int y,int u,int v,Color c){using(var p=new Pen(c))g.DrawLine(p,x,y,u,v);}
     void Label(string text,Rectangle r,Color c,Font f=null,int align=0){
         if(r.Width<=0||String.IsNullOrEmpty(text))return;
-        TextRenderer.DrawText(g,text,f??font,r,c,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|(align==1?TextFormatFlags.HorizontalCenter:align==2?TextFormatFlags.Right:TextFormatFlags.Left));
+        TextRenderer.DrawText(g,text,f??font,r,c,TextFormatFlags.PreserveGraphicsTranslateTransform|TextFormatFlags.PreserveGraphicsClipping|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|(align==1?TextFormatFlags.HorizontalCenter:align==2?TextFormatFlags.Right:TextFormatFlags.Left));
     }
     void Shade(Rectangle r,Color a,Color b){
         if(r.Width<=0||r.Height<=0)return;
@@ -97,6 +97,8 @@ partial class Still:Form {
             case "film":g.DrawRectangle(p,1,3,14,10);g.DrawLine(p,5,3,5,13);g.DrawLine(p,11,3,11,13);break;
             case "left":case "right":if(name=="right"){g.TranslateTransform(16,0);g.ScaleTransform(-1,1);}g.DrawLine(p,3,3,3,13);g.DrawPolygon(p,new[]{new Point(12,3),new Point(5,8),new Point(12,13)});break;
             case "crop":g.DrawLines(p,new[]{new Point(4,1),new Point(4,12),new Point(15,12)});g.DrawLines(p,new[]{new Point(1,4),new Point(12,4),new Point(12,15)});break;
+            case "image":g.DrawRectangle(p,1,2,14,12);g.DrawLines(p,new[]{new Point(2,13),new Point(6,8),new Point(9,11),new Point(11,9),new Point(14,12)});g.DrawEllipse(p,10,4,2,2);break;
+            case "pixel":g.SmoothingMode=SmoothingMode.None;using(var dot=new SolidBrush(c))for(int i=0;i<16;i++)if((i%4+i/4)%2==0)g.FillRectangle(dot,2+3*(i%4),2+3*(i/4),3,3);break;
             case "desk":g.DrawRectangle(p,1,2,14,10);g.DrawLine(p,8,12,8,15);g.DrawLine(p,4,15,12,15);break;
             case "full":for(int i=0;i<4;i++){g.DrawLines(p,new[]{new Point(2,6),new Point(2,2),new Point(6,2)});g.TranslateTransform(16,0);g.RotateTransform(90);}break;
             case "copy":g.DrawRectangle(p,5,5,9,10);g.DrawLines(p,new[]{new Point(3,11),new Point(2,11),new Point(2,2),new Point(11,2),new Point(11,3)});break;
@@ -188,7 +190,20 @@ partial class Still:Form {
     }
     protected override void OnPaintBackground(PaintEventArgs e){}
     protected override void OnPaint(PaintEventArgs e){
-        g=e.Graphics;hits.Clear();
+        var clip=e.ClipRectangle;
+        if(HomeVisible&&!DoubleBuffered&&clip.Width>0&&clip.Height>0){
+            // Present each dirty region in one copy. Do not retain a desktop-sized buffer.
+            using(var pool=new BufferedGraphicsContext())
+            using(var surface=pool.Allocate(e.Graphics,clip)){
+                surface.Graphics.SetClip(clip);
+                RenderStill(surface.Graphics);
+                surface.Render(e.Graphics);
+            }
+        }else RenderStill(e.Graphics);
+    }
+    void RenderStill(Graphics canvas){
+        g=canvas;hits.Clear();
+        if(backgroundOpen){DrawBackdropPanel();g=null;return;}
         // The start page paints the full surface. Keep its hover redraws clipped.
         if(gallery||photo!=null)g.Clear(dark);
         if(gallery)GridView();

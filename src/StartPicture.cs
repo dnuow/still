@@ -5,6 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Timer=System.Windows.Forms.Timer;
 
 partial class Still {
     // An empty source follows the desktop. A local path is saved only by explicit choice.
@@ -34,8 +35,7 @@ partial class Still {
         Invalidate(ArtBounds);
     }
     void FreeArt(){
-        skylineTint=0;
-        if(scenery!=null){scenery.Dispose();scenery=null;}
+        DropScenery();
         ++artSerial;artTried=artPressed=false;
         if(art!=null){art.Dispose();art=null;}
         if(artFrame!=null){artFrame.Dispose();artFrame=null;}
@@ -64,6 +64,7 @@ partial class Still {
     }
     void ArtChanged(){
         DetectDesktop();
+        if(back.source=="desktop")DropScenery();
         if(artSource==""&&HomeVisible&&artTried)LoadArt("",false);
         if(HomeVisible)Invalidate();
     }
@@ -92,6 +93,7 @@ partial class Still {
         add("Fit whole picture",artFit,()=>{artFit=true;SaveArt();});
         add("Centre picture",false,()=>{artX=artY=500;SaveArt();});
         menu.Items.Add(new ToolStripSeparator());
+        add("Edit background…",false,()=>BeginBackdrop());
         add("Sky · Match desktop",skyMode=="sync",()=>SetSky("sync"));
         add("Sky · Blue",skyMode=="blue",()=>SetSky("blue"));
         add("Plain background",skyMode=="plain",()=>SetSky("plain"));
@@ -149,7 +151,7 @@ partial class Still {
         }finally{b.UnlockBits(bits);}
     }
     void SetSky(string mode){
-        skyMode=mode;skylineTint=0;SaveArt();Invalidate();
+        skyMode=mode;back=Backdrop.Preset(mode);DropScenery();SaveBackdrop();SaveArt();Invalidate();
     }
     static GraphicsPath StripeCuts(Rectangle area,int unit){
         var cuts=new GraphicsPath();
@@ -235,10 +237,40 @@ partial class Still {
         }else{
             Label("Choose a picture",panel,signal,dial,1);
         }
-        if(panel.Contains(mouse)&&!settings&&!guide&&!artPressed){
-            var tag=new Rectangle(panel.X+6,panel.Bottom-29,103,23);
-            Box(tag,Color.FromArgb(215,ink));Label("Change picture",tag,light,font,1);
+        Hot(display,StartDragArt);
+        PictureTag(panel);
+    }
+    // A small picture icon that slides open into "Change picture" while the card is hovered.
+    float artReveal;
+    Timer revealTimer;
+    bool RevealWanted {get{return HomeVisible&&!settings&&!guide&&!backgroundOpen&&!artPressed&&ArtBounds.Contains(mouse);}}
+    Rectangle TagSlot(Rectangle panel){return new Rectangle(panel.X+6,panel.Bottom-28,114,22);}
+    void SlideTag(){
+        if(revealTimer==null){
+            revealTimer=new Timer{Interval=15};
+            revealTimer.Tick+=delegate{
+                float goal=RevealWanted?1:0;
+                artReveal+=Math.Sign(goal-artReveal)*.14f;
+                if(Math.Abs(goal-artReveal)<.14f){artReveal=goal;revealTimer.Stop();}
+                if(HomeVisible)Invalidate(TagSlot(Rectangle.Inflate(ArtBounds,-3,-3)));
+            };
         }
-        Hot(display,StartDragArt,"Click to customise   ·   Drag to frame");
+        if((RevealWanted?1:0)!=artReveal)revealTimer.Start();
+    }
+    void PictureTag(Rectangle panel){
+        if(backgroundOpen||settings||guide)return;
+        float t=1-(1-artReveal)*(1-artReveal)*(1-artReveal);
+        var slot=TagSlot(panel);
+        var tag=new Rectangle(slot.X,slot.Y,24+(int)Math.Round((slot.Width-24)*t),slot.Height);
+        bool over=tag.Contains(mouse);
+        Box(tag,Color.FromArgb(over?235:205,ink));
+        Edge(tag,over?signal:Color.FromArgb(120,Rgb(0x505359)));
+        Glyph("image",tag.X+4,tag.Y+3,over?signal:light);
+        if(tag.Width>40){
+            var state=g.Save();g.SetClip(tag,CombineMode.Intersect);
+            Label("Change picture",new Rectangle(tag.X+26,tag.Y,slot.Width-28,tag.Height),light,small);
+            g.Restore(state);
+        }
+        Hot(tag,()=>ArtMenu(new Point(tag.X,tag.Bottom+2)),"Change picture");
     }
 }

@@ -234,6 +234,11 @@ partial class Still {
         }
         Log("Default desktop, custom override and three cutouts OK");
         Sheet(new[]{path},"Test");Assert(art==null&&artFrame==null&&scenery==null,"Release artwork");
+        var saved=new Backdrop{source="folder",folder=@"C:\x",path=@"C:\x\a.jpg",tintMode="custom",hue=0x123456,zoom=180,x=12,y=900,dim=60,blur=24,saturation=-40,tint=80,every=5,pixel=true};
+        var round=Backdrop.Parse(saved.Lines().ToArray());
+        Assert(String.Join("\n",round.Lines())==String.Join("\n",saved.Lines()),"Background persistence");
+        Assert(Backdrop.Parse(new[]{"zoom=999","dim=-5","source=evil"}).zoom==300&&Backdrop.Parse(new[]{"source=evil"}).source=="sky","Background limits");
+        Assert(!new Backdrop().pixel,"Pixel filter is opt-in");
         Log("Pixel panel, framing, persistence, wallpaper and release OK");
     }
     void InspectTest(){

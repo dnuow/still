@@ -61,7 +61,7 @@ partial class Still:Form {
         // Use the compiler's embedded icon directly, without asking Explorer to resolve a file type.
         var icon=LoadIcon(Marshal.GetHINSTANCE(typeof(Still).Module),(IntPtr)32512);
         if(icon!=IntPtr.Zero)Icon=Icon.FromHandle(icon);
-        ReadConfig();ReadArt();DetectDesktop();
+        ReadConfig();ReadArt();DetectDesktop();ReadBackdrop();
         toast.Tick+=delegate{toast.Stop();notice="";Invalidate();};
         slide.Tick+=delegate{if(!busy)Next(1);};
         debounce.Tick+=delegate{debounce.Stop();Palette();if(artDirty){artDirty=false;ArtChanged();}};
@@ -75,7 +75,7 @@ partial class Still:Form {
             if(themedIcon!=null){Icon=null;themedIcon.Dispose();themedIcon=null;}
             ++serial;++scan;++tileVersion;if(hint!=null)hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
             if(watcher!=null)watcher.Dispose();
-            FreeArt();ClearThumbs();ReleasePictures();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
+            FreeArt();if(backTimer!=null)backTimer.Dispose();if(revealTimer!=null)revealTimer.Dispose();ClearThumbs();ReleasePictures();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
         };
     }
     void Safe(Action a){try{a();}catch(Exception e){Say(e.GetBaseException().Message);}}
@@ -130,6 +130,7 @@ partial class Still:Form {
         }
     }
     void Open(string[] paths,bool crop=false){
+        if(backgroundOpen){if(paths!=null&&paths.Length>0)PickBackdropPath(paths[0]);return;}
         if(batch!=null)return;
         if(paths==null||paths.Length==0||settings)return;
         if(Directory.Exists(paths[0])){Scan(Path.GetFullPath(paths[0]),true);return;}

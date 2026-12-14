@@ -52,6 +52,15 @@ partial class Still:Form {
         mouse=e.Location;Safe(()=>Press(e));
     }
     void Press(MouseEventArgs e){
+        if(backgroundOpen){
+            if(e.Button==MouseButtons.Left){
+                var item=Over(mouse);
+                if(item!=null)item.click();
+                else if(mouse.Y<32){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}
+                Invalidate();
+            }
+            return;
+        }
         if(guide){var target=Over(mouse);if(target!=null&&e.Button==MouseButtons.Left)target.click();return;}
         if(batch!=null){
             if(e.Button==MouseButtons.Left&&new Rectangle(W-99,H-32,88,27).Contains(mouse))batch.Cancel();
@@ -85,7 +94,7 @@ partial class Still:Form {
         dragging=true;Capture=true;
     }
     void ReleaseDrag(){
-        scrollGrab=-1;adjusting=null;beforeTone=dragging=dividing=false;
+        backDrag=null;scrollGrab=-1;adjusting=null;beforeTone=dragging=dividing=false;
         Invalidate();
     }
     protected override void OnMouseCaptureChanged(EventArgs e){
@@ -95,10 +104,20 @@ partial class Still:Form {
     protected override void OnMouseUp(MouseEventArgs e){if(artPressed){FinishArt(e.Location);return;}Capture=false;ReleaseDrag();}
     protected override void OnMouseLeave(EventArgs e){
         base.OnMouseLeave(e);
-        if(!Capture){mouse=new Point(-1,-1);Invalidate();}
+        if(!Capture){
+            var old=Over(mouse);mouse=new Point(-1,-1);
+            if(old!=null)HoverDamage(old);
+        }
+    }
+    void HoverDamage(Hit hit){
+        if(HomeVisible)SlideTag();
+        if(HomeVisible&&!settings&&!guide&&!backgroundOpen&&hit.rect==ArtBounds)
+            Invalidate(new Rectangle(28,H-39,W-485,39));
+        else Invalidate(hit.rect);
     }
     protected override void OnMouseMove(MouseEventArgs e){
         var old=Over(mouse);Point prior=mouse;mouse=e.Location;
+        if(backDrag!=null){backDrag(mouse);return;}
         if(artPressed){DragArt(mouse);return;}
         if(scrollGrab>=0){DragScroll(mouse.Y);return;}
         if(adjusting!=null){DragValue(mouse.X);return;}
@@ -115,10 +134,11 @@ partial class Still:Form {
             if(hint==null&&next!=null&&next.tip.Length>0)
                 hint=new ToolTip{InitialDelay=520,ReshowDelay=110,AutoPopDelay=3500};
             if(hint!=null)hint.SetToolTip(this,next==null?"":next.tip);
-            if(old!=null)Invalidate(old.rect);if(next!=null)Invalidate(next.rect);}
+            if(old!=null)HoverDamage(old);if(next!=null)HoverDamage(next);}
         if(inspect)Invalidate(new Rectangle(8,screen.Bottom-48,225,40));
     }
     protected override void OnMouseWheel(MouseEventArgs e){
+        if(backgroundOpen){back.zoom=Limit(back.zoom+Math.Sign(e.Delta)*5,100,300);Invalidate();return;}
         if(guide||settings||batch!=null)return;
         int dir=e.Delta>0?-1:1;
         if(gallery){if(ModifierKeys==Keys.Control)ResizeTiles(-32*dir);else ScrollSheet(dir);return;}
@@ -131,12 +151,19 @@ partial class Still:Form {
     protected override void OnKeyDown(KeyEventArgs e){Safe(()=>KeyAction(e));}
     protected override bool IsInputKey(Keys key){return true;}
     protected override void OnKeyPress(KeyPressEventArgs e){
-        if(guide||batch!=null||settings||Char.IsControl(e.KeyChar))return;
+        if(backgroundOpen||guide||batch!=null||settings||Char.IsControl(e.KeyChar))return;
         if(gallery){filter+=e.KeyChar;Filter();}
         else if(sizing&&e.KeyChar>='0'&&e.KeyChar<='9'&&widthText.Length<5){widthText+=e.KeyChar;Invalidate();}
     }
     void KeyAction(KeyEventArgs e){
         Keys k=e.KeyCode;
+        if(backgroundOpen){
+            e.SuppressKeyPress=true;
+            if(k==Keys.Escape)EndBackdrop(false);
+            else if(k==Keys.Enter)EndBackdrop(true);
+            else if(k==Keys.Space){backPreview=!backPreview;Invalidate();}
+            return;
+        }
         if(batch!=null){e.SuppressKeyPress=true;if(k==Keys.Escape)batch.Cancel();return;}
         if(guide){e.SuppressKeyPress=true;if(k==Keys.F1||k==Keys.Escape)HelpKeys();return;}
         if(k==Keys.F1){HelpKeys();return;}
@@ -228,6 +255,7 @@ partial class Still:Form {
         };
         add("Open images…","Ctrl+O",()=>Pick(false));add("Open folder…","Ctrl+Shift+O",()=>Pick(true));add("Paste","Ctrl+V",Paste);
         if(!editing){add("Favourites","Ctrl+L",Faves);add("Recent pictures","Ctrl+H",Recent);}
+        if(HomeVisible)add("Edit background…","",()=>BeginBackdrop());
         if(gallery&&picks.Count>0){
             menu.Items.Add(new ToolStripSeparator());
             add("Open selection","Enter",OpenPicks);add("Copy files","Ctrl+C",CopyPicks);
@@ -246,6 +274,7 @@ partial class Still:Form {
                 menu.Items.Add(new ToolStripSeparator());add("Browse folder","Tab",ShowFolder);add(sliding?"Pause slideshow":"Start slideshow","Space",Play);
                 add(reference==null?"Compare images":"End comparison","A",Compare);
                 add(inspect?"Stop inspecting":"Inspect pixel colour","I",()=>{FullPixels();inspect=!inspect;Invalidate();});
+                if(!pasted)add("Use as background…","",()=>BeginBackdrop(file));
                 if(!pasted)add("Use as start picture","",()=>{artSource=file;artX=artY=500;SaveArt();Say("Start picture saved");});
                 add("Full screen","F11",Fullscreen);
             }else add("Back to viewer","Esc",()=>LeaveEdit(true));
