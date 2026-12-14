@@ -138,7 +138,7 @@ partial class Still:Form {
         if(inspect)Invalidate(new Rectangle(8,screen.Bottom-48,225,40));
     }
     protected override void OnMouseWheel(MouseEventArgs e){
-        if(backgroundOpen){back.zoom=Limit(back.zoom+Math.Sign(e.Delta)*5,100,300);Invalidate();return;}
+        if(backgroundOpen){back.zoom=Limit(back.zoom+Math.Sign(e.Delta)*10,100,400);Invalidate();return;}
         if(guide||settings||batch!=null)return;
         int dir=e.Delta>0?-1:1;
         if(gallery){if(ModifierKeys==Keys.Control)ResizeTiles(-32*dir);else ScrollSheet(dir);return;}

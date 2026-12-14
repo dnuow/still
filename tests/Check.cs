@@ -234,10 +234,10 @@ partial class Still {
         }
         Log("Default desktop, custom override and three cutouts OK");
         Sheet(new[]{path},"Test");Assert(art==null&&artFrame==null&&scenery==null,"Release artwork");
-        var saved=new Backdrop{source="folder",folder=@"C:\x",path=@"C:\x\a.jpg",tintMode="custom",hue=0x123456,zoom=180,x=12,y=900,dim=60,blur=24,saturation=-40,tint=80,every=5,pixel=true,cell=4};
+        var saved=new Backdrop{source="folder",folder=@"C:\x",path=@"C:\x\a.jpg",tintMode="custom",hue=0x123456,zoom=180,x=12,y=900,dim=60,blur=24,saturation=-40,tint=80,every=5,pixel=true,cell=4,effect=2,intensity=2,density=0,light=true,fade=false};
         var round=Backdrop.Parse(saved.Lines().ToArray());
         Assert(String.Join("\n",round.Lines())==String.Join("\n",saved.Lines()),"Background persistence");
-        Assert(Backdrop.Parse(new[]{"zoom=999","dim=-5","source=evil"}).zoom==300&&Backdrop.Parse(new[]{"source=evil"}).source=="sky","Background limits");
+        Assert(Backdrop.Parse(new[]{"zoom=999","dim=-5","source=evil"}).zoom==400&&Backdrop.Parse(new[]{"source=evil"}).source=="sky","Background limits");
         Assert(!new Backdrop().pixel,"Pixel filter is opt-in");
         Assert(Backdrop.Parse(new[]{"cell=99"}).cell==4,"Pixel size limit");
         foreach(Color c in new[]{Color.FromArgb(189,197,155),Color.FromArgb(130,191,255),Color.Black,Color.White}){
@@ -246,8 +246,29 @@ partial class Still {
             Assert(mid.GetBrightness()>.52f&&ramp[0]==Color.Black.ToArgb()&&ramp[255]==Color.White.ToArgb(),"Sky lift and endpoints");
             if(c.GetSaturation()>0)Assert(Math.Abs(mid.GetHue()-c.GetHue())<2,"Hue drift");
         }
+        EffectChecks();
         await GifTest();
         Log("Pixel panel, framing, persistence, wallpaper and release OK");
+    }
+    void EffectChecks(){
+        var old=Backdrop.Parse(new[]{"pixel=on","cell=3"});
+        Assert(old.pixel&&old.cell==3&&old.effect==1&&!old.fade,"Migrate previous filter");
+        Assert(Backdrop.Parse(new[]{"effect=99","density=-2"}).effect==4,"Effect limits");
+        for(int mode=1;mode<=4;mode++){
+            var o=new Backdrop{pixel=true,effect=mode,fade=false};
+            using(var img=new Bitmap(127,91,System.Drawing.Imaging.PixelFormat.Format32bppPArgb)){
+                using(var p=Graphics.FromImage(img))p.Clear(Color.FromArgb(123,143,119));
+                var rect=new Rectangle(-24,-13,211,140);
+                WallpaperFx.Apply(img,o,rect,96);
+                var colors=new System.Collections.Generic.HashSet<int>();
+                for(int y=0;y<32;y++)for(int x=0;x<32;x++)colors.Add(img.GetPixel(x,y).ToArgb());
+                Assert(colors.Count>1,"Missing texture "+mode);
+                o.fade=true;o.light=true;o.intensity=2;
+                WallpaperFx.Apply(img,o,rect,192);
+                Assert(img.GetPixel(20,90).R>=245,"Fade to paper "+mode);
+            }
+        }
+        Log("Dither, ASCII, halftone, scanlines and migration OK");
     }
     async Task GifTest(){
         // Minimal valid 2-frame 2x2 GIF89a (frame 0 = red, frame 1 = blue, 60ms delay each).

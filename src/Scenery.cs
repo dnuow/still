@@ -15,7 +15,9 @@ class Backdrop {
     public string source="sky",path="",folder="",tintMode="sync";
     public int colour=0x1d2532,hue=0x82bfff,zoom=100,x=500,y=500,dim=10,blur=0,saturation=0,tint=100,every=0;
     public bool pixel;
-    public int cell=2;
+    public int cell=2,effect=1,intensity=1,density=1;
+    public bool light,fade=true;
+    public static readonly string[] Effects={"None","Dither","ASCII","Halftone","Scanlines"};
     public Backdrop Copy(){return (Backdrop)MemberwiseClone();}
     public static Backdrop Preset(string mode){
         var b=new Backdrop();
@@ -26,7 +28,8 @@ class Backdrop {
     public IEnumerable<string> Lines(){
         return new[]{"source="+source,"path="+path,"folder="+folder,"tint-mode="+tintMode,
             "colour="+colour.ToString("X6"),"hue="+hue.ToString("X6"),"zoom="+zoom,"x="+x,"y="+y,
-            "dim="+dim,"blur="+blur,"saturation="+saturation,"tint="+tint,"every="+every,"cell="+cell,"pixel="+(pixel?"on":"off")};
+            "dim="+dim,"blur="+blur,"saturation="+saturation,"tint="+tint,"every="+every,"cell="+cell,"effect="+effect,
+            "intensity="+intensity,"density="+density,"paper="+(light?"light":"dark"),"fade="+(fade?"on":"off"),"pixel="+(pixel?"on":"off")};
     }
     static int Clamp(int v,int lo,int hi){return Math.Max(lo,Math.Min(hi,v));}
     public static Backdrop Parse(string[] lines){
@@ -41,9 +44,13 @@ class Backdrop {
         if(d.TryGetValue("folder",out s))b.folder=s;
         if(d.TryGetValue("tint-mode",out s)&&new[]{"sync","blue","custom","none"}.Contains(s))b.tintMode=s;
         b.colour=hex("colour",b.colour);b.hue=hex("hue",b.hue);
-        b.zoom=num("zoom",100,300,100);b.x=num("x",0,1000,500);b.y=num("y",0,1000,500);
+        b.zoom=num("zoom",100,400,100);b.x=num("x",0,1000,500);b.y=num("y",0,1000,500);
         b.dim=num("dim",0,90,10);b.blur=num("blur",0,40,0);b.saturation=num("saturation",-100,100,0);
         b.tint=num("tint",0,100,100);b.every=num("every",0,60,0);
+        b.effect=num("effect",1,4,1);
+        b.intensity=num("intensity",0,2,1);b.density=num("density",0,2,1);
+        b.light=d.TryGetValue("paper",out s)&&s=="light";
+        b.fade=d.TryGetValue("fade",out s)?s=="on":!d.ContainsKey("pixel");
         b.cell=num("cell",1,4,2);
         b.pixel=d.TryGetValue("pixel",out s)&&s=="on";
         return b;
@@ -125,10 +132,10 @@ partial class Still {
         }
     }
     Color BackTint {get{return back.tintMode=="blue"?Rgb(0x82bfff):back.tintMode=="custom"?Rgb(back.hue):stockDesktop&&On("sync")?Rgb(0x82bfff):signal;}}
-    int Divider {get{return back.pixel?back.cell:1+back.blur/8;}}
+    int Divider {get{return back.pixel?1:1+back.blur/8;}}
     string SceneKey(Rectangle bounds,string file){
         return String.Join("|",file,bounds.Width,bounds.Height,back.zoom,back.x,back.y,back.dim,back.blur,
-            back.saturation,back.tint,back.tintMode,BackTint.ToArgb(),back.pixel,back.cell);
+            back.saturation,back.tint,back.tintMode,BackTint.ToArgb(),back.pixel,back.cell,back.effect,back.light,back.fade,back.intensity,back.density,back.source);
     }
     async void LoadBackImage(string file){
         int id=++backLoad;backLoading=file;
@@ -200,12 +207,7 @@ partial class Still {
         }
         return ramp;
     }
-    static int DitherLight(int l,int x,int y){
-        // Quantise brightness once, avoiding coloured speckles in neutral areas.
-        int threshold=bayer[(x&3)+4*(y&3)];
-        return Math.Min(255,((l+threshold)/17)*17);
-    }
-    static void FinishScene(Bitmap b,Color accent,int tint,int dim,bool sky,bool pixel){
+    static void FinishScene(Bitmap b,Color accent,int tint,int dim,bool sky){
         int[] ramp=SkyRamp(accent,sky);
         int[] row=new int[b.Width];
         var bits=b.LockBits(new Rectangle(Point.Empty,b.Size),ImageLockMode.ReadWrite,b.PixelFormat);
@@ -217,13 +219,12 @@ partial class Still {
                 for(int x=0;x<row.Length;x++){
                     int c=row[x],r=(c>>16)&255,g=(c>>8)&255,bl=c&255;
                     int l=(30*r+59*g+11*bl+50)/100;
-                    int v=pixel?DitherLight(l,x,y):l;
-                    int t=ramp[v];
+                    int t=ramp[l];
                     if(tint<100){
                         int k=100-tint;
-                        r=(Limit(r+v-l,0,255)*k+((t>>16)&255)*tint+50)/100;
-                        g=(Limit(g+v-l,0,255)*k+((t>>8)&255)*tint+50)/100;
-                        bl=(Limit(bl+v-l,0,255)*k+(t&255)*tint+50)/100;
+                        r=(r*k+((t>>16)&255)*tint+50)/100;
+                        g=(g*k+((t>>8)&255)*tint+50)/100;
+                        bl=(bl*k+(t&255)*tint+50)/100;
                         t=(r<<16)|(g<<8)|bl;
                     }
                     row[x]=unchecked((int)0xff000000)|((((t>>16)&255)*gain>>10)<<16)
@@ -234,7 +235,7 @@ partial class Still {
         }finally{b.UnlockBits(bits);}
     }
     void Compose(Rectangle bounds,string key){
-        int d=Divider,w=Math.Max(1,(bounds.Width+d-1)/d),h=Math.Max(1,(bounds.Height+d-1)/d);
+        int d=1+back.blur/8,w=Math.Max(1,(bounds.Width+d-1)/d),h=Math.Max(1,(bounds.Height+d-1)/d);
         var next=new Bitmap(w,h,PixelFormat.Format32bppPArgb);
         using(var p=Graphics.FromImage(next))
         using(var attr=new ImageAttributes()){
@@ -245,7 +246,19 @@ partial class Still {
             attr.SetColorMatrix(BackMatrix());
             p.DrawImage(backImage,BackPlacement(bounds),0,0,backImage.Width,backImage.Height,GraphicsUnit.Pixel,attr);
         }
-        FinishScene(next,BackTint,back.tintMode=="none"?0:back.tint,back.dim,back.source=="sky",back.pixel);
+        FinishScene(next,BackTint,back.tintMode=="none"?0:back.tint,back.dim,back.source=="sky");
+        if(back.pixel&&d>1){
+            using(var small=next){
+                next=new Bitmap(bounds.Width,bounds.Height,PixelFormat.Format32bppPArgb);
+                using(var p=Graphics.FromImage(next))
+                using(var attr=new ImageAttributes()){
+                    p.InterpolationMode=InterpolationMode.HighQualityBilinear;
+                    attr.SetWrapMode(WrapMode.TileFlipXY);
+                    p.DrawImage(small,new Rectangle(Point.Empty,next.Size),0,0,w,h,GraphicsUnit.Pixel,attr);
+                }
+            }
+        }
+        WallpaperFx.Apply(next,back,BackPlacement(bounds),(int)g.DpiX);
         if(scenery!=null)scenery.Dispose();
         scenery=next;sceneryKey=key;
         // Outside the editor only the composed frame is kept.
@@ -253,8 +266,10 @@ partial class Still {
     }
 
     // ---- Editor ----
-    void BeginBackdrop(string file=null){
+    bool fxPage;
+    void BeginBackdrop(string file=null,bool effects=false){
         if(backgroundOpen)return;
+        fxPage=effects;
         if(settings)EndOptions(true);
         guide=false;StopSlide();
         backSaved=back.Copy();backgroundOpen=true;DoubleBuffered=true;
@@ -334,10 +349,14 @@ partial class Still {
         }
         var frame=new Rectangle(x,32,352,H-32);
         Box(frame,Rgb(0x232528));Edge(frame,ink);
-        Plate(new Rectangle(x,33,352,40));Label("Background",new Rectangle(x+15,33,204,40),light,heading);
-        Label("LIVE PREVIEW",new Rectangle(x+205,33,129,40),signal,micro,2);
+        Plate(new Rectangle(x,33,352,40));barY=39;
+        Key(x+14,107,"Background",()=>fxPage=false,"","Picture and framing",!fxPage);
+        Key(x+124,91,"Effects",()=>fxPage=true,"pixel","Background effects",fxPage);
+        Label("LIVE PREVIEW",new Rectangle(x+219,33,115,40),signal,micro,2);
         int u=x+15,y=81;
 
+        if(fxPage)DrawEffects(u,y);
+        else{
         Section("SOURCE",u,y,322);y+=24;barY=y;
         Key(u,106,"Sky",()=>back.source="sky","","Painted sky",back.source=="sky");
         Key(u+108,106,"Desktop",()=>back.source="desktop","desk","Windows wallpaper",back.source=="desktop");
@@ -372,19 +391,55 @@ partial class Still {
 
         Section("IMAGE",u,y,322);y+=24;
         int step=Math.Max(36,Math.Min(42,(H-54-y-31)/4));
-        BackSlider(u,y,"Zoom",back.zoom,100,300,100,"%",v=>back.zoom=v);y+=step;
+        BackSlider(u,y,"Zoom",back.zoom,100,400,100,"%",v=>back.zoom=v);y+=step;
         BackSlider(u,y,"Dim",back.dim,0,90,10,"%",v=>back.dim=v);y+=step;
         BackSlider(u,y,"Blur",back.blur,0,40,0,"",v=>back.blur=v);y+=step;
         BackSlider(u,y,"Saturation",back.saturation,-100,100,0,"",v=>back.saturation=v);y+=step;
         barY=y+1;
         Key(u,106,"Centre",()=>{back.x=back.y=500;},"","Centre the picture");
-        Key(u+108,back.pixel?63:106,"Pixel",TogglePixel,"pixel","Pixel filter",back.pixel);
-        if(back.pixel)Key(u+173,41,back.cell+"px",()=>back.cell=back.cell%4+1,"","Cycle pixel size (1–4 px)");
+        Key(u+108,106,back.pixel?Backdrop.Effects[back.effect]:"Effects",()=>fxPage=true,"pixel","Choose an effect",back.pixel);
         Key(u+216,106,"Card",()=>backPreview=!backPreview,"","Show the start card   Space",backPreview);
 
+        }
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;
-        Key(x+10,86,"Reset",()=>{back=Backdrop.Preset("sync");},"","Painted sky with desktop tint");
+        Key(x+10,86,"Reset",()=>{if(fxPage){back.effect=back.intensity=back.density=1;back.cell=2;back.fade=true;back.pixel=back.light=false;}else back=Backdrop.Preset("sync");},"","Painted sky with desktop tint");
         Key(W-176,81,"Cancel",()=>EndBackdrop(false),"","Esc");
         Primary(new Rectangle(W-92,barY,81,27),"Save",()=>EndBackdrop(true),"Enter");
+    }
+    void FxRow(int u,int y,string title,string[] labels,int selected,Action<int> set){
+        Section(title,u,y,322);barY=y+22;
+        for(int i=0;i<labels.Length;i++){
+            int j=i,x=324*i/labels.Length;
+            Key(u+x,324*(i+1)/labels.Length-x-2,labels[i],()=>set(j),"","",i==selected);
+        }
+    }
+    void DrawEffects(int u,int y){
+        if(back.source=="colour"){
+            Label("Choose a picture to use effects.",new Rectangle(u,y,322,30),muted);
+            barY=y+37;Key(u,150,"Choose picture…",ChooseBackPicture,"open");return;
+        }
+        Section("WALLPAPER EFFECT",u,y,322);
+        for(int i=0;i<5;i++){
+            int j=i;barY=y+23+30*(i/3);
+            Key(u+108*(i%3),106,Backdrop.Effects[i],()=>{back.pixel=j!=0;if(j!=0)back.effect=j;},"","",i==(back.pixel?back.effect:0));
+        }
+        barY=y+53;
+        Key(u+216,106,"Card",()=>backPreview=!backPreview,"","Show the start card   Space",backPreview);
+        y+=91;
+        if(back.pixel){
+            FxRow(u,y,"INTENSITY",new[]{"Subtle","Medium","Strong"},back.intensity,v=>back.intensity=v);
+            y+=61;
+            if(back.effect==2)FxRow(u,y,"CHARACTER DENSITY",new[]{"Sparse","Medium","Dense"},back.density,v=>back.density=v);
+            else FxRow(u,y,back.effect==1?"PICTURE GRID":"PATTERN SIZE",new[]{"Fine","Normal","Large","Coarse"},back.cell-1,v=>back.cell=v+1);
+            y+=61;
+            FxRow(u,y,"PAPER",new[]{"Dark","Light"},back.light?1:0,v=>back.light=v==1);
+            y+=61;
+            barY=y;
+            FxRow(u,y,"FADE TOWARD BOTTOM",new[]{"Off","On"},back.fade?1:0,v=>back.fade=v==1);y+=20;
+            y+=40;
+        }
+        if(y+32>H-51)return;
+        var box=new Rectangle(u,y,322,32);Well(box);
+        Label(!back.pixel?"Original background":back.effect==1?"8 × 8 Bayer    /    Picture grid":back.effect==2?"5 × 7 glyphs    /    . : - = + * # @":back.effect==3?"Halftone    /    Dot screen":"Scanlines    /    Horizontal",box,signal,mono,1);
     }
 }
