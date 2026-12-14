@@ -15,7 +15,14 @@ partial class Still {
     int oldX,oldY;
     Point artAnchor;
     Bitmap art,artFrame;
-    int ArtInnerW {get{return LogoOnly?182:art==null?328:Limit((int)Math.Round(182d*art.Width/art.Height),182,328);}}
+    int ArtInnerW {
+        get{
+            if(LogoOnly)return 182;
+            if(cfg["cardshape"]=="Square")return 182;
+            if(cfg["cardshape"]=="Wide")return 328;
+            return art==null?328:Limit((int)Math.Round(182d*art.Width/art.Height),182,328);
+        }
+    }
     int ArtBoxW {get{return ArtInnerW+6;}}
     int CardWidth {get{return ArtBoxW+338;}}
     Rectangle ArtBounds{get{return new Rectangle((W-CardWidth)/2+22,(H-7)/2-94,ArtBoxW,188);}}
@@ -87,6 +94,7 @@ partial class Still {
         add("Stripes only",artSource=="-",()=>LoadArt("-",true));
         menu.Items.Add(new ToolStripSeparator());
         add("Pixelate",artPixel!=1,()=>{artPixel=artPixel==1?0:1;SaveArt();});
+        add("Dither & card settings…",false,()=>{tab=2;Options();});
         add("Fine dither",artPixel==0,()=>{artPixel=0;SaveArt();});
         foreach(int n in new[]{2,3,4,6,1}){
             int step=n;
@@ -172,10 +180,22 @@ partial class Still {
         }
         return cuts;
     }
+    Backdrop CardFxConfig(){
+        string fx=cfg["cardfx"];
+        int effect=fx=="ASCII"?2:fx=="Halftone"?3:fx=="Scanlines"?4:1;
+        int intensity=cfg["ditherint"]=="Subtle"?0:cfg["ditherint"]=="Strong"?2:1;
+        int cell=cfg["dithergrid"]=="Fine"?1:cfg["dithergrid"]=="Large"?3:cfg["dithergrid"]=="Coarse"?4:2;
+        int density=cell<=1?0:cell>=3?2:1;
+        return new Backdrop{pixel=fx!="Smooth",effect=effect,intensity=intensity,cell=cell,density=density,light=cfg["ditherpaper"]=="Light",fade=On("ditherfade")};
+    }
     static void Halftone(Bitmap frame){
         // Fancy 8x8 linear-light Bayer ordered dither (SwiftDL spec) for the start card.
-        WallpaperFx.Apply(frame,new Backdrop{pixel=true,effect=1,intensity=1,cell=2,fade=false,light=false},
-            new Rectangle(Point.Empty,frame.Size),96);
+        WallpaperFx.Apply(frame,new Backdrop{pixel=true,effect=1,intensity=1,cell=1,fade=false,light=false},
+            new Rectangle(Point.Empty,frame.Size),0);
+    }
+    void ApplyCardFx(Bitmap frame){
+        var o=CardFxConfig();
+        if(o.pixel)WallpaperFx.Apply(frame,o,new Rectangle(Point.Empty,frame.Size),0);
     }
     int logoCacheKey;
     void PaintArt(){
@@ -208,7 +228,7 @@ partial class Still {
                         using(var paint=new SolidBrush(SkyColour))
                             painter.FillPath(paint,logo);
                     }
-                    if(artPixel==0)Halftone(artFrame);
+                    if(artPixel==0)ApplyCardFx(artFrame);
                     else PixelPalette(artFrame);
                     logoCacheKey=key;
                 }
@@ -232,7 +252,7 @@ partial class Still {
                         painter.DrawImage(art,Placement(),0,0,art.Width,art.Height,GraphicsUnit.Pixel,attr);
                     }
                 }
-                if(artPixel==0)Halftone(artFrame);
+                if(artPixel==0)ApplyCardFx(artFrame);
                 else if(artPixel>1)PixelPalette(artFrame);
             }
             var state=g.Save();
@@ -244,7 +264,7 @@ partial class Still {
             int unit=area.Width>=78&&area.Height>=44?2:1;
             var pos=new Rectangle(area.Right-20*unit-10,area.Bottom-12*unit-10,20*unit,12*unit);
             using(var cuts=StripeCuts(pos,unit)){
-                if(area.Contains(pos))g.SetClip(cuts,CombineMode.Exclude);
+                if(On("cardcut")&&area.Contains(pos))g.SetClip(cuts,CombineMode.Exclude);
                 g.DrawImage(artFrame,new Rectangle(panel.X,panel.Y,artFrame.Width*step,artFrame.Height*step),0,0,artFrame.Width,artFrame.Height,GraphicsUnit.Pixel);
             }
             g.Restore(state);

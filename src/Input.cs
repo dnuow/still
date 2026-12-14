@@ -103,7 +103,9 @@ partial class Still:Form {
     }
     protected override void OnMouseDoubleClick(MouseEventArgs e){
         if(e.Button!=MouseButtons.Left||photo==null||gallery||editing||settings||guide||backgroundOpen||!screen.Contains(e.Location))return;
-        if(fit)Zoom(1/scale,e.Location);else Fit();
+        if(cfg["dblclick"]=="Off")return;
+        if(cfg["dblclick"]=="Fullscreen")Fullscreen();
+        else if(fit)Zoom(1/scale,e.Location);else Fit();
     }
     protected override void OnMouseUp(MouseEventArgs e){if(artPressed){FinishArt(e.Location);return;}Capture=false;ReleaseDrag();}
     protected override void OnMouseLeave(EventArgs e){
@@ -218,7 +220,7 @@ partial class Still:Form {
             Invalidate();return;
         }
         switch(k){
-        case Keys.Escape:if(sliding)StopSlide();else if(inspect)inspect=false;else if(reference!=null)Compare();else if(full)Fullscreen();else LeavePhoto();break;
+        case Keys.Escape:if(sliding)StopSlide();else if(inspect)inspect=false;else if(reference!=null)Compare();else if(full)Fullscreen();else if(cfg["esc"]=="Close")Close();else LeavePhoto();break;
         case Keys.Left:case Keys.PageUp:Next(-1);break;
         case Keys.Right:case Keys.PageDown:Next(1);break;
         case Keys.Home:Request(names,0);break;case Keys.End:Request(names,names.Length-1);break;

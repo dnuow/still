@@ -159,13 +159,14 @@ partial class Still {
         if(busy){Shade(bounds,Rgb(0x212327),Rgb(0x101114));return;}
         if(back.source=="colour"){
             Color topCol,botCol;
-            if(back.tintMode=="sync"&&On("sync")){
+            if(back.tintMode=="sync"&&On("sync")&&cfg["bgtint"]=="Accent"){
                 var t=BackTint;
                 topCol=Mix(Rgb(0x1c1e22),t,14);
                 botCol=Mix(Rgb(0x141619),t,9);
             }else if(back.tintMode=="sync"||back.tintMode=="none"){
-                topCol=Rgb(0x1e2024);
-                botCol=Rgb(0x15171a);
+                bool deep=cfg["bgtint"]=="Deep";
+                topCol=Rgb(deep?0x111215:0x1e2024);
+                botCol=Rgb(deep?0x0b0c0e:0x15171a);
             }else{
                 topCol=Mix(Rgb(back.colour),ink,back.dim*2/3);
                 botCol=Mix(topCol,ink,45);

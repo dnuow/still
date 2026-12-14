@@ -51,8 +51,8 @@ sealed class WallpaperFx {
         var data=image.LockBits(new Rectangle(Point.Empty,image.Size),ImageLockMode.ReadWrite,image.PixelFormat);
         try{
             var fx=new WallpaperFx(o,data);
-            if(o.effect==1)fx.Dither(placement);
-            else fx.Print(Math.Max(1,(int)Math.Round(1.1*scale/96.0)));
+            if(o.effect==1)fx.Dither(placement,scale==0);
+            else fx.Print(Math.Max(1,(int)Math.Round(1.1*(scale==0?96:scale)/96.0)));
         }finally{image.UnlockBits(data);}
     }
     IntPtr Line(int y){return IntPtr.Add(bits.Scan0,y*bits.Stride);}
@@ -98,13 +98,13 @@ sealed class WallpaperFx {
             line[i]=new Cell{r=linear[Byte((r+delta)*255)],g=linear[Byte((g+delta)*255)],b=linear[Byte((bl+delta)*255)]};
         }
     }
-    void Dither(Rectangle pos){
+    void Dither(Rectangle pos,bool card){
         float recede=opt.light?.08f:.07f;
         for(int i=0;i<3;i++)for(int j=0;j<256;j++)
             samples[i][j]=linear[Byte(j*(1-recede)+((paper>>(8*i))&255)*recede)];
         // Normal selects the reference 2.5-unit grid. Clamp to one display
         // pixel at small sizes to avoid unresolved subpixel patterns.
-        double unit=Math.Max(1,Math.Max(pos.Width,pos.Height)*2.5/2048*opt.cell/2);
+        double unit=card?new[]{1.0,1.5,2.5,3.5}[Math.Max(0,Math.Min(3,opt.cell-1))]:Math.Max(1,Math.Max(pos.Width,pos.Height)*2.5/2048*opt.cell/2);
         int start=(int)Math.Floor(-pos.X/unit);
         int n=(int)Math.Ceiling(w/unit)+3;
         var top=new Cell[n];var bot=new Cell[n];

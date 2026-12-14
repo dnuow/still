@@ -18,8 +18,9 @@ partial class Still:Form {
     Dictionary<string,string> cfg=new Dictionary<string,string>(),snapshot;
     string[] labels={
         "Appearance","sync|Desktop accent|On|Off","custom|Custom accent|#A2CBEE","font|Interface font|IBM Plex Sans|Tahoma|Segoe UI|Arial|Consolas|D-DIN|Zen Kaku Gothic New|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size",
-        "Browsing","eco|Lightweight previews|On|Off","strip|Filmstrip|Top|Bottom|Off","rail|Filmstrip size|99|128|78","tiles|Gallery size|176","wheel|Wheel action|Zoom|Browse","step|Zoom step %|20|25|30|5|10|15","loop|Loop at end|On|Off","delay|Slide interval (s)|4|6|8|12|20|1|2|3","history|Remember recent|Off|On","jpeg|JPEG quality|95|98|100|75|85|90",
-        "Buttons","rotate|Rotate|On|Off","wall|Wallpaper|On|Off","crop|Edit|On|Off","compare|A/B|On|Off","folder|Show in folder|On|Off","copy|Copy|On|Off"
+        "Browsing","eco|Lightweight previews|On|Off","strip|Filmstrip|Top|Bottom|Off","rail|Filmstrip size|99|128|78","tiles|Gallery size|176","wheel|Wheel action|Zoom|Browse","step|Zoom step %|20|25|30|5|10|15","dblclick|Double-click|Zoom 100%|Fullscreen|Off","esc|Esc behaviour|Back|Close","loop|Loop at end|On|Off","history|Remember recent|Off|On",
+        "Start","cardfx|Card effect|Dither|ASCII|Halftone|Scanlines|Smooth","ditherint|Effect intensity|Medium|Subtle|Strong","dithergrid|Dither grid|Fine|Normal|Large|Coarse","ditherpaper|Dither paper|Dark|Light","ditherfade|Fade bottom|Off|On","cardcut|Card slashes|On|Off","cardshape|Card aspect|Auto|Square|Wide","bgtint|Start backdrop|Accent|Neutral|Deep",
+        "Buttons","rotate|Rotate|On|Off","wall|Wallpaper|On|Off","crop|Edit|On|Off","compare|A/B|On|Off","folder|Show in folder|On|Off","copy|Copy|On|Off","delay|Slide interval (s)|4|6|8|12|20|1|2|3","jpeg|JPEG quality|95|98|100|75|85|90"
     };
     bool On(string k){return cfg[k]=="On";}
     int Number(string k){return Int32.Parse(cfg[k]);}
@@ -53,7 +54,8 @@ partial class Still:Form {
     string[] Choices(string name){return labels.First(x=>x.StartsWith(name+"|")).Split('|').Skip(2).ToArray();}
     void Apply(){
         font.Dispose();font=new Font(cfg["font"],9);railFirst=-1;
-        slide.Interval=Number("delay")*1000;Invalidate();
+        slide.Interval=Number("delay")*1000;
+        RedrawArt();Invalidate();
     }
     void Cycle(string k){
         if(k=="custom"){
@@ -95,14 +97,14 @@ partial class Still:Form {
     }
     void DrawOptions(){
         hits.Clear();int x=W-352;
-        using(var dim=new SolidBrush(Color.FromArgb(92,0,0,0)))g.FillRectangle(dim,0,32,x,H-32);
+        Box(new Rectangle(0,32,x,H-32),Color.FromArgb(92,0,0,0));
         Hot(new Rectangle(W-154,4,32,24),()=>EndOptions(true),"Save and close");
         var frame=new Rectangle(x,32,352,H-32);
         Box(frame,Rgb(0x232528));Edge(frame,ink);
         Plate(new Rectangle(x,33,352,40));Label("Customise",new Rectangle(x+15,33,204,40),light,heading);
         Label("LIVE PREVIEW",new Rectangle(x+205,33,129,40),signal,micro,2);
         barY=82;int b=x+12;
-        for(int i=0;i<3;i++){int j=i;b=Key(b,107,new[]{"Appearance","Browsing","Buttons"}[i],()=>{tab=j;Invalidate();},"","",tab==i);}
+        for(int i=0;i<4;i++){int j=i;b=Key(b,80,new[]{"Appearance","Browsing","Start","Buttons"}[i],()=>{tab=j;Invalidate();},"","",tab==i);}
         int section=-1,y=119,step=Math.Min(38,(H-169)/(tab==1?11:10));
         foreach(var line in labels){
             var a=line.Split('|');if(a.Length==1){section++;continue;}
@@ -125,6 +127,7 @@ partial class Still:Form {
             y+=step;
         }
         if(tab==1)Button(new Rectangle(x+160,y,177,27),"Clear recent list",()=>{recent.Clear();Store("recent",recent);});
+        else if(tab==2)Button(new Rectangle(x+160,y,177,27),"Edit background…",()=>{EndOptions(true);BeginBackdrop();});
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;
         Key(x+10,86,"Defaults",()=>{Defaults();Apply();Palette();});Key(W-176,81,"Cancel",()=>EndOptions(false));Primary(new Rectangle(W-92,barY,81,27),"Save",()=>EndOptions(true));
     }
