@@ -19,8 +19,33 @@ partial class Still {
             img.Save(name+".png",System.Drawing.Imaging.ImageFormat.Png);
         }
     }
+    static void DecoderChecks(){
+        string jpeg="progressive.jpg",webp="alpha.webp";
+        File.WriteAllBytes(jpeg,Convert.FromBase64String("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wgARCABbAKEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAWAQEBAQAAAAAAAAAAAAAAAAAABAb/2gAMAwEAAhADEAAAAYQ0EYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/xAAUEAEAAAAAAAAAAAAAAAAAAABw/9oACAEBAAEFAnz/xAAUEQEAAAAAAAAAAAAAAAAAAABg/9oACAEDAQE/AQX/xAAUEQEAAAAAAAAAAAAAAAAAAABg/9oACAECAQE/AQX/xAAUEAEAAAAAAAAAAAAAAAAAAABw/9oACAEBAAY/Anz/xAAUEAEAAAAAAAAAAAAAAAAAAABw/9oACAEBAAE/IXz/2gAMAwEAAgADAAAAEPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP/8QAFBEBAAAAAAAAAAAAAAAAAAAAYP/aAAgBAwEBPxAF/8QAFBEBAAAAAAAAAAAAAAAAAAAAYP/aAAgBAgEBPxAF/8QAFBABAAAAAAAAAAAAAAAAAAAAcP/aAAgBAQABPxB8/9k="));
+        File.WriteAllBytes(webp,Convert.FromBase64String("UklGRh4AAABXRUJQVlA4TBEAAAAvH8ADEAdQvMqUtoCBiOh/AAA="));
+        using(var b=ProgressivePreview.TryRead(jpeg,161,91,new Size(16,9))){
+            Assert(b!=null,"Progressive preview missing");
+            Color c=b.GetPixel(8,4);
+            Assert(Math.Abs(c.B-199)<6&&Math.Abs(c.R-33)<6,"Progressive colour");
+        }
+        Size actual;
+        using(var stream=File.OpenRead(webp))
+        using(var b=WebPicture.Load(stream,8,out actual)){
+            Assert(actual==new Size(32,16)&&b.Size==new Size(8,4),"WebP scaling");
+            Color c=b.GetPixel(3,2);
+            Assert(c.A==128&&Math.Abs(c.B-180)<=3&&Math.Abs(c.G-120)<=3&&Math.Abs(c.R-50)<=3,"WebP alpha "+c);
+        }
+        using(var stream=File.OpenRead(webp))
+        using(var b=WebPicture.Load(stream,0,out actual)){
+            Color c=b.GetPixel(3,2);
+            Assert(b.Size==actual&&c.A==128&&Math.Abs(c.B-180)<=2&&Math.Abs(c.G-120)<=2&&Math.Abs(c.R-50)<=2,"WebP full "+c);
+        }
+        File.WriteAllBytes(jpeg,new byte[]{255,216,255,196,0,9});
+        Assert(ProgressivePreview.TryRead(jpeg,161,91,new Size(16,9))==null,"Truncated JPEG");
+    }
     static int Check(string[] args){
         try{
+            DecoderChecks();
             Directory.CreateDirectory("Set");
             string path=Path.GetFullPath(@"Set\Field 1.png");
             if(args.Length>1)File.Copy(args[1],path);

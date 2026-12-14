@@ -9,6 +9,7 @@ try {
     if($LASTEXITCODE){throw 'Icon compile failed'}
     & .\bin\Icon.exe
     if($LASTEXITCODE){throw 'Icon generation failed'}
+    Copy-Item vendor\libwebpdecoder.dll,vendor\libwebp-LICENSE.txt -Destination bin -Force
     $flags=@('/nologo','/target:winexe','/platform:x64','/optimize+','/win32icon:Still.ico','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','src\*.cs')
     & "$fx\csc.exe" /out:bin\Still.exe @flags
     if($LASTEXITCODE){throw 'Release compile failed'}

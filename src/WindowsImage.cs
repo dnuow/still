@@ -61,27 +61,39 @@ internal static class WindowsImage {
         }catch(COMException){}finally{Release(reader);}
         return 1;
     }
+    internal static Size Target(int w,int h,int edge){
+        double z=1;
+        if(edge<0)z=Math.Min(1,Math.Min(2400d/Math.Max(w,h),Math.Sqrt(1550000d/w/h)));
+        if(edge>0)z=Math.Min(1,edge/(double)Math.Max(w,h));
+        return new Size(Math.Max(1,(int)Math.Round(w*z)),Math.Max(1,(int)Math.Round(h*z)));
+    }
     public static Bitmap Load(string path,int edge,out Size actual){
         using(var input=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
             var factory=(Factory)Activator.CreateInstance(ComFactory);
             Decoder decoder=null;Frame f=null;Scaler scaler=null;Source output=null,embedded=null;
             try{
-                factory.FromFile(input.SafeFileHandle.DangerousGetHandle(),IntPtr.Zero,0,out decoder);
+                try{factory.FromFile(input.SafeFileHandle.DangerousGetHandle(),IntPtr.Zero,0,out decoder);}
+                catch(COMException){
+                    if(!String.Equals(Path.GetExtension(path),".webp",StringComparison.OrdinalIgnoreCase))throw;
+                    return WebPicture.Load(input,edge,out actual);
+                }
                 decoder.FrameAt(0,out f);
                 int w,h;f.GetSize(out w,out h);
                 if(w<=0||h<=0||(long)w*h>135000000)throw new IOException("Unsupported image dimensions");
                 int angle=Orientation(f);
                 actual=angle>=5?new Size(h,w):new Size(w,h);
-                double z=1;
-                if(edge<0)z=Math.Min(1,Math.Min(2400d/Math.Max(w,h),Math.Sqrt(1550000d/w/h)));
-                if(edge>0)z=Math.Min(1,edge/(double)Math.Max(w,h));
+                Size target=Target(w,h,edge);
                 Source src=(Source)f;
-                if(z<1){
-                    w=Math.Max(1,(int)Math.Round(w*z));h=Math.Max(1,(int)Math.Round(h*z));
+                if(w!=target.Width||h!=target.Height){
+                    w=target.Width;h=target.Height;
                     // A matching EXIF preview is enough for the grid. Never use it for viewing or edits.
                     if(edge>0&&f.Thumbnail(out embedded)>=0&&embedded!=null){
                         int tw,th;embedded.GetSize(out tw,out th);
                         if(tw>=w*.9&&th>=h*.9&&Math.Abs((double)tw*h/((double)th*w)-1)<.03)src=embedded;
+                    }
+                    if(edge>0&&angle==1&&src==(Source)f){
+                        var quick=ProgressivePreview.TryRead(path,actual.Width,actual.Height,target);
+                        if(quick!=null)return quick;
                     }
                     factory.CreateBitmapScaler(out scaler);
                     scaler.Init(src,w,h,3);src=(Source)scaler;

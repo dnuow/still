@@ -28,6 +28,8 @@ UsePreviousTasks=yes
 Name: desktopicon; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts"
 
 [Files]
+Source: "vendor\libwebpdecoder.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "vendor\libwebp-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "bin\Still.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Still.ico"; DestDir: "{app}"; DestName: "Still-stripes.ico"; Flags: ignoreversion
 
