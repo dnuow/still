@@ -268,7 +268,12 @@ partial class Still {
         Glyph("image",tag.X+4,tag.Y+3,over?signal:light);
         if(tag.Width>40){
             var state=g.Save();g.SetClip(tag,CombineMode.Intersect);
-            Label("Change picture",new Rectangle(tag.X+26,tag.Y,slot.Width-28,tag.Height),light,small);
+            // GDI+ text: TextRenderer loses this nested clip on the partial back buffer.
+            var hint=g.TextRenderingHint;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            using(var ink2=new SolidBrush(light))
+            using(var format=new StringFormat(StringFormatFlags.NoWrap){LineAlignment=StringAlignment.Center})
+                g.DrawString("Change picture",small,ink2,new RectangleF(tag.X+25,tag.Y+1,slot.Width-26,tag.Height),format);
+            g.TextRenderingHint=hint;
             g.Restore(state);
         }
         Hot(tag,()=>ArtMenu(new Point(tag.X,tag.Bottom+2)),"Change picture");
