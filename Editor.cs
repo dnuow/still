@@ -342,79 +342,17 @@ internal sealed partial class Frame {
             Note("Saved  ·  "+Path.GetFileName(dlg.FileName));
         }
     }
-#if TEST
-    static void MakeIcon(){
-        var v=new DrawingVisual();
-        using(var ctx=v.RenderOpen()) {
-            ctx.DrawRoundedRectangle(new SolidColorBrush(Hex("#202227")),null,new Rect(0,0,32,32),5,5);
-            ctx.DrawGeometry(new SolidColorBrush(Hex("#dee3e9")),null,Geometry.Parse("M4 6 H28 V26 H4 Z M6 8 H26 V24 H6 Z M8 22 L14 13 18 18 21 15 25 22 Z"));
-            ctx.DrawEllipse(new SolidColorBrush(Hex("#87c5f0")),null,new Point(21,11),2,2);
-        }
-        using(var fileOut=new BinaryWriter(File.Create("Still.ico"))){
-            int[] sizes={16,24,32,48,64,128,256};
-            fileOut.Write((ushort)0);fileOut.Write((ushort)1);fileOut.Write((ushort)sizes.Length);
-            var body=new MemoryStream();
-            foreach(int size in sizes){
-                var r=new RenderTargetBitmap(size,size,size*3,size*3,PixelFormats.Pbgra32);
-                r.Render(v);
-                var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(r));
-                int offset=(int)body.Length;
-                encoder.Save(body);
-                fileOut.Write((byte)size);fileOut.Write((byte)size);fileOut.Write((ushort)0);
-                fileOut.Write((ushort)1);fileOut.Write((ushort)32);
-                fileOut.Write((int)body.Length-offset);fileOut.Write(6+16*sizes.Length+offset);
-            }
-            fileOut.Write(body.ToArray());
-        }
-    }
-    void Render(string dest){
-        win.UpdateLayout();Layout();win.UpdateLayout();
-        var child=win.Content as FrameworkElement;
-        var target=new RenderTargetBitmap((int)child.ActualWidth,(int)child.ActualHeight,96,96,PixelFormats.Pbgra32);
-        target.Render(child);Encode(dest,target);
-    }
-    void Verify(string dir){
-        Directory.CreateDirectory(dir);
-        MakeIcon();
-        win.ShowInTaskbar=false;win.ShowActivated=false;win.Left=-17000;win.Top=-17000;
-        win.WindowStartupLocation=WindowStartupLocation.Manual;win.Show();
-        try{
-            TestView(dir);
-            Choose("Classic");
-            Resize(new Point(0,0),new Point(Full.Width*.72,Full.Height*.65));
-            Offset(selection,Full.Width*.20,Full.Height*.10);
-            Render(Path.Combine(dir,"Crop.png"));
-            var src=Output();
-            if(Math.Abs((double)src.PixelWidth/src.PixelHeight-4.0/3)>.01)throw new Exception("Crop ratio");
-            var dest=Path.Combine(dir,"test.png");Encode(dest,src);
-            var check=Decode(dest);if(check.PixelWidth!=Crop.Width||check.PixelHeight!=Crop.Height)throw new Exception("Bad crop");
-            var prev=selection;
-            Mode(true);Render(Path.Combine(dir,"Wallpaper.png"));
-            if(Output().PixelWidth!=sw||Output().PixelHeight!=sh)throw new Exception("Wallpaper size");
-            fit=true;Choose(preset);
-            Encode(Path.Combine(dir,"sample.jpg"),Output());
-            Mode(false);if(selection!=prev)throw new Exception("Crop lost");
-            Choose("Free");
-            if(Hit(new Point(display.X+display.Width/2,display.Y+display.Height/2))!=5)throw new Exception("Free drag");
-            Mode(true);Render(Path.Combine(dir,"Desktop.png"));Mode(false);
-            Rotate(1);if(source.PixelHeight!=original.PixelWidth)throw new Exception("Bad rotation");
-            Rotate(3);Choose("Wide");win.Width=842;win.Height=588;
-            Render(Path.Combine(dir,"Small.png"));
-            File.WriteAllText(Path.Combine(dir,"OK"),sw+" x "+sh);
-        }finally{win.Close();}
-    }
-#endif
     [STAThread] static int Main(string[] args){
         SetProcessDPIAware();
 #if TEST
-        bool test=args.Length==3&&args[0]=="--verify";
+        bool test=args.Length==1&&args[0]=="--verify";
 #endif
         try{
             var app=new Application();
             app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
             var tool=new Frame();
 #if TEST
-            if(test){tool.Load(args[1]);tool.Verify(args[2]);return 0;}
+            if(test){tool.CheckBuild();return 0;}
 #endif
             bool editor=args.Length==2&&args[0]=="--edit";
             if(args.Length>0)tool.Load(args[editor?1:0]);

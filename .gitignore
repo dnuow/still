@@ -1,0 +1,9 @@
+/bin/
+/obj/
+.vs/
+*.user
+*.suo
+*.exe
+*.pdb
+/verify-error.txt
+/sync-test/

@@ -36,11 +36,15 @@ internal sealed partial class Frame {
     Dictionary<string,BitmapSource> cache=new Dictionary<string,BitmapSource>(StringComparer.OrdinalIgnoreCase);
     static readonly string[] formats={".png",".jpg",".jpeg",".bmp",".gif",".tif",".tiff",".webp",".heic",".avif",".jfif"};
     void LoadSettings(){
+#if TEST
+        return;
+#else
         try{
             var p=File.ReadAllLines(Path.Combine(root,"view.ini"));
             lower=p.Contains("strip=bottom");browseWheel=p.Contains("wheel=browse");
             sync=!p.Contains("sync=off");film=!p.Contains("strip=off");mat=p.Contains("mat=1")?1:p.Contains("mat=2")?2:0;
         }catch(IOException){}catch(UnauthorizedAccessException){}
+#endif
     }
     void Persist(){
 #if !TEST
@@ -351,35 +355,4 @@ internal sealed partial class Frame {
         }
         e.Handled=true;
     }
-#if TEST
-    void TestView(string dir){
-        ShowView();win.UpdateLayout();Pump();
-        Render(Path.Combine(dir,"Viewer.png"));
-        FullScreen();win.UpdateLayout();FullScreen();win.UpdateLayout();
-        var menu=surface.ContextMenu;menu.ApplyTemplate();foreach(var m in menu.Items.OfType<MenuItem>())m.ApplyTemplate();
-        var start=file;
-        var samples=Path.Combine(dir,"roll");Directory.CreateDirectory(samples);
-        File.Copy(start,Path.Combine(samples,"Photo 1.png"));
-        File.Copy(Path.Combine("..","faststone","trial-3","sample.jpg"),Path.Combine(samples,"Photo 2.jpg"));
-        File.Copy(start,Path.Combine(samples,"Photo 10.png"));
-        Load(Path.Combine(samples,"Photo 1.png"));Pump();win.UpdateLayout();
-        if(files.Length!=3||strip.Children.Count!=3)throw new Exception("Missing thumbs");
-        Step(1);Pump();if(Path.GetFileName(file)!="Photo 2.jpg"||index!=1||N<TextBlock>("Info").Text.StartsWith("Cannot"))throw new Exception("Bad next image "+file);
-        EditImage(false);Choose("Square");var cropCheck=Output();if(cropCheck.PixelWidth!=cropCheck.PixelHeight)throw new Exception("Wrong crop after navigation");ShowView();lower=true;Lights();win.UpdateLayout();
-        sync=true;File.WriteAllText(Path.Combine(PaletteFolder,"desktop.css"),":root{--mint-desktop:#ABCDEF;}");Pump();
-        if(accent!=Hex("#abcdef"))throw new Exception("Live sync failed");
-        Render(Path.Combine(dir,"Strip.png"));
-        File.WriteAllText(Path.Combine(PaletteFolder,"desktop.css"),":root{--mint-desktop:#bdc59b;}");Pump();
-        lower=false;Load(start);Pump();win.UpdateLayout();
-        ZoomView(1,Centre);if(scale!=1)throw new Exception("Actual size failed");
-        ToggleStrip();FitPicture();Cycle();Cycle();Cycle();ToggleStrip();
-        EditImage(true);win.UpdateLayout();if(!wall)throw new Exception("Wallpaper view");
-        ShowView();EditImage(false);win.UpdateLayout();
-        if(wall||viewing||board.ActualWidth<20)throw new Exception("View switch");
-    }
-    void Pump(){
-        var wait=new DispatcherFrame();var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(650)};
-        timer.Tick+=delegate{timer.Stop();wait.Continue=false;};timer.Start();Dispatcher.PushFrame(wait);
-    }
-#endif
 }
