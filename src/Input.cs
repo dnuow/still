@@ -218,10 +218,10 @@ partial class Still:Form {
         case Keys.Left:case Keys.PageUp:Next(-1);break;
         case Keys.Right:case Keys.PageDown:Next(1);break;
         case Keys.Home:Request(names,0);break;case Keys.End:Request(names,names.Length-1);break;
-        case Keys.Tab:ShowFolder();break;case Keys.Space:if(gif!=null&&names.Length<2)ToggleGif();else Play();break;case Keys.F:Favourite();break;
+        case Keys.Tab:ShowFolder();break;case Keys.Space:if(gif!=null&&!e.Shift&&!sliding)ToggleGif();else Play();break;case Keys.F:Favourite();break;
         case Keys.P:ToggleGif();break;
-        case Keys.Oemcomma:if(gif!=null){PauseGif(true);StepGif(-1);}break;
-        case Keys.OemPeriod:if(gif!=null){PauseGif(true);StepGif(1);}break;
+        case Keys.Oemcomma:JogGif(-1);break;
+        case Keys.OemPeriod:JogGif(1);break;
         case Keys.G:ToggleStrip();break;case Keys.R:Rotate(e.Shift);break;case Keys.A:Compare();break;
         case Keys.I:FullPixels();inspect=!inspect;break;case Keys.B:Cycle("mat");break;
         case Keys.C:case Keys.W:Editor(k==Keys.W);break;

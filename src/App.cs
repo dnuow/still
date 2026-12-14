@@ -57,6 +57,7 @@ partial class Still:Form {
         MinimumSize=new Size(804,540);Size=new Size(Math.Min(1170,bounds.Width),Math.Min(744,bounds.Height));
         StartPosition=FormStartPosition.CenterScreen;
         if(test){ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Location=new Point(-16000,-16000);}
+        Resize+=delegate{SyncGifTimer();};
         ResizeRedraw=true;KeyPreview=true;
         // Use the compiler's embedded icon directly, without asking Explorer to resolve a file type.
         var icon=LoadIcon(Marshal.GetHINSTANCE(typeof(Still).Module),(IntPtr)32512);
@@ -199,7 +200,7 @@ partial class Still:Form {
             GifPlayer anim=null;
             var b=await Task.Run(()=>{
                 anim=GifPlayer.TryOpen(path);
-                if(anim!=null){actual=anim.Size;return anim.Render();}
+                if(anim!=null){try{actual=anim.Size;return anim.Render();}catch{anim.Dispose();throw;}}
                 return Decode(path,On("eco")?-1:0,out actual);
             });
             if(IsDisposed||id!=serial){b.Dispose();if(anim!=null)anim.Dispose();return;}

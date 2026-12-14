@@ -15,6 +15,7 @@ class Backdrop {
     public string source="sky",path="",folder="",tintMode="sync";
     public int colour=0x1d2532,hue=0x82bfff,zoom=100,x=500,y=500,dim=10,blur=0,saturation=0,tint=100,every=0;
     public bool pixel;
+    public int cell=2;
     public Backdrop Copy(){return (Backdrop)MemberwiseClone();}
     public static Backdrop Preset(string mode){
         var b=new Backdrop();
@@ -25,7 +26,7 @@ class Backdrop {
     public IEnumerable<string> Lines(){
         return new[]{"source="+source,"path="+path,"folder="+folder,"tint-mode="+tintMode,
             "colour="+colour.ToString("X6"),"hue="+hue.ToString("X6"),"zoom="+zoom,"x="+x,"y="+y,
-            "dim="+dim,"blur="+blur,"saturation="+saturation,"tint="+tint,"every="+every,"pixel="+(pixel?"on":"off")};
+            "dim="+dim,"blur="+blur,"saturation="+saturation,"tint="+tint,"every="+every,"cell="+cell,"pixel="+(pixel?"on":"off")};
     }
     static int Clamp(int v,int lo,int hi){return Math.Max(lo,Math.Min(hi,v));}
     public static Backdrop Parse(string[] lines){
@@ -43,6 +44,7 @@ class Backdrop {
         b.zoom=num("zoom",100,300,100);b.x=num("x",0,1000,500);b.y=num("y",0,1000,500);
         b.dim=num("dim",0,90,10);b.blur=num("blur",0,40,0);b.saturation=num("saturation",-100,100,0);
         b.tint=num("tint",0,100,100);b.every=num("every",0,60,0);
+        b.cell=num("cell",1,4,2);
         b.pixel=d.TryGetValue("pixel",out s)&&s=="on";
         return b;
     }
@@ -50,7 +52,7 @@ class Backdrop {
 
 partial class Still {
     Bitmap scenery,backImage;
-    int skylineTint=0,backLoad;
+    int backLoad;
     string skyMode="sync",sceneryKey="",backImageKey="",backLoading;
     Size backImageSize;
     bool stockDesktop,backgroundOpen,backPreview=true;
@@ -112,7 +114,7 @@ partial class Still {
         ++backLoad;backLoading=null;
         if(scenery!=null){scenery.Dispose();scenery=null;}
         if(backImage!=null){backImage.Dispose();backImage=null;}
-        sceneryKey=backImageKey="";skylineTint=0;
+        sceneryKey=backImageKey="";
     }
     string BackFile(){
         string sky=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Still-sky.jpg");
@@ -123,10 +125,10 @@ partial class Still {
         }
     }
     Color BackTint {get{return back.tintMode=="blue"?Rgb(0x82bfff):back.tintMode=="custom"?Rgb(back.hue):stockDesktop&&On("sync")?Rgb(0x82bfff):signal;}}
-    int Divider {get{return back.pixel?3:1+back.blur/8;}}
+    int Divider {get{return back.pixel?back.cell:1+back.blur/8;}}
     string SceneKey(Rectangle bounds,string file){
         return String.Join("|",file,bounds.Width,bounds.Height,back.zoom,back.x,back.y,back.dim,back.blur,
-            back.saturation,back.tint,back.tintMode,BackTint.ToArgb(),back.pixel);
+            back.saturation,back.tint,back.tintMode,BackTint.ToArgb(),back.pixel,back.cell);
     }
     async void LoadBackImage(string file){
         int id=++backLoad;backLoading=file;
@@ -183,61 +185,49 @@ partial class Still {
         m[3][3]=1;m[4][4]=1;
         return new ColorMatrix(m);
     }
-    static void LuminosityTint(Bitmap b,Color tint,float k,float dim){
-        // Matches Mint-UI's CSS `background-blend-mode: luminosity` over --mint-sage:
-        // preserves the sky's original light and shadows while taking the accent's hue & saturation.
-        float cR=tint.R/255f,cG=tint.G/255f,cB=tint.B/255f;
-        float cLum=.30f*cR+.59f*cG+.11f*cB;
-        var bits=b.LockBits(new Rectangle(Point.Empty,b.Size),ImageLockMode.ReadWrite,b.PixelFormat);
-        try{
-            int[] row=new int[b.Width];
-            for(int y=0;y<b.Height;y++){
-                IntPtr ptr=IntPtr.Add(bits.Scan0,bits.Stride*y);
-                System.Runtime.InteropServices.Marshal.Copy(ptr,row,0,row.Length);
-                for(int x=0;x<row.Length;x++){
-                    int c=row[x];
-                    float sR=((c>>16)&255)/255f,sG=((c>>8)&255)/255f,sB=(c&255)/255f;
-                    float r=sR,gr=sG,bl=sB;
-                    if(k>0f){
-                        float l=.30f*sR+.59f*sG+.11f*sB;
-                        float d=l-cLum;
-                        float tR=cR+d,tG=cG+d,tB=cB+d;
-                        float mn=Math.Min(tR,Math.Min(tG,tB)),mx=Math.Max(tR,Math.Max(tG,tB));
-                        if(mn<0f){float f=l/(l-mn);tR=l+(tR-l)*f;tG=l+(tG-l)*f;tB=l+(tB-l)*f;}
-                        if(mx>1f){float f=(1f-l)/(mx-l);tR=l+(tR-l)*f;tG=l+(tG-l)*f;tB=l+(tB-l)*f;}
-                        r=sR+(tR-sR)*k;gr=sG+(tG-sG)*k;bl=sB+(tB-sB)*k;
-                    }
-                    int oR=Limit((int)(r*dim*255f+.5f),0,255);
-                    int oG=Limit((int)(gr*dim*255f+.5f),0,255);
-                    int oB=Limit((int)(bl*dim*255f+.5f),0,255);
-                    row[x]=unchecked((int)0xff000000)|(oR<<16)|(oG<<8)|oB;
-                }
-                System.Runtime.InteropServices.Marshal.Copy(row,0,ptr,row.Length);
-            }
-        }finally{b.UnlockBits(bits);}
+    // Use one luminance ramp for the whole frame. Scaling towards graphite
+    // and paper at the ends keeps the desktop hue intact through the clouds.
+    static int[] SkyRamp(Color accent,bool lift){
+        int[] ramp=new int[256];
+        double pivot=.30*accent.R+.59*accent.G+.11*accent.B;
+        for(int i=0;i<256;i++){
+            double l=lift?i+.32*i*(255-i)/255:i;
+            double a=l<pivot?l/pivot:pivot==255?1:(255-l)/(255-pivot);
+            int r=Limit((int)Math.Round(l+(accent.R-pivot)*a),0,255);
+            int g=Limit((int)Math.Round(l+(accent.G-pivot)*a),0,255);
+            int b=Limit((int)Math.Round(l+(accent.B-pivot)*a),0,255);
+            ramp[i]=unchecked((int)0xff000000)|(r<<16)|(g<<8)|b;
+        }
+        return ramp;
     }
-    static void PixelScene(Bitmap b){
-        // Retro 16-bit style ordered dither: boosts saturation/contrast slightly
-        // and quantizes with a clean 4x4 Bayer grid for crisp sky dither bands.
+    static int DitherLight(int l,int x,int y){
+        // Quantise brightness once, avoiding coloured speckles in neutral areas.
+        int threshold=bayer[(x&3)+4*(y&3)];
+        return Math.Min(255,((l+threshold)/17)*17);
+    }
+    static void FinishScene(Bitmap b,Color accent,int tint,int dim,bool sky,bool pixel){
+        int[] ramp=SkyRamp(accent,sky);
+        int[] row=new int[b.Width];
         var bits=b.LockBits(new Rectangle(Point.Empty,b.Size),ImageLockMode.ReadWrite,b.PixelFormat);
         try{
-            int[] row=new int[b.Width];
             for(int y=0;y<b.Height;y++){
                 IntPtr ptr=IntPtr.Add(bits.Scan0,bits.Stride*y);
                 System.Runtime.InteropServices.Marshal.Copy(ptr,row,0,row.Length);
+                int gain=(100-dim)*(1024-(sky?36:112)*y/b.Height)/100;
                 for(int x=0;x<row.Length;x++){
-                    int c=row[x];
-                    if((c>>24)!=-1)continue;
-                    int l=((c&255)*2+((c>>8)&255)*11+((c>>16)&255)*3)/16;
-                    int t=(bayer[(x&3)+4*(y&3)]-8)*3/2;
-                    int output=unchecked((int)0xff000000);
-                    for(int bit=0;bit<=16;bit+=8){
-                        int v=(c>>bit)&255;
-                        v=v+(v-l)/4+(v-128)/12;
-                        v=Limit(((v+t+12)/24)*24,0,255);
-                        output|=v<<bit;
+                    int c=row[x],r=(c>>16)&255,g=(c>>8)&255,bl=c&255;
+                    int l=(30*r+59*g+11*bl+50)/100;
+                    int v=pixel?DitherLight(l,x,y):l;
+                    int t=ramp[v];
+                    if(tint<100){
+                        int k=100-tint;
+                        r=(Limit(r+v-l,0,255)*k+((t>>16)&255)*tint+50)/100;
+                        g=(Limit(g+v-l,0,255)*k+((t>>8)&255)*tint+50)/100;
+                        bl=(Limit(bl+v-l,0,255)*k+(t&255)*tint+50)/100;
+                        t=(r<<16)|(g<<8)|bl;
                     }
-                    row[x]=output;
+                    row[x]=unchecked((int)0xff000000)|((((t>>16)&255)*gain>>10)<<16)
+                         |((((t>>8)&255)*gain>>10)<<8)|((t&255)*gain>>10);
                 }
                 System.Runtime.InteropServices.Marshal.Copy(row,0,ptr,row.Length);
             }
@@ -255,12 +245,7 @@ partial class Still {
             attr.SetColorMatrix(BackMatrix());
             p.DrawImage(backImage,BackPlacement(bounds),0,0,backImage.Width,backImage.Height,GraphicsUnit.Pixel,attr);
         }
-        float k=back.tintMode=="none"?0:back.tint/100f,dim=1-back.dim/100f;
-        if(k>0f||dim<1f)LuminosityTint(next,BackTint,k,dim);
-        using(var p=Graphics.FromImage(next))
-        using(var fade=new LinearGradientBrush(new Rectangle(0,0,w,h),Color.FromArgb(0,ink),Color.FromArgb(32,ink),90f))
-            p.FillRectangle(fade,0,0,w,h);
-        if(back.pixel)PixelScene(next);
+        FinishScene(next,BackTint,back.tintMode=="none"?0:back.tint,back.dim,back.source=="sky",back.pixel);
         if(scenery!=null)scenery.Dispose();
         scenery=next;sceneryKey=key;
         // Outside the editor only the composed frame is kept.
@@ -393,7 +378,8 @@ partial class Still {
         BackSlider(u,y,"Saturation",back.saturation,-100,100,0,"",v=>back.saturation=v);y+=step;
         barY=y+1;
         Key(u,106,"Centre",()=>{back.x=back.y=500;},"","Centre the picture");
-        Key(u+108,106,"Pixel",TogglePixel,"pixel","Pixel filter",back.pixel);
+        Key(u+108,back.pixel?63:106,"Pixel",TogglePixel,"pixel","Pixel filter",back.pixel);
+        if(back.pixel)Key(u+173,41,back.cell+"px",()=>back.cell=back.cell%4+1,"","Cycle pixel size (1–4 px)");
         Key(u+216,106,"Card",()=>backPreview=!backPreview,"","Show the start card   Space",backPreview);
 
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;

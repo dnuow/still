@@ -234,15 +234,22 @@ partial class Still {
         }
         Log("Default desktop, custom override and three cutouts OK");
         Sheet(new[]{path},"Test");Assert(art==null&&artFrame==null&&scenery==null,"Release artwork");
-        var saved=new Backdrop{source="folder",folder=@"C:\x",path=@"C:\x\a.jpg",tintMode="custom",hue=0x123456,zoom=180,x=12,y=900,dim=60,blur=24,saturation=-40,tint=80,every=5,pixel=true};
+        var saved=new Backdrop{source="folder",folder=@"C:\x",path=@"C:\x\a.jpg",tintMode="custom",hue=0x123456,zoom=180,x=12,y=900,dim=60,blur=24,saturation=-40,tint=80,every=5,pixel=true,cell=4};
         var round=Backdrop.Parse(saved.Lines().ToArray());
         Assert(String.Join("\n",round.Lines())==String.Join("\n",saved.Lines()),"Background persistence");
         Assert(Backdrop.Parse(new[]{"zoom=999","dim=-5","source=evil"}).zoom==300&&Backdrop.Parse(new[]{"source=evil"}).source=="sky","Background limits");
         Assert(!new Backdrop().pixel,"Pixel filter is opt-in");
-        GifTest();
+        Assert(Backdrop.Parse(new[]{"cell=99"}).cell==4,"Pixel size limit");
+        foreach(Color c in new[]{Color.FromArgb(189,197,155),Color.FromArgb(130,191,255),Color.Black,Color.White}){
+            int[] ramp=SkyRamp(c,true);
+            var mid=Color.FromArgb(ramp[128]);
+            Assert(mid.GetBrightness()>.52f&&ramp[0]==Color.Black.ToArgb()&&ramp[255]==Color.White.ToArgb(),"Sky lift and endpoints");
+            if(c.GetSaturation()>0)Assert(Math.Abs(mid.GetHue()-c.GetHue())<2,"Hue drift");
+        }
+        await GifTest();
         Log("Pixel panel, framing, persistence, wallpaper and release OK");
     }
-    void GifTest(){
+    async Task GifTest(){
         // Minimal valid 2-frame 2x2 GIF89a (frame 0 = red, frame 1 = blue, 60ms delay each).
         byte[] anim={
             0x47,0x49,0x46,0x38,0x39,0x61, 0x02,0x00,0x02,0x00, 0x91,0x00,0x00,
@@ -257,13 +264,34 @@ partial class Still {
         string gp=Path.Combine(data,"anim.gif");
         File.WriteAllBytes(gp,anim);
         using(var pl=GifPlayer.TryOpen(gp)){
-            Assert(pl!=null&&pl.Count==2&&pl.Delay==60,"GIF open");
+            Assert(pl!=null&&pl.Count==2&&pl.Repeats==-1&&pl.Delay==60,"GIF open");
             using(var f0=pl.Render()){
                 pl.Index=1;
                 using(var f1=pl.Render())Assert(f0.GetPixel(0,0).R>200&&f1.GetPixel(0,0).B>200,"GIF frames");
             }
         }
-        Log("Animated GIF playback OK");
+        int ext=Array.IndexOf(anim,(byte)0x21);
+        int last=Array.LastIndexOf(anim,(byte)0xf9);
+        anim[ext+16]=1;anim[last+3]=13;
+        File.WriteAllBytes(gp,anim);
+        Request(new[]{gp},0);
+        await Until(()=>!busy);
+        Assert(gif!=null&&gif.Repeats==1&&gif.Index==0,"Finite GIF");
+        Size=MinimumSize;
+        Shot("GifControls");
+        var frame=photo;
+        gifTimer.Start();
+        await Until(()=>gifEnded);
+        Assert(gif.Index==1&&gifPaused&&gif.Delay==130&&gifRepeats==1&&!gifTimer.Enabled,"Repeat and stop");
+        Assert(photo==frame&&photo.GetPixel(0,0).B>200,"Reuse GIF surface");
+        ToggleGif();
+        Assert(!gifPaused&&gif.Index==0&&photo.GetPixel(0,0).R>200,"Replay");
+        JogGif(-1);Assert(gifPaused&&gif.Index==1,"Manual step");
+        File.WriteAllBytes(gp,anim.Take(ext).Concat(anim.Skip(ext+19)).ToArray());
+        using(var once=GifPlayer.TryOpen(gp))Assert(once!=null&&once.Repeats==0,"Play once without extension");
+        ShowPhoto(new Bitmap(8,8),"still.png",new[]{"still.png"},0,true);
+        Assert(gif==null&&!gifTimer.Enabled,"Release on navigation");
+        Log("GIF timer, variable delays, loops, replay, stepping and release OK");
     }
     void InspectTest(){
         inspect=true;mouse=Center;Shot("Inspect");Assert(Pixel(Center).StartsWith("#"),"Pixel");inspect=false;

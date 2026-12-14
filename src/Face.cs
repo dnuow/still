@@ -169,18 +169,26 @@ partial class Still:Form {
         if(On("copy"))x=Key(x,63,"Copy",CopyPhoto,"copy","Copy image   Ctrl+C");
         x=Key(x,32,"",Favourite,"star","Favourite   F",favourites.Contains(file));
         y=W-430;
-        Label(native.Width+" × "+native.Height+(bytes==0?"":bytes<1048576?"   "+Math.Ceiling(bytes/1024d)+" KB":"   "+(bytes/1048576d).ToString("0.0")+" MB"),new Rectangle(x+10,barY,y-x-14,27),muted,mono);
-        if(y-x>=272){
-            if(gif!=null){
-                string label=(gifPaused?"❚❚ ":"GIF ")+(gif.Index+1)+"/"+gif.Count;
-                var badge=new Rectangle(y-104,barY+3,86,21);
-                Well(badge);Label(label,badge,gifPaused?muted:signal,micro,1);
-                Hot(badge,ToggleGif,"Pause or resume GIF   P   ·   Step   , / .");
-            }else{
-                string type=pasted?"CLIP":Path.GetExtension(file).TrimStart('.').ToUpperInvariant();
-                var badge=new Rectangle(y-72,barY+3,53,21);
-                Well(badge);Label(type,badge,signal,micro,1);
-            }
+        int infoEnd=y-14;
+        if(gif!=null){
+            int u=y-182;
+            infoEnd=u-4;
+            u=Key(u,27,"",()=>JogGif(-1),"prev","Previous frame   ,");
+            u=Key(u,31,"",ToggleGif,gifPaused?"play":"pause",gifEnded?"Replay   P":"Play / pause   P");
+            var counter=new Rectangle(u,barY,75,27);
+            Display(counter);
+            DisplayText(counter,(gif.Index+1)+" / "+gif.Count,micro);
+            Hot(counter,ToggleGif,"GIF   ·   "+gif.Delay+" ms   ·   Space to play or pause");
+            Key(counter.Right+3,27,"",()=>JogGif(1),"next","Next frame   .");
+        }else if(y-x>=272){
+            string type=pasted?"CLIP":Path.GetExtension(file).TrimStart('.').ToUpperInvariant();
+            var badge=new Rectangle(y-72,barY+3,53,21);
+            Well(badge);Label(type,badge,signal,micro,1);
+            infoEnd=badge.X-4;
+        }
+        if(infoEnd-x>96){
+            string size=bytes==0||infoEnd-x<166?"":bytes<1048576?"   "+Math.Ceiling(bytes/1024d)+" KB":"   "+(bytes/1048576d).ToString("0.0")+" MB";
+            Label(native.Width+" × "+native.Height+size,new Rectangle(x+10,barY,infoEnd-x-10,27),muted,mono);
         }
         Seam(y-10,barY+4,19);
         x=y;
@@ -193,7 +201,7 @@ partial class Still:Form {
         x=Key(x+70,33,"+",()=>Zoom(1.25,Center));
         x=Key(x,43,"1:1",()=>Zoom(1/scale,Center),"","Actual pixels   1",!fit&&scale==1);
         x=Key(x,41,"Fit",Fit,"","Fit   0",fit);
-        Key(x,39,"",Play,sliding?"pause":"play","Slideshow   Space",sliding);
+        Key(x,39,"",Play,sliding?"pause":"play",gif==null?"Slideshow   Space":"Slideshow   Shift+Space",sliding);
     }
     protected override void OnPaintBackground(PaintEventArgs e){}
     protected override void OnPaint(PaintEventArgs e){

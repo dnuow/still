@@ -110,7 +110,7 @@ partial class Still {
         string[][] groups={
             new[]{"OPEN","Open image|Ctrl+O","Open folder|Ctrl+Shift+O","Paste image|Ctrl+V","Favourites|Ctrl+L","Recent pictures|Ctrl+H"},
             new[]{"GALLERY","Select range|Shift+click","Mark picture|Ctrl+click","All matches|Ctrl+A","Open selection|Enter","Export copies|Ctrl+S"},
-            new[]{"VIEWER","Previous / next|Left / Right","Gallery / filmstrip|Tab / G","Fit / actual size|0 / 1","Slideshow|Space","Full screen|F11","Star image|F"},
+            new[]{"VIEWER","Previous / next|Left / Right","Gallery / filmstrip|Tab / G","Fit / actual size|0 / 1",gif!=null?"GIF play / step|P   /   ,   .":"Slideshow|Space","Full screen|F11","Star image|F"},
             new[]{"TOOLS","Crop / wallpaper|C / W","Rotate right / left|R / Shift+R","Compare / inspect|A / I","Copy colour|Ctrl+click","Copy / save image|Ctrl+C / Ctrl+S","Customise|F2"}
         };
         for(int i=0;i<4;i++){

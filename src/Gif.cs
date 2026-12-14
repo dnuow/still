@@ -11,19 +11,42 @@ sealed class GifPlayer:IDisposable {
     Image image;
     readonly int[] delays;
     public readonly int Count;
+    public readonly int Repeats;
+    // NETSCAPE2.0 stores repeats after the initial pass. No extension means play once.
+    static int LoopLimit(byte[] data){
+        if(data.Length<13)return 0;
+        int i=13+((data[10]&128)==0?0:6<<(data[10]&7));
+        while(i+2<data.Length&&data[i]==0x21){
+            bool app=data[i+1]==0xff;
+            i+=2;
+            if(app&&i+16<data.Length&&data[i]==11&&data[i+12]==3&&data[i+13]==1){
+                string name=System.Text.Encoding.ASCII.GetString(data,i+1,11);
+                if(name=="NETSCAPE2.0"||name=="ANIMEXTS1.0"){
+                    int n=data[i+14]+256*data[i+15];
+                    return n==0?-1:n;
+                }
+            }
+            while(i<data.Length&&data[i]!=0)i+=1+data[i];
+            i++;
+        }
+        return 0;
+    }
     public int Index;
     int turns;
     public Size Size {get{return (turns&1)==0?image.Size:new Size(image.Height,image.Width);}}
     public int Delay {get{return delays[Index];}}
 
-    GifPlayer(MemoryStream s,Image img,int count,int[] ms){
+    GifPlayer(MemoryStream s,Image img,int count,int[] ms,int repeats){
+        Repeats=repeats;
         stream=s;image=img;Count=count;delays=ms;
     }
     public static GifPlayer TryOpen(string path){
         if(!String.Equals(Path.GetExtension(path),".gif",StringComparison.OrdinalIgnoreCase))return null;
         MemoryStream ms=null;Image img=null;
         try{
-            ms=new MemoryStream(File.ReadAllBytes(path));
+            var bytes=File.ReadAllBytes(path);
+            if(bytes.Length<13||(long)BitConverter.ToUInt16(bytes,6)*BitConverter.ToUInt16(bytes,8)>135000000)return null;
+            ms=new MemoryStream(bytes);
             img=Image.FromStream(ms,false,false);
             if(!img.FrameDimensionsList.Length.Equals(0)){
                 bool hasTime=false;
@@ -39,11 +62,11 @@ sealed class GifPlayer:IDisposable {
                 if(prop!=null&&prop.Value!=null){
                     for(int i=0;i<count&&i*4+4<=prop.Value.Length;i++){
                         int d=BitConverter.ToInt32(prop.Value,i*4)*10;
-                        msList[i]=d<20?100:Math.Min(d,10000);
+                        msList[i]=d<20?100:d;
                     }
                 }
             }catch(ArgumentException){}
-            return new GifPlayer(ms,img,count,msList);
+            return new GifPlayer(ms,img,count,msList,LoopLimit(bytes));
         }catch(Exception){
             if(img!=null)img.Dispose();
             if(ms!=null)ms.Dispose();
@@ -78,35 +101,56 @@ sealed class GifPlayer:IDisposable {
 partial class Still {
     GifPlayer gif;
     Timer gifTimer;
-    bool gifPaused;
+    bool gifPaused,gifEnded;
+    int gifRepeats;
 
     void StopGif(){
         if(gifTimer!=null)gifTimer.Stop();
         if(gif!=null){gif.Dispose();gif=null;}
         gifPaused=false;
     }
+    void SyncGifTimer(){
+        if(gifTimer==null||IsDisposed||Disposing)return;
+        bool run=gif!=null&&!gifPaused&&!gallery&&!editing&&WindowState!=System.Windows.Forms.FormWindowState.Minimized;
+        if(!run){gifTimer.Stop();return;}
+        gifTimer.Interval=gif.Delay;
+        if(!test)gifTimer.Start();
+    }
     void PauseGif(bool pause){
         if(gif==null)return;
         gifPaused=pause;
-        if(gifTimer!=null){if(pause)gifTimer.Stop();else{gifTimer.Interval=gif.Delay;gifTimer.Start();}}
+        if(!pause&&gifEnded){
+            gifEnded=false;gifRepeats=0;
+            StepGif(1);
+        }
+        SyncGifTimer();
         Invalidate(new Rectangle(0,H-bottom,W,bottom));
     }
-    void ToggleGif(){
+    void ToggleGif(){PauseGif(!gifPaused);}
+    void JogGif(int delta){
         if(gif==null)return;
-        PauseGif(!gifPaused);
+        PauseGif(true);gifEnded=false;gifRepeats=0;
+        StepGif(delta);
+    }
+    void AdvanceGif(){
+        if(gif==null||gifPaused||gallery||editing||settings||guide||backgroundOpen||photo==null)return;
+        if(gif.Index==gif.Count-1&&gif.Repeats>=0){
+            if(gifRepeats>=gif.Repeats){gifEnded=true;PauseGif(true);return;}
+            gifRepeats++;
+        }
+        StepGif(1);
     }
     void StartGif(GifPlayer player){
         StopGif();
-        gif=player;gifPaused=false;
+        gif=player;gifEnded=false;gifRepeats=0;
         if(gifTimer==null){
             gifTimer=new Timer();
             gifTimer.Tick+=delegate{
-                if(gif==null||gifPaused||gallery||editing||settings||guide||backgroundOpen||photo==null)return;
-                StepGif(1);
+                try{AdvanceGif();}
+                catch(Exception){StopGif();Say("GIF playback stopped. Unable to read frame.");}
             };
         }
-        gifTimer.Interval=gif.Delay;
-        if(!test)gifTimer.Start();
+        SyncGifTimer();
     }
     void StepGif(int delta){
         if(gif==null||photo==null)return;

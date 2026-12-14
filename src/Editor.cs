@@ -36,7 +36,7 @@ partial class Still:Form {
     void LeaveEdit(bool discard){
         if(!editing)return;
         adjusting=null;beforeTone=false;if(edit!=null)edit.Dispose();edit=null;editing=false;sizing=false;dragging=false;
-        if(gif!=null&&!gifPaused&&gifTimer!=null&&!test)gifTimer.Start();
+        SyncGifTimer();
         Invalidate();
     }
     Size DesktopSize{get{return Screen.PrimaryScreen.Bounds.Size;}}

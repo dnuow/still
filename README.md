@@ -12,7 +12,11 @@ The executable also runs directly. Preferences, favourites, optional history, th
 
 ## Start picture
 
-Click the picture on the left of the start screen to choose a local image, the desktop wallpaper (default), or Stripes only. Drag the image in Fill mode to frame it. Fit shows the entire picture. Fine dither is the default. You can also choose 2, 3, 4 or 6 pixel blocks or Smooth. The sky behind the controls can follow the active accent, stay blue or be replaced with plain graphite. The three cutouts in the preview expose the backing without modifying the source. With the stock Windows wallpaper or no wallpaper, desktop mode shows stripes on a dark square. Explicit picture choices take priority. The pixel effect applies only to this panel. You can also right-click a picture in the viewer and select Use as start picture. Still saves the selected source path and framing in start-picture.txt in its settings folder. If the source moves, click the empty panel to choose a replacement.
+Click the picture on the left of the start screen to choose a local image, the desktop wallpaper (default), or Stripes only. Drag the image in Fill mode to frame it. Fit shows the entire picture. Fine dither is the default. You can also choose 2, 3, 4 or 6 pixel blocks or Smooth. The sky behind the controls can follow the active accent, stay blue or be replaced with plain graphite. The three cutouts in the preview expose the backing without modifying the source. With the stock Windows wallpaper or no wallpaper, desktop mode shows stripes on a dark square. Explicit picture choices take priority. The panel and sky have separate pixel settings. You can also right-click a picture in the viewer and select Use as start picture. Still saves the selected source path and framing in start-picture.txt in its settings folder. If the source moves, click the empty panel to choose a replacement.
+
+The start screen's Pixel button applies a 16-level brightness dither to the background. It starts off. Open Background and turn Pixel on to reveal the size button. Click it to cycle from 1 to 4 px. Save keeps the setting. The Sky preset lifts midtones and follows the desktop accent. Custom photos keep their own exposure.
+
+Animated GIFs play in the viewer using their frame delays and loop counts. The transport buttons step through frames, pause or replay. Editing and copying use the current frame. Exporting a PNG or JPEG saves one still image.
 
 To supply personal sky artwork for a local build, run tools/PrepareSky.ps1 -Source <picture> after building and before compiling the installer. This writes bin/Still-sky.jpg, which is included in the local installer and excluded from Git. Without it, Still uses a gradient.
 
@@ -53,7 +57,9 @@ Export (Ctrl+S) creates copies in a chosen folder. Click the format and size but
 | Toggle filmstrip or cycle the surround | G or B |
 | Star the current image | F |
 | Favourites or recent pictures | Ctrl+L or Ctrl+H |
-| Play or pause a slideshow | Space |
+| Play or pause a slideshow | Space or Shift+Space on a GIF |
+| Play, pause or replay a GIF | P or Space |
+| Previous or next GIF frame | Comma or period |
 | Fit or actual pixels | 0 or 1 |
 | Zoom and pan | Wheel or +/−, then drag |
 | Compare against the current picture | A, change picture, drag the divider, A to clear |

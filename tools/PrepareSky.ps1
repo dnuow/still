@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing
 $sky=[Drawing.Image]::FromFile((Resolve-Path -LiteralPath $Source).Path)
 try{
-    $width=[Math]::Min(960,$sky.Width)
+    $width=[Math]::Min(1920,$sky.Width)
     $height=[int][Math]::Round($sky.Height*$width/$sky.Width)
     $bitmap=[Drawing.Bitmap]::new($width,$height)
     $painter=[Drawing.Graphics]::FromImage($bitmap)
