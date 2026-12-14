@@ -198,6 +198,20 @@ partial class Still {
         if(o.pixel)WallpaperFx.Apply(frame,o,new Rectangle(Point.Empty,frame.Size),0);
     }
     int logoCacheKey;
+    bool artDarkCorner;
+    static bool CornerIsDark(Bitmap frame,Rectangle panel,Rectangle pos,int step){
+        int x0=Math.Max(0,(pos.Left-panel.X)/step),x1=Math.Min(frame.Width-1,(pos.Right-panel.X)/step);
+        int y0=Math.Max(0,(pos.Top-panel.Y)/step),y1=Math.Min(frame.Height-1,(pos.Bottom-panel.Y)/step);
+        if(x1<x0||y1<y0)return false;
+        long sum=0;int count=0;
+        for(int y=y0;y<=y1;y+=Math.Max(1,(y1-y0)/5))
+            for(int x=x0;x<=x1;x+=Math.Max(1,(x1-x0)/7)){
+                Color c=frame.GetPixel(x,y);
+                sum+=299*c.R+587*c.G+114*c.B;
+                count++;
+            }
+        return count>0&&sum/(double)(count*255000)<.40;
+    }
     void PaintArt(){
         var display=ArtBounds;
         Well(display);
@@ -263,9 +277,16 @@ partial class Still {
             area.Offset(panel.Location);
             int unit=area.Width>=78&&area.Height>=44?2:1;
             var pos=new Rectangle(area.Right-20*unit-10,area.Bottom-12*unit-10,20*unit,12*unit);
+            artDarkCorner=CornerIsDark(artFrame,panel,pos,step);
             using(var cuts=StripeCuts(pos,unit)){
-                if(On("cardcut")&&area.Contains(pos))g.SetClip(cuts,CombineMode.Exclude);
+                if(On("cardcut")&&area.Contains(pos)&&!artDarkCorner)g.SetClip(cuts,CombineMode.Exclude);
                 g.DrawImage(artFrame,new Rectangle(panel.X,panel.Y,artFrame.Width*step,artFrame.Height*step),0,0,artFrame.Width,artFrame.Height,GraphicsUnit.Pixel);
+                if(On("cardcut")&&area.Contains(pos)&&artDarkCorner){
+                    var sm=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
+                    fillBrush.Color=Mix(Color.White,signal,12);
+                    g.FillPath(fillBrush,cuts);
+                    g.SmoothingMode=sm;
+                }
             }
             g.Restore(state);
         }else{
