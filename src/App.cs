@@ -77,7 +77,7 @@ partial class Still:Form {
             if(themedIcon!=null){Icon=null;themedIcon.Dispose();themedIcon=null;}
             ++serial;++scan;++tileVersion;if(hint!=null)hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
             if(watcher!=null)watcher.Dispose();
-            FreeArt();if(backTimer!=null)backTimer.Dispose();if(revealTimer!=null)revealTimer.Dispose();if(gifTimer!=null)gifTimer.Dispose();ClearThumbs();ReleasePictures();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
+            FreeArt();if(backTimer!=null)backTimer.Dispose();if(revealTimer!=null)revealTimer.Dispose();if(gifTimer!=null)gifTimer.Dispose();ClearThumbs();ReleasePictures();fillBrush.Dispose();linePen.Dispose();glyphPen.Dispose();tagFormat.Dispose();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
         };
     }
     void Safe(Action a){try{a();}catch(Exception e){Say(e.GetBaseException().Message);}}

@@ -101,6 +101,10 @@ partial class Still:Form {
         base.OnMouseCaptureChanged(e);
         if(!Capture){artPressed=false;ReleaseDrag();}
     }
+    protected override void OnMouseDoubleClick(MouseEventArgs e){
+        if(e.Button!=MouseButtons.Left||photo==null||gallery||editing||settings||guide||backgroundOpen||!screen.Contains(e.Location))return;
+        if(fit)Zoom(1/scale,e.Location);else Fit();
+    }
     protected override void OnMouseUp(MouseEventArgs e){if(artPressed){FinishArt(e.Location);return;}Capture=false;ReleaseDrag();}
     protected override void OnMouseLeave(EventArgs e){
         base.OnMouseLeave(e);
@@ -199,7 +203,7 @@ partial class Still:Form {
             else if(k==Keys.End)MoveSelection(filtered.Length-1);
             return;
         }
-        if(photo==null){if(k==Keys.Escape)Close();if(k==Keys.Enter)Pick(false);return;}
+        if(photo==null){if(k==Keys.Escape)Close();else if(k==Keys.Enter)Pick(false);else if(k==Keys.T)TogglePin();return;}
         if(editing){
             if(sizing){
                 if(k==Keys.Enter||k==Keys.Escape)sizing=false;
@@ -223,6 +227,8 @@ partial class Still:Form {
         case Keys.Oemcomma:JogGif(-1);break;
         case Keys.OemPeriod:JogGif(1);break;
         case Keys.G:ToggleStrip();break;case Keys.R:Rotate(e.Shift);break;case Keys.A:Compare();break;
+        case Keys.H:Flip(false);break;case Keys.V:Flip(true);break;case Keys.T:TogglePin();break;
+        case Keys.Delete:RecycleCurrent();break;
         case Keys.I:FullPixels();inspect=!inspect;break;case Keys.B:Cycle("mat");break;
         case Keys.C:case Keys.W:Editor(k==Keys.W);break;
         case Keys.F5:if(!pasted){ClearThumbs();Open(new[]{file});}break;
@@ -273,11 +279,15 @@ partial class Still:Form {
             menu.Items.Add(new ToolStripSeparator());
             add("Crop and resize","C",()=>Editor(false));add("Set wallpaper…","W",()=>Editor(true));
             add("Rotate right","R",()=>Rotate(false));
+            add("Flip horizontal","H",()=>Flip(false));
+            add("Flip vertical","V",()=>Flip(true));
             if(!editing){
                 menu.Items.Add(new ToolStripSeparator());add("Browse folder","Tab",ShowFolder);add(sliding?"Pause slideshow":"Start slideshow","Space",Play);
+                add(TopMost?"Unpin window":"Always on top","T",TogglePin);
                 add(reference==null?"Compare images":"End comparison","A",Compare);
                 add(inspect?"Stop inspecting":"Inspect pixel colour","I",()=>{FullPixels();inspect=!inspect;Invalidate();});
                 if(!pasted)add("Use as background…","",()=>BeginBackdrop(file));
+                if(!pasted)add("Move to Recycle Bin","Del",RecycleCurrent);
                 if(!pasted)add("Use as start picture","",()=>{artSource=file;artX=artY=500;SaveArt();Say("Start picture saved");});
                 add("Full screen","F11",Fullscreen);
             }else add("Back to viewer","Esc",()=>LeaveEdit(true));

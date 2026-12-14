@@ -16,24 +16,41 @@ using Timer=System.Windows.Forms.Timer;
 partial class Still:Form {
     readonly Color dark=Rgb(0x18191c),ink=Rgb(0x0d0e10),light=Rgb(0xeff0f3),muted=Rgb(0xbec1c6);
     static Color Rgb(int n){return Color.FromArgb(unchecked((int)0xff000000)|n);}
-    Color accent {get{return Rgb(Convert.ToInt32((On("sync")?tone:cfg["custom"]).Substring(1),16));}}
+    string accentKey;
+    Color accentValue;
+    Color accent {
+        get{
+            string hex=On("sync")?tone:cfg["custom"];
+            if(!ReferenceEquals(hex,accentKey)&&hex!=accentKey){
+                accentKey=hex;
+                accentValue=Rgb(Convert.ToInt32(hex.Substring(1),16));
+            }
+            return accentValue;
+        }
+    }
     static Color Mix(Color a,Color b,int n){
         return Color.FromArgb((a.R*(100-n)+b.R*n)/100,(a.G*(100-n)+b.G*n)/100,(a.B*(100-n)+b.B*n)/100);
     }
     Font font=new Font("Tahoma",9),small=new Font("Tahoma",8),mono=new Font("Consolas",10),brand=new Font("Arial Black",12,FontStyle.Italic|FontStyle.Bold);
+    readonly SolidBrush fillBrush=new SolidBrush(Color.Black);
+    readonly Pen linePen=new Pen(Color.Black),glyphPen=new Pen(Color.Black,1.25f);
+    static readonly PointF[] starPoints=Enumerable.Range(0,10).Select(i=>new PointF(8+(i%2==0?7:3)*(float)Math.Sin(i*Math.PI/5),8-(i%2==0?7:3)*(float)Math.Cos(i*Math.PI/5))).ToArray();
     Graphics g;
     Point mouse=new Point(-1,-1);
     long bytes;
     class Hit {public Rectangle rect;public Action click;public string tip;}
     List<Hit> hits=new List<Hit>();
-    Hit Over(Point p){return hits.LastOrDefault(h=>h.rect.Contains(p));}
+    Hit Over(Point p){
+        for(int i=hits.Count-1;i>=0;i--)if(hits[i].rect.Contains(p))return hits[i];
+        return null;
+    }
     int W{get{return ClientSize.Width;}}int H{get{return ClientSize.Height;}}
     int top{get{return full&&!editing&&!gallery?0:On("compact")?66:74;}}
     int bottom{get{return full&&!editing&&!gallery?0:On("compact")?33:40;}}
     Rectangle screen,rail;
-    void Box(Rectangle r,Color c){using(var b=new SolidBrush(c))g.FillRectangle(b,r);}
-    void Edge(Rectangle r,Color c){using(var p=new Pen(c))g.DrawRectangle(p,r.X,r.Y,r.Width-1,r.Height-1);}
-    void Line(int x,int y,int u,int v,Color c){using(var p=new Pen(c))g.DrawLine(p,x,y,u,v);}
+    void Box(Rectangle r,Color c){fillBrush.Color=c;g.FillRectangle(fillBrush,r);}
+    void Edge(Rectangle r,Color c){linePen.Color=c;g.DrawRectangle(linePen,r.X,r.Y,r.Width-1,r.Height-1);}
+    void Line(int x,int y,int u,int v,Color c){linePen.Color=c;g.DrawLine(linePen,x,y,u,v);}
     void Label(string text,Rectangle r,Color c,Font f=null,int align=0){
         if(r.Width<=0||String.IsNullOrEmpty(text))return;
         TextRenderer.DrawText(g,text,f??font,r,c,TextFormatFlags.PreserveGraphicsTranslateTransform|TextFormatFlags.PreserveGraphicsClipping|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|(align==1?TextFormatFlags.HorizontalCenter:align==2?TextFormatFlags.Right:TextFormatFlags.Left));
@@ -67,8 +84,7 @@ partial class Still:Form {
             Line(r.Left+r.Width/4,r.Bottom-3,r.Right-1-r.Width/4,r.Bottom-3,signal);
         }else{
             Plate(r,true);
-            if(over)using(var brush=new SolidBrush(Color.FromArgb(48,icon=="exit"?Color.IndianRed:accent)))
-                g.FillRectangle(brush,Rectangle.Inflate(r,-1,-1));
+            if(over)Box(Rectangle.Inflate(r,-1,-1),Color.FromArgb(48,icon=="exit"?Color.IndianRed:accent));
         }
         Edge(r,over?accent:Rgb(0x08090b));
         Color c=action==null?Rgb(0x989ba1):on?signal:light;
@@ -85,8 +101,8 @@ partial class Still:Form {
     }
     void Glyph(string name,int x,int y,Color c){
         var state=g.Save();g.TranslateTransform(x,y);g.SmoothingMode=SmoothingMode.AntiAlias;
-        using(var p=new Pen(c,1.25f)){
-            switch(name){
+        var p=glyphPen;p.Color=c;
+        switch(name){
             case "clock":g.DrawEllipse(p,1,1,14,14);g.DrawLines(p,new[]{new Point(8,4),new Point(8,8),new Point(12,10)});break;
             case "prev":case "next":if(name=="next"){g.TranslateTransform(16,0);g.ScaleTransform(-1,1);}g.DrawLines(p,new[]{new Point(11,2),new Point(5,8),new Point(11,14)});break;
             case "search":g.DrawEllipse(p,2,2,9,9);g.DrawLine(p,10,10,15,15);break;
@@ -98,25 +114,25 @@ partial class Still:Form {
             case "left":case "right":if(name=="right"){g.TranslateTransform(16,0);g.ScaleTransform(-1,1);}g.DrawLine(p,3,3,3,13);g.DrawPolygon(p,new[]{new Point(12,3),new Point(5,8),new Point(12,13)});break;
             case "crop":g.DrawLines(p,new[]{new Point(4,1),new Point(4,12),new Point(15,12)});g.DrawLines(p,new[]{new Point(1,4),new Point(12,4),new Point(12,15)});break;
             case "image":g.DrawRectangle(p,1,2,14,12);g.DrawLines(p,new[]{new Point(2,13),new Point(6,8),new Point(9,11),new Point(11,9),new Point(14,12)});g.DrawEllipse(p,10,4,2,2);break;
-            case "pixel":g.SmoothingMode=SmoothingMode.None;using(var dot=new SolidBrush(c))for(int i=0;i<16;i++)if((i%4+i/4)%2==0)g.FillRectangle(dot,2+3*(i%4),2+3*(i/4),3,3);break;
+            case "pixel":g.SmoothingMode=SmoothingMode.None;fillBrush.Color=c;for(int i=0;i<16;i++)if((i%4+i/4)%2==0)g.FillRectangle(fillBrush,2+3*(i%4),2+3*(i/4),3,3);break;
             case "desk":g.DrawRectangle(p,1,2,14,10);g.DrawLine(p,8,12,8,15);g.DrawLine(p,4,15,12,15);break;
             case "full":for(int i=0;i<4;i++){g.DrawLines(p,new[]{new Point(2,6),new Point(2,2),new Point(6,2)});g.TranslateTransform(16,0);g.RotateTransform(90);}break;
             case "copy":g.DrawRectangle(p,5,5,9,10);g.DrawLines(p,new[]{new Point(3,11),new Point(2,11),new Point(2,2),new Point(11,2),new Point(11,3)});break;
             case "settings":g.DrawLine(p,1,5,15,5);g.DrawLine(p,1,11,15,11);g.DrawRectangle(p,4,3,2,4);g.DrawRectangle(p,10,9,2,4);break;
             case "rotateL":case "rotate":if(name=="rotateL"){g.TranslateTransform(16,0);g.ScaleTransform(-1,1);}g.DrawArc(p,2,2,12,12,30,289);g.DrawLines(p,new[]{new Point(9,5),new Point(14,5),new Point(14,0)});break;
-            case "star":g.DrawPolygon(p,Enumerable.Range(0,10).Select(i=>new PointF(8+(i%2==0?7:3)* (float)Math.Sin(i*Math.PI/5),8-(i%2==0?7:3)*(float)Math.Cos(i*Math.PI/5))).ToArray());break;
+            case "star":g.DrawPolygon(p,starPoints);break;
             case "exit":g.DrawLine(p,3,3,13,13);g.DrawLine(p,13,3,3,13);break;
             case "max":g.DrawRectangle(p,3,3,10,10);g.DrawLine(p,3,5,13,5);break;
             case "min":g.DrawLine(p,3,11,13,11);break;
-            }
         }
         g.Restore(state);
     }
     void Stripes(int x,int y,int k){
         g.SmoothingMode=SmoothingMode.AntiAlias;
-        using(var brush=new SolidBrush(accent))for(int i=0;i<3;i++){
+        fillBrush.Color=accent;
+        for(int i=0;i<3;i++){
             int a=x+6*k*i;
-            g.FillPolygon(brush,new[]{new Point(a,y+12*k),new Point(a+5*k,y),new Point(a+8*k,y),new Point(a+3*k,y+12*k)});
+            g.FillPolygon(fillBrush,new[]{new Point(a,y+12*k),new Point(a+5*k,y),new Point(a+8*k,y),new Point(a+3*k,y+12*k)});
         }
         g.SmoothingMode=SmoothingMode.Default;
     }
@@ -127,6 +143,11 @@ partial class Still:Form {
         Line(127,8,127,24,ink);Line(128,8,128,24,Rgb(0x494b50));
         string mode=settings?"SETTINGS":gallery?"GALLERY":editing?(wallMode?"DESKTOP":"EDITOR"):reference!=null?"COMPARE":photo!=null?"VIEWER":"READY";
         Pilot(141,13,true);Label(mode,new Rectangle(158,0,78,32),signal,micro);
+        if(TopMost){
+            var pin=new Rectangle(W-196,6,36,20);
+            Well(pin);Label("PIN",pin,signal,micro,1);
+            Hot(pin,TogglePin,"Always on top   T");
+        }
         string path=gallery?folder:photo==null?"":pasted?"Clipboard":Path.GetDirectoryName(file);
         if(!String.IsNullOrEmpty(path)){
             string leaf=Path.GetFileName(path);

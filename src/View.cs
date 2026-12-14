@@ -110,6 +110,41 @@ partial class Still:Form {
         if(glow!=null){glow.Dispose();glow=null;}
         Fit();Say("Rotated   ·   Ctrl+S to save a copy");
     }
+    void Flip(bool vertical){
+        var mode=vertical?RotateFlipType.RotateNoneFlipY:RotateFlipType.RotateNoneFlipX;
+        if(editing){edit.RotateFlip(mode);Invalidate();return;}
+        FullPixels();
+        if(photo==reference)photo=(Bitmap)photo.Clone();
+        photo.RotateFlip(mode);
+        if(gif!=null)gif.Flip(vertical);
+        if(glow!=null){glow.Dispose();glow=null;}
+        Invalidate();Say(vertical?"Flipped vertically   ·   Ctrl+S to save a copy":"Flipped horizontally   ·   Ctrl+S to save a copy");
+    }
+    void TogglePin(){
+        TopMost=!TopMost;
+        Say(TopMost?"Always on top   ·   T to unpin":"Unpinned");
+    }
+    [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
+    struct SHFILEOPSTRUCT {
+        public IntPtr hwnd; public uint wFunc; public string pFrom; public string pTo;
+        public ushort fFlags; public bool fAnyOperationsAborted; public IntPtr hNameMappings; public string lpszProgressTitle;
+    }
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode)]
+    static extern int SHFileOperation(ref SHFILEOPSTRUCT op);
+    void RecycleCurrent(){
+        if(photo==null||pasted||editing||String.IsNullOrEmpty(file)||!File.Exists(file))return;
+        string victim=file;
+        var op=new SHFILEOPSTRUCT{hwnd=Handle,wFunc=3,pFrom=victim+"\0\0",fFlags=0x40|0x10|0x04};
+        if(SHFileOperation(ref op)!=0||op.fAnyOperationsAborted){Say("Could not move to Recycle Bin");return;}
+        var remaining=names.Where(n=>!String.Equals(n,victim,StringComparison.OrdinalIgnoreCase)).ToArray();
+        if(remaining.Length==0){
+            ReleasePictures();photo=null;file="";names=new string[0];current=0;
+            Text="Still";ReleaseStartBuffer();Invalidate();
+        }else{
+            Request(remaining,Math.Min(current,remaining.Length-1));
+        }
+        Say("Moved to Recycle Bin");
+    }
     void Reveal(){if(!pasted)Process.Start("explorer.exe","/select,\""+file+"\"");}
     void CopyPhoto(){
         if(editing){using(var b=Output())Clipboard.SetImage(b);}

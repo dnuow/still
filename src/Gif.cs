@@ -73,7 +73,12 @@ sealed class GifPlayer:IDisposable {
             return null;
         }
     }
+    bool flipX,flipY;
     public void Rotate(bool left){turns=(turns+(left?3:1))&3;}
+    public void Flip(bool vertical){
+        bool swap=(turns&1)!=0;
+        if(vertical^swap)flipY=!flipY;else flipX=!flipX;
+    }
     public Bitmap Render(Bitmap reuse=null){
         image.SelectActiveFrame(FrameDimension.Time,Index);
         Size sz=Size;
@@ -82,11 +87,12 @@ sealed class GifPlayer:IDisposable {
         using(var gr=Graphics.FromImage(target)){
             gr.CompositingMode=CompositingMode.SourceCopy;
             gr.Clear(Color.Transparent);
-            if(turns==0){
+            if(turns==0&&!flipX&&!flipY){
                 gr.DrawImage(image,0,0,image.Width,image.Height);
             }else{
                 gr.TranslateTransform(sz.Width/2f,sz.Height/2f);
                 gr.RotateTransform(turns*90);
+                gr.ScaleTransform(flipX?-1:1,flipY?-1:1);
                 gr.DrawImage(image,-image.Width/2f,-image.Height/2f,image.Width,image.Height);
             }
         }
