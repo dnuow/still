@@ -60,12 +60,20 @@ partial class Still {
     void Welcome(){
         TitleBar();
         int x=W/2,y=(H-7)/2;
-        Shade(new Rectangle(0,32,W,H-71),Rgb(0x222429),Rgb(0x101114));
-        var body=new Rectangle(x-306,y-118,612,236);
-        Box(new Rectangle(body.X,body.Bottom,body.Width,4),Rgb(0x0c0d0f));
+        PaintScenery(new Rectangle(0,32,W,H-71));
+        var body=new Rectangle(x-336,y-116,672,232);
+        for(int i=12;i>0;i-=2){
+            var shadow=Rectangle.Inflate(body,i,i);shadow.Offset(0,5);
+            Box(shadow,Color.FromArgb(19,0,0,0));
+        }
         Plate(body);Edge(body,ink);
-        Line(body.Left+1,body.Top+1,body.Right-2,body.Top+1,Rgb(0x606268));
+        Line(body.Left+1,body.Top+1,body.Right-2,body.Top+1,Rgb(0x61636a));
+        Line(body.Left+1,body.Bottom-3,body.Right-2,body.Bottom-3,Rgb(0x121317));
+        foreach(int u in new[]{body.Left+8,body.Right-12})foreach(int v in new[]{body.Top+8,body.Bottom-12}){
+            Box(new Rectangle(u,v,4,4),ink);Line(u+1,v+2,u+2,v+2,Rgb(0x62646a));
+        }
         PaintArt();
+        x+=30;
         Seam(x+7,y-93,185);
         Pad(x+25,y-94,"open","Open image","Ctrl+O",()=>Pick(false));
         Pad(x+25,y-48,"grid","Open folder","Ctrl+Shift+O",()=>Pick(true));

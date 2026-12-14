@@ -12,7 +12,7 @@ The executable also runs directly. Preferences, favourites, optional history, th
 
 ## Start picture
 
-Click the picture on the left of the start screen to choose a local image, the desktop wallpaper (default), or a plain panel. Drag the image in Fill mode to frame it. Fit shows the entire picture. Choose 2, 3, 4 or 6 pixel blocks or Smooth. The pixel effect applies only to this panel. You can also right-click a picture in the viewer and select Use as start picture. Still saves the selected source path and framing in start-picture.txt in its settings folder. If the source moves, click the empty panel to choose a replacement.
+Click the picture on the left of the start screen to choose a local image, the desktop wallpaper (default), or a plain panel. Drag the image in Fill mode to frame it. Fit shows the entire picture. Fine dither is the default. You can also choose 2, 3, 4 or 6 pixel blocks or Smooth. Toggle Pixel landscape in the same menu to switch between a wallpaper-tinted mountain lake and plain graphite. The three stripes are drawn on top of the preview only. The pixel effect applies only to this panel. You can also right-click a picture in the viewer and select Use as start picture. Still saves the selected source path and framing in start-picture.txt in its settings folder. If the source moves, click the empty panel to choose a replacement.
 
 ## Icon colour
 
