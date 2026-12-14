@@ -12,17 +12,18 @@ using Timer=System.Windows.Forms.Timer;
 
 // Everything that defines the full-window start background. Saved as key=value lines.
 class Backdrop {
-    public string source="sky",path="",folder="",tintMode="sync";
-    public int colour=0x1d2532,hue=0x82bfff,zoom=100,x=500,y=500,dim=10,blur=0,saturation=0,tint=100,every=0;
+    public string source="colour",path="",folder="",tintMode="none";
+    public int colour=0x101114,hue=0x82bfff,zoom=100,x=500,y=500,dim=0,blur=0,saturation=0,tint=100,every=0;
     public bool pixel;
     public int cell=2,effect=1,intensity=1,density=1;
-    public bool light,fade=true;
+    public bool light,fade=false;
     public static readonly string[] Effects={"None","Dither","ASCII","Halftone","Scanlines"};
     public Backdrop Copy(){return (Backdrop)MemberwiseClone();}
     public static Backdrop Preset(string mode){
         var b=new Backdrop();
-        if(mode=="blue")b.tintMode="blue";
-        else if(mode=="plain"){b.source="colour";b.colour=0x1a1c20;b.tintMode="none";}
+        if(mode=="sync"){b.source="sky";b.tintMode="sync";b.dim=10;}
+        else if(mode=="blue"){b.source="sky";b.tintMode="blue";b.dim=10;}
+        else if(mode=="plain"){b.source="colour";b.colour=0x101114;b.tintMode="none";}
         return b;
     }
     public IEnumerable<string> Lines(){
@@ -45,7 +46,7 @@ class Backdrop {
         if(d.TryGetValue("tint-mode",out s)&&new[]{"sync","blue","custom","none"}.Contains(s))b.tintMode=s;
         b.colour=hex("colour",b.colour);b.hue=hex("hue",b.hue);
         b.zoom=num("zoom",100,400,100);b.x=num("x",0,1000,500);b.y=num("y",0,1000,500);
-        b.dim=num("dim",0,90,10);b.blur=num("blur",0,40,0);b.saturation=num("saturation",-100,100,0);
+        b.dim=num("dim",0,90,0);b.blur=num("blur",0,40,0);b.saturation=num("saturation",-100,100,0);
         b.tint=num("tint",0,100,100);b.every=num("every",0,60,0);
         b.effect=num("effect",1,4,1);
         b.intensity=num("intensity",0,2,1);b.density=num("density",0,2,1);
@@ -90,7 +91,7 @@ partial class Still {
     // ---- Persistence and folder rotation ----
     void ReadBackdrop(){
         var a=Read("background.txt");
-        back=a.Length>0?Backdrop.Parse(a):Backdrop.Preset(skyMode);
+        back=a.Length>0?Backdrop.Parse(a):new Backdrop();
         Rotation();
     }
     void SaveBackdrop(){Store("background.txt",back.Lines());Rotation();}
@@ -402,7 +403,7 @@ partial class Still {
 
         }
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;
-        Key(x+10,86,"Reset",()=>{if(fxPage){back.effect=back.intensity=back.density=1;back.cell=2;back.fade=true;back.pixel=back.light=false;}else back=Backdrop.Preset("sync");},"","Painted sky with desktop tint");
+        Key(x+10,86,"Reset",()=>{if(fxPage){back.effect=back.intensity=back.density=1;back.cell=2;back.fade=false;back.pixel=back.light=false;}else back=new Backdrop();},"","Clean black background");
         Key(W-176,81,"Cancel",()=>EndBackdrop(false),"","Esc");
         Primary(new Rectangle(W-92,barY,81,27),"Save",()=>EndBackdrop(true),"Enter");
     }

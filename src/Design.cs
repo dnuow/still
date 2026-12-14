@@ -83,13 +83,9 @@ partial class Still {
         Button(new Rectangle(x+157,y+52,128,42),"Recent",Recent,false,"Ctrl+H","clock");
         Plate(new Rectangle(0,H-39,W,39));barY=H-33;
         Pilot(14,H-22,true);
-        Label(busy?"Opening image…":ArtBounds.Contains(mouse)?"Click to customise   ·   Drag to frame":"Drop pictures or a folder here",new Rectangle(32,H-39,W-592,39),muted);
+        Label(busy?"Opening image…":ArtBounds.Contains(mouse)?"Click to customise   ·   Drag to frame":"Drop pictures or a folder here",new Rectangle(32,H-39,W-(back.source=="folder"?452:415),39),muted);
         Key(W-375,123,"Background",()=>BeginBackdrop(),"desk","Edit the full background");
-        if(back.source!="colour"){
-            Key(W-477,99,Backdrop.Effects[back.effect],TogglePixel,"pixel","Toggle wallpaper effect",back.pixel);
-            Key(W-514,34,"",()=>BeginBackdrop(null,true),"settings","Choose a wallpaper effect");
-        }
-        if(back.source=="folder")Key(W-551,34,"",NextBackground,"next","Next background");
+        if(back.source=="folder")Key(W-412,34,"",NextBackground,"next","Next background");
         Key(W-249,118,"Shortcuts   F1",HelpKeys);
         Key(W-128,118,"Customise   F2",Options);
     }

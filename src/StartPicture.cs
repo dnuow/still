@@ -167,33 +167,9 @@ partial class Still {
         return cuts;
     }
     static void Halftone(Bitmap frame){
-        // Keep the full panel resolution. The same threshold for R, G and B
-        // gives neutral ink dots and avoids coloured fringes on fine lines.
-        var bits=frame.LockBits(new Rectangle(Point.Empty,frame.Size),ImageLockMode.ReadWrite,frame.PixelFormat);
-        try{
-            int[] row=new int[frame.Width];
-            for(int y=0;y<frame.Height;y++){
-                IntPtr ptr=IntPtr.Add(bits.Scan0,bits.Stride*y);
-                System.Runtime.InteropServices.Marshal.Copy(ptr,row,0,row.Length);
-                int shade=248-42*y*y/(frame.Height*frame.Height);
-                for(int x=0;x<row.Length;x++){
-                    int c=row[x];
-                    if((c>>24)!=-1)continue;
-                    int l=((c&255)*2+((c>>8)&255)*11+((c>>16)&255)*3)/16;
-                    int threshold=bayer[(x&3)+4*(y&3)];
-                    int coverage=1+((255-l)*12+127)/255;
-                    int delta=(threshold<coverage?coverage-16:coverage)*5;
-                    int pixel=unchecked((int)0xff000000);
-                    for(int bit=0;bit<=16;bit+=8){
-                        int v=(c>>bit)&255;
-                        int tone=(v*7+l)/8;
-                        pixel|=Limit((tone*shade>>8)+delta,0,255)<<bit;
-                    }
-                    row[x]=pixel;
-                }
-                System.Runtime.InteropServices.Marshal.Copy(row,0,ptr,row.Length);
-            }
-        }finally{frame.UnlockBits(bits);}
+        // Fancy 8x8 linear-light Bayer ordered dither (SwiftDL spec) for the start card.
+        WallpaperFx.Apply(frame,new Backdrop{pixel=true,effect=1,intensity=1,cell=2,fade=false,light=false},
+            new Rectangle(Point.Empty,frame.Size),96);
     }
     void PaintArt(){
         var display=ArtBounds;

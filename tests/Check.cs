@@ -204,7 +204,7 @@ partial class Still {
         using(var flat=new Bitmap(16,16,System.Drawing.Imaging.PixelFormat.Format32bppPArgb)){
             using(var painter=Graphics.FromImage(flat))painter.Clear(Color.Gray);
             Halftone(flat);
-            Assert(flat.GetPixel(0,0).R<flat.GetPixel(1,0).R&&flat.GetPixel(0,0)==flat.GetPixel(4,0),"Screen pattern");
+            Assert(flat.GetPixel(0,0).R!=flat.GetPixel(1,0).R&&flat.GetPixel(0,0)==flat.GetPixel(8,0),"Screen pattern");
         }
         artPixel=2;RedrawArt();Shot("PixelStart");Assert(artFrame.Width==164&&artFrame.Height==91,"Pixel size");
         mouse=new Point(ArtBounds.X+100,ArtBounds.Y+80);StartDragArt();
@@ -237,7 +237,7 @@ partial class Still {
         var saved=new Backdrop{source="folder",folder=@"C:\x",path=@"C:\x\a.jpg",tintMode="custom",hue=0x123456,zoom=180,x=12,y=900,dim=60,blur=24,saturation=-40,tint=80,every=5,pixel=true,cell=4,effect=2,intensity=2,density=0,light=true,fade=false};
         var round=Backdrop.Parse(saved.Lines().ToArray());
         Assert(String.Join("\n",round.Lines())==String.Join("\n",saved.Lines()),"Background persistence");
-        Assert(Backdrop.Parse(new[]{"zoom=999","dim=-5","source=evil"}).zoom==400&&Backdrop.Parse(new[]{"source=evil"}).source=="sky","Background limits");
+        Assert(Backdrop.Parse(new[]{"zoom=999","dim=-5","source=evil"}).zoom==400&&Backdrop.Parse(new[]{"source=evil"}).source=="colour","Background limits");
         Assert(!new Backdrop().pixel,"Pixel filter is opt-in");
         Assert(Backdrop.Parse(new[]{"cell=99"}).cell==4,"Pixel size limit");
         foreach(Color c in new[]{Color.FromArgb(189,197,155),Color.FromArgb(130,191,255),Color.Black,Color.White}){
