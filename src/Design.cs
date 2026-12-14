@@ -61,7 +61,8 @@ partial class Still {
         TitleBar();
         int x=W/2,y=(H-7)/2;
         PaintScenery(new Rectangle(0,32,W,H-71));
-        var body=new Rectangle(x-336,y-116,672,232);
+        int half=LogoOnly?263:336;
+        var body=new Rectangle(x-half,y-116,half*2,232);
         for(int i=12;i>0;i-=2){
             var shadow=Rectangle.Inflate(body,i,i);shadow.Offset(0,5);
             Box(shadow,Color.FromArgb(19,0,0,0));
@@ -73,7 +74,7 @@ partial class Still {
             Box(new Rectangle(u,v,4,4),ink);Line(u+1,v+2,u+2,v+2,Rgb(0x62646a));
         }
         PaintArt();
-        x+=30;
+        x+=LogoOnly?-43:30;
         Seam(x+7,y-93,185);
         Pad(x+25,y-94,"open","Open image","Ctrl+O",()=>Pick(false));
         Pad(x+25,y-48,"grid","Open folder","Ctrl+Shift+O",()=>Pick(true));

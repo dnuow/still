@@ -14,19 +14,19 @@ partial class Still {
     int oldX,oldY;
     Point artAnchor;
     Bitmap art,artFrame;
-    Rectangle ArtBounds{get{return new Rectangle(W/2-314,(H-7)/2-94,334,188);}}
+    Rectangle ArtBounds{get{return new Rectangle(W/2-(LogoOnly?241:314),(H-7)/2-94,LogoOnly?188:334,188);}}
     bool HomeVisible{get{return !gallery&&photo==null&&!busy;}}
     void ReadArt(){
         var a=Read("start-picture.txt");
         if(a.Length<5)return;
-        landscape=a.Length<6||a[5]!="plain";
+        if(a.Length>=6&&(a[5]=="plain"||a[5]=="blue"))skyMode=a[5];
         int size,x,y;
         if(!Int32.TryParse(a[1],out size)||!Int32.TryParse(a[3],out x)||!Int32.TryParse(a[4],out y))return;
         artSource=a[0];artPixel=Limit(size,0,6);artFit=a[2]=="fit";
         artX=Limit(x,0,1000);artY=Limit(y,0,1000);
     }
     void SaveArt(){
-        Store("start-picture.txt",new[]{artSource,artPixel.ToString(),artFit?"fit":"fill",artX.ToString(),artY.ToString(),landscape?"landscape":"plain"});
+        Store("start-picture.txt",new[]{artSource,artPixel.ToString(),artFit?"fit":"fill",artX.ToString(),artY.ToString(),skyMode});
         RedrawArt();
     }
     void RedrawArt(){
@@ -34,6 +34,7 @@ partial class Still {
         Invalidate(ArtBounds);
     }
     void FreeArt(){
+        skylineTint=0;
         if(scenery!=null){scenery.Dispose();scenery=null;}
         ++artSerial;artTried=artPressed=false;
         if(art!=null){art.Dispose();art=null;}
@@ -45,7 +46,7 @@ partial class Still {
         string path=source==""?wallPath:source;
         Bitmap next=null;
         try{
-            if(source!="-")next=await Task.Run(()=>{
+            if(source!="-"&&!(source==""&&stockDesktop))next=await Task.Run(()=>{
                 Size original;
                 return WindowsImage.Load(path,540,out original,false);
             });
@@ -53,7 +54,7 @@ partial class Still {
             if(choosing){artSource=source;artX=artY=500;SaveArt();}
             if(art!=null)art.Dispose();
             art=null;
-            if(HomeVisible){art=next;next=null;RedrawArt();}
+            if(HomeVisible){art=next;next=null;RedrawArt();Invalidate();}
             else artTried=false;
         }catch(Exception){
             if(id!=artSerial||IsDisposed||Disposing)return;
@@ -62,7 +63,9 @@ partial class Still {
         }finally{if(next!=null)next.Dispose();}
     }
     void ArtChanged(){
+        DetectDesktop();
         if(artSource==""&&HomeVisible&&artTried)LoadArt("",false);
+        if(HomeVisible)Invalidate();
     }
     void ChooseArt(){
         using(var dlg=new OpenFileDialog{Title="Choose a start picture",Filter="Pictures|"+Types+"|All files|*.*"}){
@@ -77,7 +80,7 @@ partial class Still {
         };
         add("Choose picture…",artSource!=""&&artSource!="-",ChooseArt);
         add("Desktop wallpaper",artSource=="",()=>LoadArt("",true));
-        add("Plain panel",artSource=="-",()=>LoadArt("-",true));
+        add("Stripes only",artSource=="-",()=>LoadArt("-",true));
         menu.Items.Add(new ToolStripSeparator());
         add("Fine dither",artPixel==0,()=>{artPixel=0;SaveArt();});
         foreach(int n in new[]{2,3,4,6,1}){
@@ -89,7 +92,9 @@ partial class Still {
         add("Fit whole picture",artFit,()=>{artFit=true;SaveArt();});
         add("Centre picture",false,()=>{artX=artY=500;SaveArt();});
         menu.Items.Add(new ToolStripSeparator());
-        add("Pixel landscape",landscape,()=>{landscape=!landscape;SaveArt();Invalidate();});
+        add("Sky · Match desktop",skyMode=="sync",()=>SetSky("sync"));
+        add("Sky · Blue",skyMode=="blue",()=>SetSky("blue"));
+        add("Plain background",skyMode=="plain",()=>SetSky("plain"));
         menu.Closed+=delegate{if(!IsDisposed)BeginInvoke(new Action(menu.Dispose));};
         menu.Show(this,at);
     }
@@ -143,22 +148,17 @@ partial class Still {
             }
         }finally{b.UnlockBits(bits);}
     }
-    void DitherMark(Rectangle panel){
-        // Sparse two-pixel ink on the picture only. No label or backing plate.
-        int cx=panel.Right-34,cy=panel.Bottom-24;
-        int lightness=0,step=Math.Max(1,artPixel);
-        for(int i=-2;i<=2;i++)
-            lightness+=(int)(artFrame.GetPixel((panel.Width-34)/step+i,(panel.Height-24)/step).GetBrightness()*100);
-        var colour=lightness>270?Rgb(0x111821):Rgb(0xf4f5eb);
-        using(var brush=new SolidBrush(Color.FromArgb(136,colour))){
-            for(int row=0;row<12;row++)
-                for(int stripe=-1;stripe<=1;stripe++)
-                    for(int col=0;col<4;col++){
-                        int px=col+stripe*7+2-(row*5/11);
-                        if(((px+row)&1)!=0)continue;
-                        g.FillRectangle(brush,cx+2*px-3,cy+2*row-12,2,2);
-                    }
+    void SetSky(string mode){
+        skyMode=mode;skylineTint=0;SaveArt();Invalidate();
+    }
+    static GraphicsPath StripeCuts(Rectangle area,int unit){
+        var cuts=new GraphicsPath();
+        for(int i=0;i<3;i++){
+            int x=area.X+i*6*unit,y=area.Y;
+            cuts.AddPolygon(new[]{new Point(x,y+12*unit),new Point(x+5*unit,y),
+                new Point(x+8*unit,y),new Point(x+3*unit,y+12*unit)});
         }
+        return cuts;
     }
     static void Halftone(Bitmap frame){
         // Keep the full panel resolution. The same threshold for R, G and B
@@ -195,7 +195,14 @@ partial class Still {
         var panel=Rectangle.Inflate(display,-3,-3);
         Box(panel,Mix(ink,signal,5));
         if(HomeVisible&&!artTried)LoadArt(artSource,false);
-        if(art!=null){
+        if(LogoOnly){
+            Shade(panel,Rgb(0x202329),Rgb(0x0d0e11));
+            using(var logo=StripeCuts(new Rectangle(panel.X+51,panel.Y+67,80,48),4))
+            using(var paint=new SolidBrush(SkyColour)){
+                var smooth=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
+                g.FillPath(paint,logo);g.SmoothingMode=smooth;
+            }
+        }else if(art!=null){
             int step=Math.Max(1,artPixel);
             if(artFrame==null){
                 int w=(328+step-1)/step,h=(182+step-1)/step;
@@ -215,9 +222,16 @@ partial class Still {
             var state=g.Save();
             g.InterpolationMode=InterpolationMode.NearestNeighbor;g.PixelOffsetMode=PixelOffsetMode.Half;
             g.SetClip(panel,CombineMode.Intersect);
-            g.DrawImage(artFrame,new Rectangle(panel.X,panel.Y,artFrame.Width*step,artFrame.Height*step),0,0,artFrame.Width,artFrame.Height,GraphicsUnit.Pixel);
+            // Punch out the actual image layer so the dark recessed panel shows through.
+            Rectangle area=artFit?Placement():new Rectangle(0,0,panel.Width,panel.Height);
+            area.Offset(panel.Location);
+            int unit=area.Width>=78&&area.Height>=44?2:1;
+            var pos=new Rectangle(area.Right-20*unit-10,area.Bottom-12*unit-10,20*unit,12*unit);
+            using(var cuts=StripeCuts(pos,unit)){
+                if(area.Contains(pos))g.SetClip(cuts,CombineMode.Exclude);
+                g.DrawImage(artFrame,new Rectangle(panel.X,panel.Y,artFrame.Width*step,artFrame.Height*step),0,0,artFrame.Width,artFrame.Height,GraphicsUnit.Pixel);
+            }
             g.Restore(state);
-            DitherMark(panel);
         }else{
             Label("Choose a picture",panel,signal,dial,1);
         }

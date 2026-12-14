@@ -61,7 +61,7 @@ partial class Still:Form {
         // Use the compiler's embedded icon directly, without asking Explorer to resolve a file type.
         var icon=LoadIcon(Marshal.GetHINSTANCE(typeof(Still).Module),(IntPtr)32512);
         if(icon!=IntPtr.Zero)Icon=Icon.FromHandle(icon);
-        ReadConfig();ReadArt();
+        ReadConfig();ReadArt();DetectDesktop();
         toast.Tick+=delegate{toast.Stop();notice="";Invalidate();};
         slide.Tick+=delegate{if(!busy)Next(1);};
         debounce.Tick+=delegate{debounce.Stop();Palette();if(artDirty){artDirty=false;ArtChanged();}};
@@ -86,7 +86,7 @@ partial class Still:Form {
         try{
             watcher=new FileSystemWatcher(Path.GetDirectoryName(wallPath),Path.GetFileName(wallPath)){SynchronizingObject=this};
             FileSystemEventHandler change=delegate{if(!IsDisposed){artDirty=true;debounce.Stop();debounce.Start();}};
-            watcher.Created+=change;watcher.Changed+=change;watcher.Renamed+=(o,e)=>change(o,e);
+            watcher.Deleted+=change;watcher.Created+=change;watcher.Changed+=change;watcher.Renamed+=(o,e)=>change(o,e);
             watcher.EnableRaisingEvents=true;
         }catch(Exception){}
     }

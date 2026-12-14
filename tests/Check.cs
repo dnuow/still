@@ -211,11 +211,28 @@ partial class Still {
         DragArt(new Point(mouse.X-70,mouse.Y-70));FinishArt(mouse);
         Assert(artX!=500||artY!=500||Placement().Size==new Size(328,182),"Framing");
         int savedX=artX,savedY=artY;
-        artPixel=4;artFit=true;landscape=false;SaveArt();landscape=true;artPixel=1;artX=artY=0;artSource="";artFit=false;ReadArt();
-        Assert(artX==savedX&&artY==savedY&&artPixel==4&&artSource==path&&artFit&&!landscape,"Picture persistence");
+        artPixel=4;artFit=true;skyMode="blue";SaveArt();skyMode="sync";artPixel=1;artX=artY=0;artSource="";artFit=false;ReadArt();
+        Assert(artX==savedX&&artY==savedY&&artPixel==4&&artSource==path&&artFit&&skyMode=="blue","Picture persistence");
         Shot("FitStart");LoadArt("-",true);Assert(art==null&&artSource=="-","Plain panel");
         LoadArt("",true);await Until(()=>art!=null&&artSource=="");
         Assert(art.GetPixel(0,0).B>200,"Wallpaper mode");
+        string win=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        Assert(WindowsDefault(Path.Combine(win,@"Web\Wallpaper\Windows\img0.jpg"))&&!WindowsDefault(path),"Stock wallpaper detection");
+        skyMode="sync";stockDesktop=true;LoadArt("",false);Shot("Stock");
+        Assert(LogoOnly&&art==null&&ArtBounds.Width==ArtBounds.Height&&SkyColour==Rgb(0x82bfff),"Stock desktop square");
+        LoadArt(path,true);await Until(()=>art!=null&&artSource==path);
+        Assert(!LogoOnly,"Custom picture should override stock desktop");
+        stockDesktop=false;artFit=false;RedrawArt();Shot("Cutouts");
+        using(var capture=new Bitmap("Cutouts.png")){
+            var panel=Rectangle.Inflate(ArtBounds,-3,-3);
+            int inner=Mix(ink,signal,5).ToArgb();
+            for(int i=0;i<3;i++){
+                int x=panel.Right-42+12*i,y=panel.Bottom-22;
+                Assert(capture.GetPixel(x,y).ToArgb()==inner,"Cutout did not expose backing");
+                Assert(capture.GetPixel(x+6,y).ToArgb()!=inner,"Missing picture between stripes");
+            }
+        }
+        Log("Default desktop, custom override and three cutouts OK");
         Sheet(new[]{path},"Test");Assert(art==null&&artFrame==null&&scenery==null,"Release artwork");
         Log("Pixel panel, framing, persistence, wallpaper and release OK");
     }

@@ -37,6 +37,9 @@ partial class Still:Form {
         Open(files.ToArray());
     }
     protected override void WndProc(ref Message m){
+        if(m.Msg==0x1a&&m.WParam.ToInt64()==0x14&&!test&&!Disposing&&!IsDisposed){
+            artDirty=true;debounce.Stop();debounce.Start();
+        }
         if(m.Msg==0x233){var drop=m.WParam;Safe(()=>DropFiles(drop));return;}
         if(m.Msg==0x84&&!full&&WindowState==FormWindowState.Normal){
             var p=PointToClient(new Point(unchecked((int)m.LParam.ToInt64())));

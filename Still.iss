@@ -28,6 +28,7 @@ UsePreviousTasks=yes
 Name: desktopicon; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts"
 
 [Files]
+Source: "bin\Still-sky.jpg"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "vendor\libwebpdecoder.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "vendor\libwebp-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "bin\Still.exe"; DestDir: "{app}"; Flags: ignoreversion

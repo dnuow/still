@@ -12,7 +12,9 @@ The executable also runs directly. Preferences, favourites, optional history, th
 
 ## Start picture
 
-Click the picture on the left of the start screen to choose a local image, the desktop wallpaper (default), or a plain panel. Drag the image in Fill mode to frame it. Fit shows the entire picture. Fine dither is the default. You can also choose 2, 3, 4 or 6 pixel blocks or Smooth. Toggle Pixel landscape in the same menu to switch between a wallpaper-tinted mountain lake and plain graphite. The three stripes are drawn on top of the preview only. The pixel effect applies only to this panel. You can also right-click a picture in the viewer and select Use as start picture. Still saves the selected source path and framing in start-picture.txt in its settings folder. If the source moves, click the empty panel to choose a replacement.
+Click the picture on the left of the start screen to choose a local image, the desktop wallpaper (default), or Stripes only. Drag the image in Fill mode to frame it. Fit shows the entire picture. Fine dither is the default. You can also choose 2, 3, 4 or 6 pixel blocks or Smooth. The sky behind the controls can follow the active accent, stay blue or be replaced with plain graphite. The three cutouts in the preview expose the backing without modifying the source. With the stock Windows wallpaper or no wallpaper, desktop mode shows stripes on a dark square. Explicit picture choices take priority. The pixel effect applies only to this panel. You can also right-click a picture in the viewer and select Use as start picture. Still saves the selected source path and framing in start-picture.txt in its settings folder. If the source moves, click the empty panel to choose a replacement.
+
+To supply personal sky artwork for a local build, run tools/PrepareSky.ps1 -Source <picture> after building and before compiling the installer. This writes bin/Still-sky.jpg, which is included in the local installer and excluded from Git. Without it, Still uses a gradient.
 
 ## Icon colour
 
