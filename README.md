@@ -10,6 +10,10 @@ Run `Still-Setup-x64.exe` on x64 Windows 10 or 11 with .NET Framework 4.8. The s
 
 The executable also runs directly. Preferences, favourites, optional history, the wallpaper accent cache and any applied desktop pictures are kept in `%LOCALAPPDATA%\Still`. Recent history is off by default. Favourites store local paths. File contents are never uploaded. The app has no network updater.
 
+## Start picture
+
+Click the picture on the left of the start screen to choose a local image, the desktop wallpaper (default), or a plain panel. Drag the image in Fill mode to frame it. Fit shows the entire picture. Choose 2, 3, 4 or 6 pixel blocks or Smooth. The pixel effect applies only to this panel. You can also right-click a picture in the viewer and select Use as start picture. Still saves the selected source path and framing in start-picture.txt in its settings folder. If the source moves, click the empty panel to choose a replacement.
+
 ## Icon colour
 
 The window icon follows the accent, including live colour previews. The installed app publishes saved colours to Still-stripes.ico for the desktop, Start menu, Explorer commands and taskbar shortcut. Windows may cache old icons. The executable retains a fixed fallback icon. Portable builds update only their own window. Still does not install a resident service.

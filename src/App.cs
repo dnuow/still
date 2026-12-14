@@ -61,10 +61,10 @@ partial class Still:Form {
         // Use the compiler's embedded icon directly, without asking Explorer to resolve a file type.
         var icon=LoadIcon(Marshal.GetHINSTANCE(typeof(Still).Module),(IntPtr)32512);
         if(icon!=IntPtr.Zero)Icon=Icon.FromHandle(icon);
-        ReadConfig();
+        ReadConfig();ReadArt();
         toast.Tick+=delegate{toast.Stop();notice="";Invalidate();};
         slide.Tick+=delegate{if(!busy)Next(1);};
-        debounce.Tick+=delegate{debounce.Stop();Palette();};
+        debounce.Tick+=delegate{debounce.Stop();Palette();if(artDirty){artDirty=false;ArtChanged();}};
         Shown+=delegate{
             Watch();
             if(!On("sync"))UpdateIcon();
@@ -75,16 +75,17 @@ partial class Still:Form {
             if(themedIcon!=null){Icon=null;themedIcon.Dispose();themedIcon=null;}
             ++serial;++scan;++tileVersion;if(hint!=null)hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
             if(watcher!=null)watcher.Dispose();
-            ClearThumbs();ReleasePictures();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
+            FreeArt();ClearThumbs();ReleasePictures();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
         };
     }
     void Safe(Action a){try{a();}catch(Exception e){Say(e.GetBaseException().Message);}}
     void Say(string message){notice=message;toast.Stop();toast.Start();Invalidate();}
+    bool artDirty;
     void Watch(){
         debounce.Start();
         try{
             watcher=new FileSystemWatcher(Path.GetDirectoryName(wallPath),Path.GetFileName(wallPath)){SynchronizingObject=this};
-            FileSystemEventHandler change=delegate{if(!IsDisposed){debounce.Stop();debounce.Start();}};
+            FileSystemEventHandler change=delegate{if(!IsDisposed){artDirty=true;debounce.Stop();debounce.Start();}};
             watcher.Created+=change;watcher.Changed+=change;watcher.Renamed+=(o,e)=>change(o,e);
             watcher.EnableRaisingEvents=true;
         }catch(Exception){}
@@ -210,7 +211,7 @@ partial class Still:Form {
         Request(names,n);
     }
     void ShowPhoto(Bitmap b,string path,string[] list,int n,bool memory){
-        DoubleBuffered=true;
+        FreeArt();DoubleBuffered=true;
         LeaveEdit(true);
         if(gallery){ClearPicks();sheet=filtered=new string[0];painted.Clear();ClearThumbs();}
         if(photo!=null&&photo!=reference)photo.Dispose();

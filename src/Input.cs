@@ -54,7 +54,11 @@ partial class Still:Form {
             if(e.Button==MouseButtons.Left&&new Rectangle(W-99,H-32,88,27).Contains(mouse))batch.Cancel();
             return;
         }
-        if(e.Button==MouseButtons.Right){if(!settings)MenuAt(e.Location);return;}
+        if(e.Button==MouseButtons.Right){
+            if(!settings&&HomeVisible&&ArtBounds.Contains(mouse))ArtMenu(mouse);
+            else if(!settings)MenuAt(e.Location);
+            return;
+        }
         if(e.Button==MouseButtons.XButton1||e.Button==MouseButtons.XButton2){
             if(!settings&&!editing&&!gallery)Next(e.Button==MouseButtons.XButton1?-1:1);
             return;
@@ -83,15 +87,16 @@ partial class Still:Form {
     }
     protected override void OnMouseCaptureChanged(EventArgs e){
         base.OnMouseCaptureChanged(e);
-        if(!Capture)ReleaseDrag();
+        if(!Capture){artPressed=false;ReleaseDrag();}
     }
-    protected override void OnMouseUp(MouseEventArgs e){Capture=false;ReleaseDrag();}
+    protected override void OnMouseUp(MouseEventArgs e){if(artPressed){FinishArt(e.Location);return;}Capture=false;ReleaseDrag();}
     protected override void OnMouseLeave(EventArgs e){
         base.OnMouseLeave(e);
         if(!Capture){mouse=new Point(-1,-1);Invalidate();}
     }
     protected override void OnMouseMove(MouseEventArgs e){
         var old=Over(mouse);Point prior=mouse;mouse=e.Location;
+        if(artPressed){DragArt(mouse);return;}
         if(scrollGrab>=0){DragScroll(mouse.Y);return;}
         if(adjusting!=null){DragValue(mouse.X);return;}
         var next=Over(mouse);
@@ -238,6 +243,7 @@ partial class Still:Form {
                 menu.Items.Add(new ToolStripSeparator());add("Browse folder","Tab",ShowFolder);add(sliding?"Pause slideshow":"Start slideshow","Space",Play);
                 add(reference==null?"Compare images":"End comparison","A",Compare);
                 add(inspect?"Stop inspecting":"Inspect pixel colour","I",()=>{FullPixels();inspect=!inspect;Invalidate();});
+                if(!pasted)add("Use as start picture","",()=>{artSource=file;artX=artY=500;SaveArt();Say("Start picture saved");});
                 add("Full screen","F11",Fullscreen);
             }else add("Back to viewer","Esc",()=>LeaveEdit(true));
         }

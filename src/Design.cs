@@ -65,19 +65,7 @@ partial class Still {
         Box(new Rectangle(body.X,body.Bottom,body.Width,4),Rgb(0x0c0d0f));
         Plate(body);Edge(body,ink);
         Line(body.Left+1,body.Top+1,body.Right-2,body.Top+1,Rgb(0x606268));
-        var display=new Rectangle(x-284,y-94,274,188);
-        Well(display);
-        Shade(Rectangle.Inflate(display,-3,-3),Mix(ink,signal,5),Mix(ink,signal,12));
-        Stripes(x-246,y-20,3);
-        using(var logo=new Font("Arial Black",25,FontStyle.Italic|FontStyle.Bold))
-            Label("STILL",new Rectangle(x-174,y-30,153,52),light,logo);
-        Label("I M A G E    V I E W E R",new Rectangle(x-281,y+19,268,25),signal,micro,1);
-        for(int i=0;i<=30;i++){
-            int u=x-267+8*i;
-            Line(u,y-74,u,y-74+(i%5==0?8:3),Mix(ink,signal,i%5==0?68:34));
-        }
-        Label("Drop images or a folder here",new Rectangle(x-282,y+53,270,25),muted,font,1);
-        Hot(display,()=>Pick(false),"Open image");
+        PaintArt();
         Seam(x+7,y-93,185);
         Pad(x+25,y-94,"open","Open image","Ctrl+O",()=>Pick(false));
         Pad(x+25,y-48,"grid","Open folder","Ctrl+Shift+O",()=>Pick(true));
@@ -86,7 +74,7 @@ partial class Still {
         Button(new Rectangle(x+157,y+52,128,42),"Recent",Recent,false,"Ctrl+H","clock");
         Plate(new Rectangle(0,H-39,W,39));barY=H-33;
         Pilot(14,H-22,true);
-        Label(busy?"Opening image…":"Still   /   "+typeof(Still).Assembly.GetName().Version.ToString(2),new Rectangle(32,H-39,W-330,39),muted);
+        Label(busy?"Opening image…":"Drop pictures or a folder here",new Rectangle(32,H-39,W-330,39),muted);
         Key(W-249,118,"Shortcuts   F1",HelpKeys);
         Key(W-128,118,"Customise   F2",Options);
     }

@@ -23,7 +23,7 @@ partial class Still:Form {
     void ToggleStrip(){cfg["strip"]=cfg["strip"]=="Off"?"Top":"Off";SaveConfig();railFirst=-1;Invalidate();}
     void ShowFolder(){if(pasted||names.Length==0)Pick(true);else Sheet(names,Path.GetDirectoryName(file));}
     void Sheet(string[] items,string title){
-        ClearPicks();++serial;busy=false;requested=-1;StopSlide();if(full)Fullscreen();
+        FreeArt();ClearPicks();++serial;busy=false;requested=-1;StopSlide();if(full)Fullscreen();
         if(!gallery){painted.Clear();ClearThumbs();}
         DoubleBuffered=true;gallery=true;sheet=items;folder=title;filter="";reverse=false;Filter();
         selectedIndex=Math.Max(0,Array.IndexOf(items,file));
