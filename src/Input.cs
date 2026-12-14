@@ -112,7 +112,7 @@ partial class Still:Form {
     void HoverDamage(Hit hit){
         if(HomeVisible)SlideTag();
         if(HomeVisible&&!settings&&!guide&&!backgroundOpen&&hit.rect==ArtBounds)
-            Invalidate(new Rectangle(28,H-39,W-485,39));
+            Invalidate(new Rectangle(28,H-39,W-520,39));
         else Invalidate(hit.rect);
     }
     protected override void OnMouseMove(MouseEventArgs e){

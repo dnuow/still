@@ -94,6 +94,7 @@ partial class Still {
         add("Centre picture",false,()=>{artX=artY=500;SaveArt();});
         menu.Items.Add(new ToolStripSeparator());
         add("Edit background…",false,()=>BeginBackdrop());
+        if(back.source!="colour")add("Pixel filter (background)",back.pixel,TogglePixel);
         add("Sky · Match desktop",skyMode=="sync",()=>SetSky("sync"));
         add("Sky · Blue",skyMode=="blue",()=>SetSky("blue"));
         add("Plain background",skyMode=="plain",()=>SetSky("plain"));
