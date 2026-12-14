@@ -65,7 +65,7 @@ partial class Still:Form {
             var a=Choices(k);cfg[k]=a[(Array.IndexOf(a,cfg[k])+1)%a.Length];
             if(k=="sync")Palette();
         }
-        Apply();SaveConfig();
+        Apply();SaveConfig();UpdateIcon();
     }
     int tab;
     void Options(){
@@ -74,7 +74,7 @@ partial class Still:Form {
     }
     void EndOptions(bool keep){
         if(!keep)cfg=snapshot;
-        settings=false;ReleaseStartBuffer();Apply();if(keep)SaveConfig();Palette();
+        settings=false;ReleaseStartBuffer();Apply();if(keep)SaveConfig();UpdateIcon();Palette();
     }
     void ChooseSetting(string key,Rectangle bounds){
         string[] values=key=="tiles"?new[]{"112","144","176","208","240","272","304"}:Choices(key);

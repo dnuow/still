@@ -5,7 +5,7 @@ $fx=Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319'
 Push-Location $PSScriptRoot
 try {
     $out=New-Item -ItemType Directory -Path bin -Force
-    & "$fx\csc.exe" /nologo /target:exe /out:bin\Icon.exe /r:System.Drawing.dll tools\Icon.cs
+    & "$fx\csc.exe" /nologo /target:exe /out:bin\Icon.exe /r:System.Drawing.dll tools\Icon.cs src\StripeIcon.cs
     if($LASTEXITCODE){throw 'Icon compile failed'}
     & .\bin\Icon.exe
     if($LASTEXITCODE){throw 'Icon generation failed'}

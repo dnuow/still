@@ -67,10 +67,12 @@ partial class Still:Form {
         debounce.Tick+=delegate{debounce.Stop();Palette();};
         Shown+=delegate{
             Watch();
+            if(!On("sync"))UpdateIcon();
             bool crop=args.Length==2&&args[0]=="--edit";
             if(args.Length>0)Safe(()=>Open(crop?args.Skip(1).ToArray():args,crop));
         };
         FormClosed+=delegate{
+            if(themedIcon!=null){Icon=null;themedIcon.Dispose();themedIcon=null;}
             ++serial;++scan;++tileVersion;if(hint!=null)hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
             if(watcher!=null)watcher.Dispose();
             ClearThumbs();ReleasePictures();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
@@ -90,7 +92,7 @@ partial class Still:Form {
     int paletteId;
     async void Palette(){
         int id=++paletteId;
-        if(!On("sync"))return;
+        if(!On("sync")){UpdateIcon();return;}
         try{
             var info=new FileInfo(wallPath);
             string key=info.LastWriteTimeUtc.Ticks+" "+info.Length+" ";
@@ -98,7 +100,7 @@ partial class Still:Form {
             if(File.Exists(cache))try{
                 string stored=File.ReadAllText(cache);
                 if(stored.StartsWith(key,StringComparison.Ordinal)&&ValidHex(stored.Substring(key.Length))){
-                    tone=stored.Substring(key.Length);Invalidate();return;
+                    tone=stored.Substring(key.Length);UpdateIcon();Invalidate();return;
                 }
             }catch(IOException){}
             string next=await Task.Run(()=>{
@@ -107,8 +109,8 @@ partial class Still:Form {
                 try{Directory.CreateDirectory(data);File.WriteAllText(cache,key+hex);}catch(Exception){}
                 return hex;
             });
-            if(id==paletteId&&!IsDisposed){tone=next;Invalidate();}
-        }catch(Exception){}
+            if(id==paletteId&&!IsDisposed){tone=next;UpdateIcon();Invalidate();}
+        }catch(Exception){if(id==paletteId&&!IsDisposed)UpdateIcon();}
     }
     void Pick(bool directory){
         if(directory){

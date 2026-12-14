@@ -18,7 +18,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 SetupIconFile=Still.ico
-UninstallDisplayIcon={app}\Still.exe
+UninstallDisplayIcon={app}\Still-stripes.ico
 ChangesAssociations=yes
 CloseApplications=no
 RestartApplications=no
@@ -40,13 +40,13 @@ Name: "{userdesktop}\Still"; Filename: "{app}\Still.exe"; WorkingDir: "{app}"; I
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Still"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Still.exe"" ""%1"""
-Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Still.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Still-stripes.ico"",0"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\Still"; ValueType: string; ValueName: ""; ValueData: "View with Still"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\Still"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\Still.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\Still"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\Still-stripes.ico"",0"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\Still"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Single"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\Still\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Still.exe"" ""%1"""
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\StillEdit"; ValueType: string; ValueName: ""; ValueData: "Edit with Still"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\StillEdit"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\Still.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\StillEdit"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\Still-stripes.ico"",0"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\StillEdit"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Single"
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\image\shell\StillEdit\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Still.exe"" --edit ""%1"""
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".jpg"; ValueData: ""

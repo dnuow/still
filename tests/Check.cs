@@ -19,6 +19,12 @@ partial class Still {
             img.Save(name+".png",System.Drawing.Imaging.ImageFormat.Png);
         }
     }
+    Color WindowStripe(int size){
+        var handle=SendMessage(Handle,0x7f,(IntPtr)size,IntPtr.Zero);
+        Assert(handle!=IntPtr.Zero,"Window has no icon "+size);
+        using(var b=Icon.FromHandle(handle).ToBitmap())
+            return b.GetPixel((int)(b.Width*.265625),b.Height/2);
+    }
     static void DecoderChecks(){
         string jpeg="progressive.jpg",webp="alpha.webp";
         File.WriteAllBytes(jpeg,Convert.FromBase64String("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wgARCABbAKEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAWAQEBAQAAAAAAAAAAAAAAAAAABAb/2gAMAwEAAhADEAAAAYQ0EYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAH/xAAUEAEAAAAAAAAAAAAAAAAAAABw/9oACAEBAAEFAnz/xAAUEQEAAAAAAAAAAAAAAAAAAABg/9oACAEDAQE/AQX/xAAUEQEAAAAAAAAAAAAAAAAAAABg/9oACAECAQE/AQX/xAAUEAEAAAAAAAAAAAAAAAAAAABw/9oACAEBAAY/Anz/xAAUEAEAAAAAAAAAAAAAAAAAAABw/9oACAEBAAE/IXz/2gAMAwEAAgADAAAAEPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP/8QAFBEBAAAAAAAAAAAAAAAAAAAAYP/aAAgBAwEBPxAF/8QAFBEBAAAAAAAAAAAAAAAAAAAAYP/aAAgBAgEBPxAF/8QAFBABAAAAAAAAAAAAAAAAAAAAcP/aAAgBAQABPxB8/9k="));
@@ -151,11 +157,29 @@ partial class Still {
         Favourite();Faves();Assert(filtered.Length==1,"Favourites");LeaveSheet();
         Assert(thumbs.Count==0&&filtered.Length==0&&sheet.Length==0,"Gallery storage after Back");
         ToggleStrip();ToggleStrip();Play();Assert(sliding,"Play");StopSlide();
+        const string iconPath="Still-stripes.ico";
+        var sage=StripeIcon.Render(Color.FromArgb(189,197,155),true);
+        File.WriteAllBytes(iconPath,sage);
         using(var blue=new Bitmap(68,42)){
             using(var brush=Graphics.FromImage(blue))brush.Clear(Color.Blue);
             blue.Save("wall.png",System.Drawing.Imaging.ImageFormat.Png);File.Move("wall.png",wallPath);
         }
         await Until(()=>tone.ToLower()=="#a4a4d8");
+        Assert(themedIcon!=null&&iconColour==accent.ToArgb(),"Window icon sync");
+        var smallBlue=WindowStripe(0);var largeBlue=WindowStripe(1);
+        Assert(smallBlue.B>smallBlue.R&&largeBlue.B>largeBlue.R,"Native blue icons");
+        var blueIcon=File.ReadAllBytes(iconPath);
+        Assert(!blueIcon.SequenceEqual(sage)&&blueIcon.SequenceEqual(StripeIcon.Render(accent,true)),"Shortcut colour");
+        Assert(!ShellIcon.Publish(iconPath,accent,false),"Unchanged file rewritten");
+        Options();cfg["sync"]="Off";cfg["custom"]="#fa793a";UpdateIcon();
+        Assert(iconColour==accent.ToArgb()&&blueIcon.SequenceEqual(File.ReadAllBytes(iconPath)),"Preview scope");
+        Assert(WindowStripe(0).R>smallBlue.R&&WindowStripe(1).R>largeBlue.R,"Native orange icons");
+        EndOptions(false);
+        Assert(iconColour==accent.ToArgb()&&blueIcon.SequenceEqual(File.ReadAllBytes(iconPath)),"Cancel icon");
+        Options();cfg["sync"]="Off";cfg["custom"]="#fa793a";EndOptions(true);
+        Assert(File.ReadAllBytes(iconPath).SequenceEqual(StripeIcon.Render(accent,true)),"Custom icon");
+        Cycle("sync");await Until(()=>iconColour==Color.FromArgb(164,164,216).ToArgb());
+        Log("Window and shortcut icons, colour preview, cancel and save OK");
         Log("Desktop sync OK");Size=MinimumSize;Shot("Small");
         string old=file;File.WriteAllText("invalid.png","invalid");Open(new[]{"invalid.png"});await Until(()=>!busy);
         Assert(file==old&&notice.StartsWith("Cannot"),"Invalid image recovery");

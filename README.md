@@ -10,6 +10,12 @@ Run `Still-Setup-x64.exe` on x64 Windows 10 or 11 with .NET Framework 4.8. The s
 
 The executable also runs directly. Preferences, favourites, optional history, the wallpaper accent cache and any applied desktop pictures are kept in `%LOCALAPPDATA%\Still`. Recent history is off by default. Favourites store local paths. File contents are never uploaded. The app has no network updater.
 
+## Icon colour
+
+The window icon follows the accent, including live colour previews. The installed app publishes saved colours to Still-stripes.ico for the desktop, Start menu, Explorer commands and taskbar shortcut. Windows may cache old icons. The executable retains a fixed fallback icon. Portable builds update only their own window. Still does not install a resident service.
+
+For this workstation the existing wallpaper helper also calls ShellIcon.WallpaperChanged(accent) when it publishes a desktop palette. This optional integration uses src/StripeIcon.cs and src/ShellIcon.cs in the helper build, respects sync=Off and works when Still is closed.
+
 ## Viewer and editor controls
 
 Press F1 to open the in-window shortcut guide. Esc closes it. Click the zoom readout to toggle fit and actual size. The two comparison labels identify the pinned image and the current image. Drag the ridged divider to change the split.
