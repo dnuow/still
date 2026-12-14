@@ -171,9 +171,16 @@ partial class Still:Form {
         y=W-430;
         Label(native.Width+" × "+native.Height+(bytes==0?"":bytes<1048576?"   "+Math.Ceiling(bytes/1024d)+" KB":"   "+(bytes/1048576d).ToString("0.0")+" MB"),new Rectangle(x+10,barY,y-x-14,27),muted,mono);
         if(y-x>=272){
-            string type=pasted?"CLIP":Path.GetExtension(file).TrimStart('.').ToUpperInvariant();
-            var badge=new Rectangle(y-72,barY+3,53,21);
-            Well(badge);Label(type,badge,signal,micro,1);
+            if(gif!=null){
+                string label=(gifPaused?"❚❚ ":"GIF ")+(gif.Index+1)+"/"+gif.Count;
+                var badge=new Rectangle(y-104,barY+3,86,21);
+                Well(badge);Label(label,badge,gifPaused?muted:signal,micro,1);
+                Hot(badge,ToggleGif,"Pause or resume GIF   P   ·   Step   , / .");
+            }else{
+                string type=pasted?"CLIP":Path.GetExtension(file).TrimStart('.').ToUpperInvariant();
+                var badge=new Rectangle(y-72,barY+3,53,21);
+                Well(badge);Label(type,badge,signal,micro,1);
+            }
         }
         Seam(y-10,barY+4,19);
         x=y;

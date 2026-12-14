@@ -23,7 +23,7 @@ partial class Still:Form {
     void ToggleStrip(){cfg["strip"]=cfg["strip"]=="Off"?"Top":"Off";SaveConfig();railFirst=-1;Invalidate();}
     void ShowFolder(){if(pasted||names.Length==0)Pick(true);else Sheet(names,Path.GetDirectoryName(file));}
     void Sheet(string[] items,string title){
-        FreeArt();ClearPicks();++serial;busy=false;requested=-1;StopSlide();if(full)Fullscreen();
+        FreeArt();ClearPicks();++serial;busy=false;requested=-1;StopSlide();if(gifTimer!=null)gifTimer.Stop();if(full)Fullscreen();
         if(!gallery){painted.Clear();ClearThumbs();}
         DoubleBuffered=true;gallery=true;sheet=items;folder=title;filter="";reverse=false;Filter();
         selectedIndex=Math.Max(0,Array.IndexOf(items,file));
@@ -37,6 +37,7 @@ partial class Still:Form {
     void LeaveSheet(){
         ClearPicks();gallery=false;++scan;++serial;busy=false;requested=-1;tileVersion++;
         sheet=filtered=new string[0];painted.Clear();ClearThumbs();
+        if(photo!=null&&gif!=null&&!gifPaused&&gifTimer!=null&&!test)gifTimer.Start();
         ReleaseStartBuffer();Invalidate();
     }
     void Filter(){

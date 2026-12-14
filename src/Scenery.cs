@@ -13,7 +13,7 @@ using Timer=System.Windows.Forms.Timer;
 // Everything that defines the full-window start background. Saved as key=value lines.
 class Backdrop {
     public string source="sky",path="",folder="",tintMode="sync";
-    public int colour=0x1d2532,hue=0x82bfff,zoom=100,x=500,y=500,dim=20,blur=0,saturation=0,tint=75,every=0;
+    public int colour=0x1d2532,hue=0x82bfff,zoom=100,x=500,y=500,dim=16,blur=0,saturation=0,tint=88,every=0;
     public bool pixel;
     public Backdrop Copy(){return (Backdrop)MemberwiseClone();}
     public static Backdrop Preset(string mode){
@@ -41,8 +41,8 @@ class Backdrop {
         if(d.TryGetValue("tint-mode",out s)&&new[]{"sync","blue","custom","none"}.Contains(s))b.tintMode=s;
         b.colour=hex("colour",b.colour);b.hue=hex("hue",b.hue);
         b.zoom=num("zoom",100,300,100);b.x=num("x",0,1000,500);b.y=num("y",0,1000,500);
-        b.dim=num("dim",0,90,20);b.blur=num("blur",0,40,0);b.saturation=num("saturation",-100,100,0);
-        b.tint=num("tint",0,100,75);b.every=num("every",0,60,0);
+        b.dim=num("dim",0,90,16);b.blur=num("blur",0,40,0);b.saturation=num("saturation",-100,100,0);
+        b.tint=num("tint",0,100,88);b.every=num("every",0,60,0);
         b.pixel=d.TryGetValue("pixel",out s)&&s=="on";
         return b;
     }
@@ -175,31 +175,46 @@ partial class Still {
         return new Rectangle((bounds.Width-w)*back.x/1000,(bounds.Height-h)*back.y/1000,w,h);
     }
     ColorMatrix BackMatrix(){
-        float s=1+back.saturation/100f,k=back.tintMode=="none"?0:back.tint/100f,dim=1-back.dim/100f;
-        var tc=BackTint;
-        // Dynamically rotate the image's hue toward the accent while preserving
-        // cloud highlights and multi-colour contrast, harmonizing saturation with the accent.
-        float diff=((tc.GetHue()-205f+540f)%360f)-180f;
-        double rad=diff*k*Math.PI/180d;
-        float c=(float)Math.Cos(rad),sn=(float)Math.Sin(rad);
-        float[][] rot={
-            new[]{.213f+.787f*c-.213f*sn, .213f-.213f*c+.143f*sn, .213f-.213f*c-.787f*sn},
-            new[]{.715f-.715f*c-.715f*sn, .715f+.285f*c+.140f*sn, .715f-.715f*c+.715f*sn},
-            new[]{.072f-.072f*c+.928f*sn, .072f-.072f*c-.283f*sn, .072f+.928f*c+.072f*sn}
-        };
-        float[] l={.2126f,.7152f,.0722f},t={tc.R/255f,tc.G/255f,tc.B/255f};
-        float calm=s*(1-k*(1-tc.GetSaturation())*.38f);
-        float wash=k*.26f;
+        float s=1+back.saturation/100f;
+        float[] l={.2126f,.7152f,.0722f};
         var m=new float[5][];
         for(int i=0;i<5;i++)m[i]=new float[5];
-        for(int i=0;i<3;i++)for(int j=0;j<3;j++){
-            float sat=0;
-            for(int u=0;u<3;u++)sat+=((1-calm)*l[i]+(i==u?calm:0))*rot[u][j];
-            float tinted=l[i]*t[j]*1.25f;
-            m[i][j]=((1-wash)*sat+wash*tinted)*dim;
-        }
+        for(int i=0;i<3;i++)for(int j=0;j<3;j++)m[i][j]=(1-s)*l[i]+(i==j?s:0);
         m[3][3]=1;m[4][4]=1;
         return new ColorMatrix(m);
+    }
+    static void LuminosityTint(Bitmap b,Color tint,float k,float dim){
+        // Matches Mint-UI's CSS `background-blend-mode: luminosity` over --mint-sage:
+        // preserves the sky's original light and shadows while taking the accent's hue & saturation.
+        float cR=tint.R/255f,cG=tint.G/255f,cB=tint.B/255f;
+        float cLum=.30f*cR+.59f*cG+.11f*cB;
+        var bits=b.LockBits(new Rectangle(Point.Empty,b.Size),ImageLockMode.ReadWrite,b.PixelFormat);
+        try{
+            int[] row=new int[b.Width];
+            for(int y=0;y<b.Height;y++){
+                IntPtr ptr=IntPtr.Add(bits.Scan0,bits.Stride*y);
+                System.Runtime.InteropServices.Marshal.Copy(ptr,row,0,row.Length);
+                for(int x=0;x<row.Length;x++){
+                    int c=row[x];
+                    float sR=((c>>16)&255)/255f,sG=((c>>8)&255)/255f,sB=(c&255)/255f;
+                    float r=sR,gr=sG,bl=sB;
+                    if(k>0f){
+                        float l=.30f*sR+.59f*sG+.11f*sB;
+                        float d=l-cLum;
+                        float tR=cR+d,tG=cG+d,tB=cB+d;
+                        float mn=Math.Min(tR,Math.Min(tG,tB)),mx=Math.Max(tR,Math.Max(tG,tB));
+                        if(mn<0f){float f=l/(l-mn);tR=l+(tR-l)*f;tG=l+(tG-l)*f;tB=l+(tB-l)*f;}
+                        if(mx>1f){float f=(1f-l)/(mx-l);tR=l+(tR-l)*f;tG=l+(tG-l)*f;tB=l+(tB-l)*f;}
+                        r=sR+(tR-sR)*k;gr=sG+(tG-sG)*k;bl=sB+(tB-sB)*k;
+                    }
+                    int oR=Limit((int)(r*dim*255f+.5f),0,255);
+                    int oG=Limit((int)(gr*dim*255f+.5f),0,255);
+                    int oB=Limit((int)(bl*dim*255f+.5f),0,255);
+                    row[x]=unchecked((int)0xff000000)|(oR<<16)|(oG<<8)|oB;
+                }
+                System.Runtime.InteropServices.Marshal.Copy(row,0,ptr,row.Length);
+            }
+        }finally{b.UnlockBits(bits);}
     }
     static void PixelScene(Bitmap b){
         // Retro 16-bit style ordered dither: boosts saturation/contrast slightly
@@ -239,9 +254,12 @@ partial class Still {
             attr.SetWrapMode(WrapMode.TileFlipXY);
             attr.SetColorMatrix(BackMatrix());
             p.DrawImage(backImage,BackPlacement(bounds),0,0,backImage.Width,backImage.Height,GraphicsUnit.Pixel,attr);
-            using(var fade=new LinearGradientBrush(new Rectangle(0,0,bounds.Width,bounds.Height),Color.FromArgb(6,ink),Color.FromArgb(72,ink),90f))
-                p.FillRectangle(fade,0,0,bounds.Width,bounds.Height);
         }
+        float k=back.tintMode=="none"?0:back.tint/100f,dim=1-back.dim/100f;
+        if(k>0f||dim<1f)LuminosityTint(next,BackTint,k,dim);
+        using(var p=Graphics.FromImage(next))
+        using(var fade=new LinearGradientBrush(new Rectangle(0,0,w,h),Color.FromArgb(10,ink),Color.FromArgb(84,ink),90f))
+            p.FillRectangle(fade,0,0,w,h);
         if(back.pixel)PixelScene(next);
         if(scenery!=null)scenery.Dispose();
         scenery=next;sceneryKey=key;
@@ -364,13 +382,13 @@ partial class Still {
         Key(u+243,79,"None",()=>back.tintMode="none","","Original colours",back.tintMode=="none");
         if(back.tintMode=="custom")Box(new Rectangle(u+162+66,y+10,7,7),Rgb(back.hue));
         y+=32;
-        if(back.tintMode!="none"){BackSlider(u,y,"Strength",back.tint,0,100,75,"%",v=>back.tint=v);}
+        if(back.tintMode!="none"){BackSlider(u,y,"Strength",back.tint,0,100,88,"%",v=>back.tint=v);}
         y+=38;
 
         Section("IMAGE",u,y,322);y+=24;
         int step=Math.Max(36,Math.Min(42,(H-54-y-31)/4));
         BackSlider(u,y,"Zoom",back.zoom,100,300,100,"%",v=>back.zoom=v);y+=step;
-        BackSlider(u,y,"Dim",back.dim,0,90,20,"%",v=>back.dim=v);y+=step;
+        BackSlider(u,y,"Dim",back.dim,0,90,16,"%",v=>back.dim=v);y+=step;
         BackSlider(u,y,"Blur",back.blur,0,40,0,"",v=>back.blur=v);y+=step;
         BackSlider(u,y,"Saturation",back.saturation,-100,100,0,"",v=>back.saturation=v);y+=step;
         barY=y+1;

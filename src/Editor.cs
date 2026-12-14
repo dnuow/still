@@ -23,7 +23,7 @@ partial class Still:Form {
     string widthText="";
     static readonly string[] ratios={"Free","Original","1:1","16:9","4:3","9:16"};
     void Editor(bool wall){
-        if(full)Fullscreen();StopSlide();serial++;busy=false;requested=-1;
+        if(full)Fullscreen();StopSlide();if(gifTimer!=null)gifTimer.Stop();serial++;busy=false;requested=-1;
         if(!editing){
             FullPixels();edit=(Bitmap)photo.Clone();editing=true;bright=contrast=saturation=ratio=0;contain=false;
             wallMode=false;ResetCrop();
@@ -35,7 +35,9 @@ partial class Still:Form {
     }
     void LeaveEdit(bool discard){
         if(!editing)return;
-        adjusting=null;beforeTone=false;if(edit!=null)edit.Dispose();edit=null;editing=false;sizing=false;dragging=false;Invalidate();
+        adjusting=null;beforeTone=false;if(edit!=null)edit.Dispose();edit=null;editing=false;sizing=false;dragging=false;
+        if(gif!=null&&!gifPaused&&gifTimer!=null&&!test)gifTimer.Start();
+        Invalidate();
     }
     Size DesktopSize{get{return Screen.PrimaryScreen.Bounds.Size;}}
     double Aspect{

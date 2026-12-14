@@ -105,6 +105,7 @@ partial class Still:Form {
         FullPixels();
         if(photo==reference)photo=(Bitmap)photo.Clone();
         photo.RotateFlip(left?RotateFlipType.Rotate270FlipNone:RotateFlipType.Rotate90FlipNone);
+        if(gif!=null)gif.Rotate(left);
         native=photo.Size;
         if(glow!=null){glow.Dispose();glow=null;}
         Fit();Say("Rotated   ·   Ctrl+S to save a copy");

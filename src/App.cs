@@ -75,7 +75,7 @@ partial class Still:Form {
             if(themedIcon!=null){Icon=null;themedIcon.Dispose();themedIcon=null;}
             ++serial;++scan;++tileVersion;if(hint!=null)hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
             if(watcher!=null)watcher.Dispose();
-            FreeArt();if(backTimer!=null)backTimer.Dispose();if(revealTimer!=null)revealTimer.Dispose();ClearThumbs();ReleasePictures();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
+            FreeArt();if(backTimer!=null)backTimer.Dispose();if(revealTimer!=null)revealTimer.Dispose();if(gifTimer!=null)gifTimer.Dispose();ClearThumbs();ReleasePictures();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
         };
     }
     void Safe(Action a){try{a();}catch(Exception e){Say(e.GetBaseException().Message);}}
@@ -196,9 +196,15 @@ partial class Still:Form {
             if(IsDisposed||id!=serial)return;
             Size actual=Size.Empty;
             var modified=File.GetLastWriteTimeUtc(path);
-            var b=await Task.Run(()=>Decode(path,On("eco")?-1:0,out actual));
-            if(IsDisposed||id!=serial){b.Dispose();return;}
-            scan++;ShowPhoto(b,path,list,n,false);native=actual;stamp=modified;preview=b.Size!=actual;
+            GifPlayer anim=null;
+            var b=await Task.Run(()=>{
+                anim=GifPlayer.TryOpen(path);
+                if(anim!=null){actual=anim.Size;return anim.Render();}
+                return Decode(path,On("eco")?-1:0,out actual);
+            });
+            if(IsDisposed||id!=serial){b.Dispose();if(anim!=null)anim.Dispose();return;}
+            scan++;ShowPhoto(b,path,list,n,false);native=actual;stamp=modified;preview=anim==null&&b.Size!=actual;
+            if(anim!=null)StartGif(anim);
             if(crop)Editor(false);else if(inspect)FullPixels();
             if(discover)Scan(Path.GetDirectoryName(path),false);
         }catch(Exception e){if(!IsDisposed&&id==serial)Say("Cannot open "+Path.GetFileName(path)+"   "+e.GetBaseException().Message);}
@@ -212,7 +218,7 @@ partial class Still:Form {
         Request(names,n);
     }
     void ShowPhoto(Bitmap b,string path,string[] list,int n,bool memory){
-        FreeArt();DoubleBuffered=true;
+        FreeArt();StopGif();DoubleBuffered=true;
         LeaveEdit(true);
         if(gallery){ClearPicks();sheet=filtered=new string[0];painted.Clear();ClearThumbs();}
         if(photo!=null&&photo!=reference)photo.Dispose();
@@ -225,6 +231,7 @@ partial class Still:Form {
         Fit();Invalidate();
     }
     void ReleasePictures(){
+        StopGif();
         if(photo!=null&&photo!=reference)photo.Dispose();
         if(reference!=null)reference.Dispose();
         if(glow!=null)glow.Dispose();
