@@ -29,11 +29,11 @@ Name: desktopicon; Description: "Create a desktop shortcut"; GroupDescription: "
 
 [Files]
 Source: "bin\Still.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "Still.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "Still.ico"; DestDir: "{app}"; DestName: "Still-stripes.ico"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\Still"; Filename: "{app}\Still.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Still.ico"; Comment: "Browse and edit pictures"
-Name: "{userdesktop}\Still"; Filename: "{app}\Still.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Still.ico"; Tasks: desktopicon; Comment: "Browse and edit pictures"
+Name: "{userprograms}\Still"; Filename: "{app}\Still.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Still-stripes.ico"; AppUserModelID: "Still.ImageViewer"; Comment: "Browse and edit pictures"
+Name: "{userdesktop}\Still"; Filename: "{app}\Still.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Still-stripes.ico"; AppUserModelID: "Still.ImageViewer"; Tasks: desktopicon; Comment: "Browse and edit pictures"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Still"; Flags: uninsdeletekey

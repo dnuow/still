@@ -24,11 +24,21 @@ partial class Still:Form {
     void ShowFolder(){if(pasted||names.Length==0)Pick(true);else Sheet(names,Path.GetDirectoryName(file));}
     void Sheet(string[] items,string title){
         ++serial;busy=false;requested=-1;StopSlide();if(full)Fullscreen();
-        gallery=true;sheet=items;folder=title;filter="";reverse=false;Filter();
+        if(!gallery){painted.Clear();ClearThumbs();}
+        DoubleBuffered=true;gallery=true;sheet=items;folder=title;filter="";reverse=false;Filter();
         selectedIndex=Math.Max(0,Array.IndexOf(items,file));
         cols=Math.Max(1,(W-28)/Number("tiles"));rowOffset=selectedIndex/cols;
     }
-    void LeaveSheet(){gallery=false;++scan;++serial;busy=false;requested=-1;tileVersion++;Invalidate();}
+    void ReleaseStartBuffer(){
+        if(photo!=null||gallery||settings||!DoubleBuffered)return;
+        DoubleBuffered=false;
+        BufferedGraphicsManager.Current.Invalidate();
+    }
+    void LeaveSheet(){
+        gallery=false;++scan;++serial;busy=false;requested=-1;tileVersion++;
+        sheet=filtered=new string[0];painted.Clear();ClearThumbs();
+        ReleaseStartBuffer();Invalidate();
+    }
     void Filter(){
         filtered=filter==""?sheet:sheet.Where(f=>Path.GetFileName(f).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
         if(reverse)filtered=filtered.Reverse().ToArray();
@@ -44,9 +54,10 @@ partial class Still:Form {
             Bitmap b=null;
             try{b=await Task.Run(()=>Decode(path,176));}catch(Exception){}
             if(IsDisposed||id!=tileVersion){if(b!=null)b.Dispose();return;}
-            if(thumbs.Count>=Math.Max(48,visibleTiles+8)){
+            while(thumbs.Count>=visibleTiles+Math.Min(6,cols)){
                 var victim=thumbs.FirstOrDefault(x=>!painted.Contains(x.Key));
-                if(victim.Key!=null){if(victim.Value!=null)victim.Value.Dispose();thumbs.Remove(victim.Key);}
+                if(victim.Key==null)break;
+                if(victim.Value!=null)victim.Value.Dispose();thumbs.Remove(victim.Key);
             }
             thumbs[path]=b;
         }finally{

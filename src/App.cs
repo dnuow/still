@@ -28,13 +28,18 @@ partial class Still:Form {
     Bitmap photo,glow;
     bool gallery,full,editing,settings,pasted,sliding;
     int current,serial,scan,requested=-1;
-    readonly ToolTip hint=new ToolTip{InitialDelay=520,ReshowDelay=110,AutoPopDelay=3500};
+    ToolTip hint;
     readonly Timer toast=new Timer{Interval=3300},slide=new Timer(),debounce=new Timer{Interval=230};
     readonly SemaphoreSlim decoding=new SemaphoreSlim(1);
     FileSystemWatcher watcher;
     string tone="#BDC59B";
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern int SetCurrentProcessExplicitAppUserModelID(string id);
+    [DllImport("user32.dll",EntryPoint="LoadIconW")]
+    static extern IntPtr LoadIcon(IntPtr module,IntPtr resource);
     [STAThread]static int Main(string[] args){
         SetProcessDPIAware();
+        SetCurrentProcessExplicitAppUserModelID("Still.ImageViewer");
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
 #if TEST
         return Check(args);
@@ -52,11 +57,11 @@ partial class Still:Form {
         MinimumSize=new Size(804,540);Size=new Size(Math.Min(1170,bounds.Width),Math.Min(744,bounds.Height));
         StartPosition=FormStartPosition.CenterScreen;
         if(test){ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Location=new Point(-16000,-16000);}
-        DoubleBuffered=true;ResizeRedraw=true;KeyPreview=true;AllowDrop=true;
-        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        ResizeRedraw=true;KeyPreview=true;
+        // Use the compiler's embedded icon directly, without asking Explorer to resolve a file type.
+        var icon=LoadIcon(Marshal.GetHINSTANCE(typeof(Still).Module),(IntPtr)32512);
+        if(icon!=IntPtr.Zero)Icon=Icon.FromHandle(icon);
         ReadConfig();
-        DragEnter+=(o,e)=>e.Effect=e.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;
-        DragDrop+=(o,e)=>Safe(()=>Open((string[])e.Data.GetData(DataFormats.FileDrop)));
         toast.Tick+=delegate{toast.Stop();notice="";Invalidate();};
         slide.Tick+=delegate{if(!busy)Next(1);};
         debounce.Tick+=delegate{debounce.Stop();Palette();};
@@ -66,7 +71,7 @@ partial class Still:Form {
             if(args.Length>0)Safe(()=>Open(crop?args.Skip(1).ToArray():args,crop));
         };
         FormClosed+=delegate{
-            ++serial;++scan;++tileVersion;hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
+            ++serial;++scan;++tileVersion;if(hint!=null)hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
             if(watcher!=null)watcher.Dispose();
             ClearThumbs();ReleasePictures();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();
         };
@@ -87,14 +92,16 @@ partial class Still:Form {
         int id=++paletteId;
         if(!On("sync"))return;
         try{
+            var info=new FileInfo(wallPath);
+            string key=info.LastWriteTimeUtc.Ticks+" "+info.Length+" ";
+            string cache=Path.Combine(data,"desktop.cache");
+            if(File.Exists(cache))try{
+                string stored=File.ReadAllText(cache);
+                if(stored.StartsWith(key,StringComparison.Ordinal)&&ValidHex(stored.Substring(key.Length))){
+                    tone=stored.Substring(key.Length);Invalidate();return;
+                }
+            }catch(IOException){}
             string next=await Task.Run(()=>{
-                var info=new FileInfo(wallPath);
-                string key=info.LastWriteTimeUtc.Ticks+" "+info.Length+" ";
-                string cache=Path.Combine(data,"desktop.cache");
-                try{
-                    string stored=File.ReadAllText(cache);
-                    if(stored.StartsWith(key)&&ValidHex(stored.Substring(key.Length)))return stored.Substring(key.Length);
-                }catch(IOException){}
                 string hex=DesktopAccent.Sample(wallPath);
                 info.Refresh();if(info.LastWriteTimeUtc.Ticks+" "+info.Length+" "!=key)throw new IOException();
                 try{Directory.CreateDirectory(data);File.WriteAllText(cache,key+hex);}catch(Exception){}
@@ -200,7 +207,9 @@ partial class Still:Form {
         Request(names,n);
     }
     void ShowPhoto(Bitmap b,string path,string[] list,int n,bool memory){
+        DoubleBuffered=true;
         LeaveEdit(true);
+        if(gallery){sheet=filtered=new string[0];painted.Clear();ClearThumbs();}
         if(photo!=null&&photo!=reference)photo.Dispose();
         if(glow!=null)glow.Dispose();
         photo=b;native=b.Size;preview=false;glow=null;file=path;names=list;current=n;pasted=memory;requested=-1;

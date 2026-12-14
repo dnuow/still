@@ -27,7 +27,16 @@ class Logo {
                     g.FillPolygon(shine,bar);
                 }
             }
-            bmp.Save(buffer,ImageFormat.Png);return buffer.ToArray();
+            // Store small icons as native BGRA so Windows can paint the title icon without a PNG codec.
+            if(size<=64){
+                using(var w=new BinaryWriter(buffer)){
+                    w.Write(40);w.Write(size);w.Write(size*2);w.Write((short)1);w.Write((short)32);
+                    w.Write(new byte[24]);
+                    for(int y=size-1;y>=0;y--)for(int x=0;x<size;x++)w.Write(bmp.GetPixel(x,y).ToArgb());
+                    w.Write(new byte[((size+31)/32)*4*size]);
+                }
+            }else bmp.Save(buffer,ImageFormat.Png);
+            return buffer.ToArray();
         }
     }
     static void Main(){

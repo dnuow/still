@@ -70,11 +70,11 @@ partial class Still:Form {
     int tab;
     void Options(){
         if(settings){EndOptions(true);return;}
-        StopSlide();snapshot=new Dictionary<string,string>(cfg);settings=true;Invalidate();
+        DoubleBuffered=true;StopSlide();snapshot=new Dictionary<string,string>(cfg);settings=true;Invalidate();
     }
     void EndOptions(bool keep){
         if(!keep)cfg=snapshot;
-        settings=false;Apply();if(keep)SaveConfig();Palette();
+        settings=false;ReleaseStartBuffer();Apply();if(keep)SaveConfig();Palette();
     }
     void DrawOptions(){
         hits.Clear();int x=W-352;

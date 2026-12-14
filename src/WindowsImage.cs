@@ -29,7 +29,7 @@ internal static class WindowsImage {
     interface Frame {
         void GetSize(out int w,out int h);
         void Format(); void Resolution(); void Palette(); void Copy();
-        void Reader(out Metadata m);
+        void Reader(out Metadata m);void ColorContexts();[PreserveSig]int Thumbnail(out Source preview);
     }
     [ComImport,Guid("00000302-a8f2-4877-ba0a-fd2b6645fb94"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface Scaler {
@@ -64,7 +64,7 @@ internal static class WindowsImage {
     public static Bitmap Load(string path,int edge,out Size actual){
         using(var input=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
             var factory=(Factory)Activator.CreateInstance(ComFactory);
-            Decoder decoder=null;Frame f=null;Scaler scaler=null;Source output=null;
+            Decoder decoder=null;Frame f=null;Scaler scaler=null;Source output=null,embedded=null;
             try{
                 factory.FromFile(input.SafeFileHandle.DangerousGetHandle(),IntPtr.Zero,0,out decoder);
                 decoder.FrameAt(0,out f);
@@ -78,6 +78,11 @@ internal static class WindowsImage {
                 Source src=(Source)f;
                 if(z<1){
                     w=Math.Max(1,(int)Math.Round(w*z));h=Math.Max(1,(int)Math.Round(h*z));
+                    // A matching EXIF preview is enough for the grid. Never use it for viewing or edits.
+                    if(edge>0&&f.Thumbnail(out embedded)>=0&&embedded!=null){
+                        int tw,th;embedded.GetSize(out tw,out th);
+                        if(tw>=w*.9&&th>=h*.9&&Math.Abs((double)tw*h/((double)th*w)-1)<.03)src=embedded;
+                    }
                     factory.CreateBitmapScaler(out scaler);
                     scaler.Init(src,w,h,3);src=(Source)scaler;
                 }
@@ -91,7 +96,7 @@ internal static class WindowsImage {
                     if(angle>1)result.RotateFlip((RotateFlipType)new[]{0,0,4,2,6,5,1,7,3}[angle]);
                     return result;
                 }catch{result.Dispose();throw;}
-            }finally{Release(output);Release(scaler);Release(f);Release(decoder);Release(factory);GC.KeepAlive(input);}
+            }finally{Release(output);Release(scaler);Release(embedded);Release(f);Release(decoder);Release(factory);GC.KeepAlive(input);}
         }
     }
 }

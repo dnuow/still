@@ -164,7 +164,8 @@ partial class Still:Form {
     protected override void OnPaintBackground(PaintEventArgs e){}
     protected override void OnPaint(PaintEventArgs e){
         g=e.Graphics;hits.Clear();
-        g.Clear(dark);
+        // The start page paints the full surface. Keep its hover redraws clipped.
+        if(gallery||photo!=null)g.Clear(dark);
         if(gallery)GridView();
         else if(photo==null)StartPage();
         else if(editing)PaintEdit();

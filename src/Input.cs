@@ -16,7 +16,28 @@ using Timer=System.Windows.Forms.Timer;
 partial class Still:Form {
     [DllImport("user32.dll")]static extern bool ReleaseCapture();
     [DllImport("user32.dll")]static extern IntPtr SendMessage(IntPtr handle,int message,IntPtr w,IntPtr l);
+    // Explorer file drops only need HDROP. Initialise OLE on demand for the clipboard and dialogs.
+    [DllImport("shell32.dll")]static extern void DragAcceptFiles(IntPtr hwnd,bool accept);
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode)]static extern uint DragQueryFileW(IntPtr drop,uint i,System.Text.StringBuilder buffer,uint capacity);
+    [DllImport("shell32.dll")]static extern void DragFinish(IntPtr drop);
+    protected override void OnHandleCreated(EventArgs e){
+        base.OnHandleCreated(e);DragAcceptFiles(Handle,true);
+    }
+    void DropFiles(IntPtr drop){
+        var files=new List<string>();
+        try{
+            uint count=DragQueryFileW(drop,uint.MaxValue,null,0);
+            for(uint i=0;i<count;i++){
+                uint length=DragQueryFileW(drop,i,null,0);
+                if(length==0||length>32767)continue;
+                var name=new System.Text.StringBuilder((int)length+1);
+                if(DragQueryFileW(drop,i,name,length+1)>0)files.Add(name.ToString());
+            }
+        }finally{DragFinish(drop);}
+        Open(files.ToArray());
+    }
     protected override void WndProc(ref Message m){
+        if(m.Msg==0x233){var drop=m.WParam;Safe(()=>DropFiles(drop));return;}
         if(m.Msg==0x84&&!full&&WindowState==FormWindowState.Normal){
             var p=PointToClient(new Point(unchecked((int)m.LParam.ToInt64())));
             int x=p.X<5?1:p.X>=W-5?2:0;
@@ -64,7 +85,9 @@ partial class Still:Form {
         Cursor=next!=null?Cursors.Hand:settings||gallery?Cursors.Arrow:editing&&page.Contains(mouse)?Cursors.Cross:
             reference!=null&&Math.Abs(mouse.X-split*W)<10?Cursors.SizeWE:inspect?Cursors.Cross:Cursors.Arrow;
         if(old!=next){
-            hint.SetToolTip(this,next==null?"":next.tip);
+            if(hint==null&&next!=null&&next.tip.Length>0)
+                hint=new ToolTip{InitialDelay=520,ReshowDelay=110,AutoPopDelay=3500};
+            if(hint!=null)hint.SetToolTip(this,next==null?"":next.tip);
             if(old!=null)Invalidate(old.rect);if(next!=null)Invalidate(next.rect);}
         if(inspect)Invalidate(new Rectangle(8,screen.Bottom-48,225,40));
     }

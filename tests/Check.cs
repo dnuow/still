@@ -69,13 +69,14 @@ partial class Still {
         Assert(Path.GetFileName(filtered[1])=="Field 2.jpg","Natural sort");
         for(int i=0;i<50;i++){ScrollSheet(4);Refresh();}
         MoveSelection(999);Shot("End");await Until(()=>queued.Count==0);
-        Assert(thumbs.Count<=Math.Max(48,visibleTiles+8),"Too many thumbnails");
+        Assert(thumbs.Count<=visibleTiles+6,"Too many thumbnails");
         Log("Gallery cached "+thumbs.Count+" thumbnails, end "+rowOffset);
         filter="999.";Filter();Assert(filtered.Length==1,"Find");
         filter="";Filter();Request(filtered,100);await Until(()=>!gallery&&!busy);
         for(int i=0;i<106;i++)Next(1);
         await Until(()=>!busy);Assert(current==206,"Rapid navigation "+current);
         Favourite();Faves();Assert(filtered.Length==1,"Favourites");LeaveSheet();
+        Assert(thumbs.Count==0&&filtered.Length==0&&sheet.Length==0,"Gallery storage after Back");
         ToggleStrip();ToggleStrip();Play();Assert(sliding,"Play");StopSlide();
         using(var blue=new Bitmap(68,42)){
             using(var brush=Graphics.FromImage(blue))brush.Clear(Color.Blue);
@@ -85,7 +86,12 @@ partial class Still {
         Log("Desktop sync OK");Size=MinimumSize;Shot("Small");
         string old=file;File.WriteAllText("invalid.png","invalid");Open(new[]{"invalid.png"});await Until(()=>!busy);
         Assert(file==old&&notice.StartsWith("Cannot"),"Invalid image recovery");
-        Size=new Size(1170,744);photo.Dispose();photo=null;tone="#BDC59B";notice="";Shot("Start");
+        Size=new Size(1170,744);photo.Dispose();photo=null;tone="#BDC59B";notice="";ReleaseStartBuffer();
+        Assert(!DoubleBuffered,"Retained start buffer");Shot("Start");
+        Sheet(new[]{path},"Test");Shot("One");await Until(()=>queued.Count==0);
+        Assert(thumbs.Count==1&&DoubleBuffered,"Gallery initialisation "+thumbs.Count+" buffered "+DoubleBuffered);
+        LeaveSheet();Assert(!DoubleBuffered&&thumbs.Count==0,"Back to empty");
+        Log("Start and Back memory checks OK");
     }
     void InspectTest(){
         inspect=true;mouse=Center;Shot("Inspect");Assert(Pixel(Center).StartsWith("#"),"Pixel");inspect=false;
