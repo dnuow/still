@@ -59,10 +59,10 @@ partial class Still {
     }
     void Welcome(){
         TitleBar();
-        int x=W/2,y=(H-7)/2;
+        int y=(H-7)/2;
         PaintScenery(new Rectangle(0,32,W,H-71));
-        int half=LogoOnly?263:336;
-        var body=new Rectangle(x-half,y-116,half*2,232);
+        int cardW=CardWidth;
+        var body=new Rectangle((W-cardW)/2,y-116,cardW,232);
         for(int i=12;i>0;i-=2){
             var shadow=Rectangle.Inflate(body,i,i);shadow.Offset(0,5);
             Box(shadow,Color.FromArgb(19,0,0,0));
@@ -74,13 +74,13 @@ partial class Still {
             Box(new Rectangle(u,v,4,4),ink);Line(u+1,v+2,u+2,v+2,Rgb(0x62646a));
         }
         PaintArt();
-        x+=LogoOnly?-43:30;
-        Seam(x+7,y-93,185);
-        Pad(x+25,y-94,"open","Open image","Ctrl+O",()=>Pick(false));
-        Pad(x+25,y-48,"grid","Open folder","Ctrl+Shift+O",()=>Pick(true));
-        Pad(x+25,y-2,"copy","Paste image","Ctrl+V",Paste);
-        Button(new Rectangle(x+25,y+52,129,42),"Favourites",Faves,false,"Ctrl+L","star");
-        Button(new Rectangle(x+157,y+52,128,42),"Recent",Recent,false,"Ctrl+H","clock");
+        int seamX=ArtBounds.Right+17,bx=seamX+18;
+        Seam(seamX,y-93,185);
+        Pad(bx,y-94,"open","Open image","Ctrl+O",()=>Pick(false));
+        Pad(bx,y-48,"grid","Open folder","Ctrl+Shift+O",()=>Pick(true));
+        Pad(bx,y-2,"copy","Paste image","Ctrl+V",Paste);
+        Button(new Rectangle(bx,y+52,129,42),"Favourites",Faves,false,"Ctrl+L","star");
+        Button(new Rectangle(bx+132,y+52,128,42),"Recent",Recent,false,"Ctrl+H","clock");
         Plate(new Rectangle(0,H-39,W,39));barY=H-33;
         Pilot(14,H-22,true);
         Label(busy?"Opening image…":ArtBounds.Contains(mouse)?"Click to customise   ·   Drag to frame":"Drop pictures or a folder here",new Rectangle(32,H-39,W-(back.source=="folder"?452:415),39),muted);

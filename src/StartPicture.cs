@@ -15,7 +15,10 @@ partial class Still {
     int oldX,oldY;
     Point artAnchor;
     Bitmap art,artFrame;
-    Rectangle ArtBounds{get{return new Rectangle(W/2-(LogoOnly?241:314),(H-7)/2-94,LogoOnly?188:334,188);}}
+    int ArtInnerW {get{return LogoOnly?182:art==null?328:Limit((int)Math.Round(182d*art.Width/art.Height),182,328);}}
+    int ArtBoxW {get{return ArtInnerW+6;}}
+    int CardWidth {get{return ArtBoxW+338;}}
+    Rectangle ArtBounds{get{return new Rectangle((W-CardWidth)/2+22,(H-7)/2-94,ArtBoxW,188);}}
     bool HomeVisible{get{return !gallery&&photo==null&&!busy;}}
     void ReadArt(){
         var a=Read("start-picture.txt");
@@ -105,9 +108,10 @@ partial class Still {
         menu.Show(this,at);
     }
     Rectangle Placement(){
-        double scale=artFit?Math.Min(328d/art.Width,182d/art.Height):Math.Max(328d/art.Width,182d/art.Height);
+        int pw=ArtInnerW;
+        double scale=artFit?Math.Min((double)pw/art.Width,182d/art.Height):Math.Max((double)pw/art.Width,182d/art.Height);
         int w=Math.Max(1,(int)Math.Round(art.Width*scale)),h=Math.Max(1,(int)Math.Round(art.Height*scale));
-        return new Rectangle((328-w)*(artFit?500:artX)/1000,(182-h)*(artFit?500:artY)/1000,w,h);
+        return new Rectangle((pw-w)*(artFit?500:artX)/1000,(182-h)*(artFit?500:artY)/1000,w,h);
     }
     void StartDragArt(){
         if(art==null||artFit){ArtMenu(mouse);return;}
@@ -118,8 +122,9 @@ partial class Still {
         int x=pos.X-artAnchor.X,y=pos.Y-artAnchor.Y;
         if(!artMoved&&Math.Abs(x)+Math.Abs(y)<4)return;
         artMoved=true;
+        int pw=ArtInnerW;
         var dest=Placement();
-        if(dest.Width>328)artX=Limit(oldX-x*1000/(dest.Width-328),0,1000);
+        if(dest.Width>pw)artX=Limit(oldX-x*1000/(dest.Width-pw),0,1000);
         if(dest.Height>182)artY=Limit(oldY-y*1000/(dest.Height-182),0,1000);
         RedrawArt();
     }
@@ -185,12 +190,12 @@ partial class Still {
                 g.FillPath(paint,logo);g.SmoothingMode=smooth;
             }
         }else if(art!=null){
-            int step=Math.Max(1,artPixel);
+            int step=Math.Max(1,artPixel),pw=ArtInnerW;
             if(artFrame==null){
-                int w=(328+step-1)/step,h=(182+step-1)/step;
+                int w=(pw+step-1)/step,h=(182+step-1)/step;
                 artFrame=new Bitmap(w,h,PixelFormat.Format32bppPArgb);
                 using(var painter=Graphics.FromImage(artFrame)){
-                    painter.ScaleTransform(w/328f,h/182f);
+                    painter.ScaleTransform(w/(float)pw,h/182f);
                     painter.InterpolationMode=InterpolationMode.HighQualityBicubic;
                     painter.PixelOffsetMode=PixelOffsetMode.Half;
                     using(var attr=new ImageAttributes()){

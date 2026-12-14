@@ -200,16 +200,16 @@ partial class Still {
         hits.First(h=>h.rect.Width==144).click();Assert(filtered.Length==1,"Clear filter");
         LeaveSheet();Log("Guide and empty gallery actions OK");
         LoadArt(path,true);await Until(()=>art!=null&&artSource==path);
-        Shot("DitherStart");Assert(artFrame.Width==328&&artFrame.Height==182,"Fine dither size");
+        Shot("DitherStart");Assert(artFrame.Width==ArtInnerW&&artFrame.Height==182,"Fine dither size");
         using(var flat=new Bitmap(16,16,System.Drawing.Imaging.PixelFormat.Format32bppPArgb)){
             using(var painter=Graphics.FromImage(flat))painter.Clear(Color.Gray);
             Halftone(flat);
             Assert(flat.GetPixel(0,0).R!=flat.GetPixel(1,0).R&&flat.GetPixel(0,0)==flat.GetPixel(8,0),"Screen pattern");
         }
-        artPixel=2;RedrawArt();Shot("PixelStart");Assert(artFrame.Width==164&&artFrame.Height==91,"Pixel size");
+        artPixel=2;RedrawArt();Shot("PixelStart");Assert(artFrame.Width==(ArtInnerW+1)/2&&artFrame.Height==91,"Pixel size");
         mouse=new Point(ArtBounds.X+100,ArtBounds.Y+80);StartDragArt();
         DragArt(new Point(mouse.X-70,mouse.Y-70));FinishArt(mouse);
-        Assert(artX!=500||artY!=500||Placement().Size==new Size(328,182),"Framing");
+        Assert(artX!=500||artY!=500||Placement().Size==new Size(ArtInnerW,182),"Framing");
         int savedX=artX,savedY=artY;
         artPixel=4;artFit=true;skyMode="blue";SaveArt();skyMode="sync";artPixel=1;artX=artY=0;artSource="";artFit=false;ReadArt();
         Assert(artX==savedX&&artY==savedY&&artPixel==4&&artSource==path&&artFit&&skyMode=="blue","Picture persistence");
