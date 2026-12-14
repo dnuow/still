@@ -300,8 +300,8 @@ partial class Still {
             if(dlg.ShowDialog(this)==DialogResult.OK)PickBackdropPath(dlg.FileName);
     }
     void ChooseBackFolder(){
-        using(var dlg=new FolderBrowserDialog{Description="Choose a folder to shuffle through",SelectedPath=back.folder})
-            if(dlg.ShowDialog(this)==DialogResult.OK)PickBackdropPath(dlg.SelectedPath);
+        string chosen=FolderPicker.Show(this,"Choose a folder to shuffle through",back.folder);
+        if(!String.IsNullOrEmpty(chosen))PickBackdropPath(chosen);
     }
     int? PickColour(int start){
         using(var picker=new ColorDialog{FullOpen=true,Color=Rgb(start)})

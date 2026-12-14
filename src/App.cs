@@ -62,7 +62,8 @@ partial class Still:Form {
         // Use the compiler's embedded icon directly, without asking Explorer to resolve a file type.
         var icon=LoadIcon(Marshal.GetHINSTANCE(typeof(Still).Module),(IntPtr)32512);
         if(icon!=IntPtr.Zero)Icon=Icon.FromHandle(icon);
-        ReadConfig();ReadArt();DetectDesktop();ReadBackdrop();
+        ReadConfig();SeedTone();ReadArt();DetectDesktop();ReadBackdrop();
+        if(!test)UpdateIcon();
         toast.Tick+=delegate{toast.Stop();notice="";Invalidate();};
         slide.Tick+=delegate{if(!busy)Next(1);};
         debounce.Tick+=delegate{debounce.Stop();Palette();if(artDirty){artDirty=false;ArtChanged();}};
@@ -82,8 +83,44 @@ partial class Still:Form {
     void Safe(Action a){try{a();}catch(Exception e){Say(e.GetBaseException().Message);}}
     void Say(string message){notice=message;toast.Stop();toast.Start();Invalidate();}
     bool artDirty;
+    void SeedTone(){
+        if(!On("sync"))return;
+        string key="";
+        long ticks=0;
+        try{
+            var info=new FileInfo(wallPath);
+            if(info.Exists){ticks=info.LastWriteTimeUtc.Ticks;key=ticks+" "+info.Length+" ";}
+        }catch(Exception){}
+        string fallback=null;
+        string cache=Path.Combine(data,"desktop.cache");
+        if(File.Exists(cache))try{
+            string stored=File.ReadAllText(cache).Trim();
+            if(key.Length>0&&stored.StartsWith(key,StringComparison.Ordinal)&&ValidHex(stored.Substring(key.Length))){
+                tone=stored.Substring(key.Length);return;
+            }
+            int sp=stored.LastIndexOf(' ');
+            if(sp>=0&&ValidHex(stored.Substring(sp+1)))fallback=stored.Substring(sp+1);
+        }catch(IOException){}
+        if(!test){
+            string css=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Vivaldi\Mint-UI\desktop.css");
+            if(File.Exists(css))try{
+                string raw=File.ReadAllText(css);
+                int at=raw.IndexOf("--mint-desktop:",StringComparison.Ordinal);
+                if(at>=0){
+                    string hex=raw.Substring(at+15).Trim();
+                    int end=hex.IndexOfAny(new[]{';','}',' ','\r','\n'});
+                    if(end>0)hex=hex.Substring(0,end);
+                    if(ValidHex(hex)){
+                        if(ticks>0&&raw.Contains("--mint-stamp:"+ticks)){tone=hex;return;}
+                        fallback=hex;
+                    }
+                }
+            }catch(IOException){}
+        }
+        if(fallback!=null)tone=fallback;
+    }
     void Watch(){
-        debounce.Start();
+        Palette();
         try{
             watcher=new FileSystemWatcher(Path.GetDirectoryName(wallPath),Path.GetFileName(wallPath)){SynchronizingObject=this};
             FileSystemEventHandler change=delegate{if(!IsDisposed){artDirty=true;debounce.Stop();debounce.Start();}};
@@ -116,9 +153,9 @@ partial class Still:Form {
     }
     void Pick(bool directory){
         if(directory){
-            using(var d=new FolderBrowserDialog{Description="Open pictures in a folder",ShowNewFolderButton=false}){
-                if(d.ShowDialog(this)==DialogResult.OK)Open(new[]{d.SelectedPath});
-            }
+            string start=!String.IsNullOrEmpty(folder)&&Directory.Exists(folder)?folder:file!=null&&!pasted?Path.GetDirectoryName(file):null;
+            string chosen=FolderPicker.Show(this,"Open folder",start);
+            if(!String.IsNullOrEmpty(chosen))Open(new[]{chosen});
         }else using(var d=new OpenFileDialog{Filter="Pictures|"+Types+"|All files|*.*",Multiselect=true}){
             if(d.ShowDialog(this)==DialogResult.OK)Open(d.FileNames);
         }

@@ -89,9 +89,8 @@ partial class Still {
         }
     }
     void ChooseExport(){
-        using(var d=new FolderBrowserDialog{Description="Save copies here. Existing files will be kept."}){
-            if(d.ShowDialog(this)==DialogResult.OK)RunExport(d.SelectedPath);
-        }
+        string chosen=FolderPicker.Show(this,"Save copies here. Existing files will be kept.",!String.IsNullOrEmpty(folder)&&Directory.Exists(folder)?folder:null);
+        if(!String.IsNullOrEmpty(chosen))RunExport(chosen);
     }
     void ExportOne(string source,string dir,int edge,bool jpeg,int quality){
         Size original;
