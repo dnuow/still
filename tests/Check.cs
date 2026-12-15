@@ -239,6 +239,9 @@ partial class Still {
         Assert(String.Join("\n",round.Lines())==String.Join("\n",saved.Lines()),"Background persistence");
         Assert(Backdrop.Parse(new[]{"zoom=999","dim=-5","source=evil"}).zoom==400&&Backdrop.Parse(new[]{"source=evil"}).source=="colour","Background limits");
         Assert(!new Backdrop().pixel,"Pixel filter is opt-in");
+        string savedFile=file,savedFolder=folder;file="";folder="";
+        Assert(CurrentFolder()==null,"Empty file path should not throw");
+        file=savedFile;folder=savedFolder;
         Assert(Backdrop.Parse(new[]{"cell=99"}).cell==4,"Pixel size limit");
         foreach(Color c in new[]{Color.FromArgb(189,197,155),Color.FromArgb(130,191,255),Color.Black,Color.White}){
             int[] ramp=SkyRamp(c,true);

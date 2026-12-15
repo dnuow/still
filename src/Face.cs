@@ -150,7 +150,7 @@ partial class Still:Form {
             Well(pin);Label("PIN",pin,signal,micro,1);
             Hot(pin,TogglePin,"Always on top   T");
         }
-        string path=gallery?folder:photo==null?"":pasted?"Clipboard":Path.GetDirectoryName(file);
+        string path=gallery?folder:photo==null||String.IsNullOrEmpty(file)?"":pasted?"Clipboard":Path.GetDirectoryName(file);
         if(!String.IsNullOrEmpty(path)){
             string leaf=Path.GetFileName(path);
             Seam(206,10,12);

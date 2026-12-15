@@ -21,7 +21,7 @@ partial class Still:Form {
     readonly HashSet<string> queued=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly SemaphoreSlim thumbWorker=new SemaphoreSlim(1);
     void ToggleStrip(){cfg["strip"]=cfg["strip"]=="Off"?"Top":"Off";SaveConfig();railFirst=-1;Invalidate();}
-    void ShowFolder(){if(pasted||names.Length==0)Pick(true);else Sheet(names,Path.GetDirectoryName(file));}
+    void ShowFolder(){if(pasted||names.Length==0||String.IsNullOrEmpty(file))Pick(true);else Sheet(names,Path.GetDirectoryName(file));}
     void Sheet(string[] items,string title){
         FreeArt();ClearPicks();++serial;busy=false;requested=-1;StopSlide();if(gifTimer!=null)gifTimer.Stop();if(full)Fullscreen();
         if(!gallery){painted.Clear();ClearThumbs();}

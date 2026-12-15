@@ -170,12 +170,19 @@ partial class Still:Form {
             if(id==paletteId&&!IsDisposed){tone=next;UpdateIcon();Invalidate();}
         }catch(Exception){if(id==paletteId&&!IsDisposed)UpdateIcon();}
     }
+    string CurrentFolder(){
+        if(!String.IsNullOrEmpty(folder)&&Directory.Exists(folder))return folder;
+        if(!String.IsNullOrEmpty(file)&&!pasted){
+            try{string dir=Path.GetDirectoryName(file);if(!String.IsNullOrEmpty(dir)&&Directory.Exists(dir))return dir;}catch(Exception){}
+        }
+        return null;
+    }
     void Pick(bool directory){
+        string start=CurrentFolder();
         if(directory){
-            string start=!String.IsNullOrEmpty(folder)&&Directory.Exists(folder)?folder:file!=null&&!pasted?Path.GetDirectoryName(file):null;
             string chosen=FolderPicker.Show(this,"Open folder",start);
             if(!String.IsNullOrEmpty(chosen))Open(new[]{chosen});
-        }else using(var d=new OpenFileDialog{Filter="Pictures|"+Types+"|All files|*.*",Multiselect=true}){
+        }else using(var d=new OpenFileDialog{Filter="Pictures|"+Types+"|All files|*.*",Multiselect=true,InitialDirectory=start??""}){
             if(d.ShowDialog(this)==DialogResult.OK)Open(d.FileNames);
         }
     }

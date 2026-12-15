@@ -107,7 +107,7 @@ partial class Still:Form {
             Say("Wallpaper applied");return;
         }
         using(var d=new SaveFileDialog{Title="Save a copy",Filter="PNG|*.png|JPEG|*.jpg",AddExtension=true,OverwritePrompt=false,
-            FileName=Path.GetFileNameWithoutExtension(file)+" - copy",InitialDirectory=pasted?Environment.GetFolderPath(Environment.SpecialFolder.MyPictures):Path.GetDirectoryName(file)}){
+            FileName=(String.IsNullOrEmpty(file)?"Still":Path.GetFileNameWithoutExtension(file))+" - copy",InitialDirectory=pasted||String.IsNullOrEmpty(file)?Environment.GetFolderPath(Environment.SpecialFolder.MyPictures):Path.GetDirectoryName(file)}){
             if(d.ShowDialog(this)!=DialogResult.OK)return;
             if(File.Exists(d.FileName)){Say("Choose a new filename");return;}
             if(editing){using(var b=Output())Write(b,d.FileName);}else{FullPixels();Write(photo,d.FileName);}
