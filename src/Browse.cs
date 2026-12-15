@@ -100,12 +100,19 @@ partial class Still:Form {
         Hot(rect,select,path);
         if(caption&&(selecting||picks.Contains(path)||rect.Contains(mouse))){
             bool marked=picks.Contains(path);
-            var check=new Rectangle(rect.X+6,rect.Y+6,21,21);
-            Box(check,marked?accent:ink);Edge(check,marked?light:muted);
+            var check=new Rectangle(rect.X+7,rect.Y+7,18,18);
             if(marked){
-                Edge(rect,accent);Edge(Rectangle.Inflate(rect,-1,-1),accent);
-                int x=check.X,y=check.Y;
-                for(int j=0;j<2;j++){Line(x+4,y+10+j,x+9,y+15+j,ink);Line(x+9,y+15+j,x+17,y+5+j,ink);}
+                Edge(rect,signal);Edge(Rectangle.Inflate(rect,-1,-1),signal);
+                Shade(check,Mix(signal,Color.White,22),Mix(signal,ink,14));
+                Edge(check,ink);
+                Line(check.X+1,check.Y+1,check.Right-2,check.Y+1,Mix(signal,Color.White,55));
+                var sm=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
+                using(var p=new Pen(ink,2f){StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round})
+                    g.DrawLines(p,new[]{new PointF(check.X+4.5f,check.Y+9.2f),new PointF(check.X+7.8f,check.Y+12.5f),new PointF(check.X+13.5f,check.Y+5.8f)});
+                g.SmoothingMode=sm;
+            }else{
+                Box(check,Color.FromArgb(196,ink));
+                Edge(check,check.Contains(mouse)?signal:Rgb(0x6e7178));
             }
             Hot(check,()=>Mark(index,(ModifierKeys&Keys.Shift)!=0),marked?"Unselect":"Select");
         }
