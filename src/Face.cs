@@ -192,7 +192,7 @@ partial class Still:Form {
         if(On("folder"))x=Key(x,72,"Folder",Reveal,"open","Show in Explorer");
         if(On("copy"))x=Key(x,63,"Copy",CopyPhoto,"copy","Copy image   Ctrl+C");
         x=Key(x,32,"",Favourite,"star","Favourite   F",favourites.Contains(file));
-        y=W-430;
+        y=W-381;
         int infoEnd=y-14;
         if(gif!=null){
             int u=y-182;
@@ -218,7 +218,6 @@ partial class Still:Form {
         }
         Seam(y-10,barY+4,19);
         x=y;
-        x=Key(x,46,"Sync",()=>Cycle("sync"),"","Match wallpaper",On("sync"));
         x=Key(x,89,cfg["mat"],()=>Cycle("mat"),"","Surround   B");
         x=Key(x+9,33,"−",()=>Zoom(.8,Center));
         var zoomBox=new Rectangle(x,barY,67,27);Display(zoomBox);
