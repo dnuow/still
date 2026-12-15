@@ -16,7 +16,9 @@ using Timer=System.Windows.Forms.Timer;
 partial class Still:Form {
     Bitmap reference;
     string refTitle;
-    bool fit=true,inspect,dragging,dividing,showInfo;
+    bool fit=true,inspect,dragging,dividing,showInfo,frameless;
+    string metaFile;
+    List<string[]> metaRows;
     int dx,dy;
     double scale=1,split=.5;
     Rectangle picture,other;
@@ -28,7 +30,7 @@ partial class Still:Form {
         return new Rectangle(area.X+(area.Width-w)/2,area.Y+(area.Height-h)/2,w,h);
     }
     void Arrange(){
-        int strip=ShowStrip&&!full?(int)(Number("rail")*.82):0;
+        int strip=ShowStrip&&!full&&!frameless?(int)(Number("rail")*.82):0;
         bool lower=cfg["strip"]=="Bottom";
         rail=new Rectangle(0,lower?H-bottom-strip:top,W,strip);
         screen=new Rectangle(0,top+(lower?0:strip),W,H-top-bottom-strip);
@@ -108,6 +110,8 @@ partial class Still:Form {
             try{rows.Add(new[]{"DATE",File.GetLastWriteTime(file).ToString("dd MMM yyyy  HH:mm")});}catch(Exception){}
         }
         if(gif!=null)rows.Add(new[]{"GIF",gif.Count+" frames  ·  "+gif.Delay+" ms  ·  "+gifSpeeds[gifSpeed]+"×"});
+        if(!pasted&&metaFile!=file){metaFile=file;metaRows=ExtraFormats.ReadMeta(file);}
+        if(!pasted&&metaRows!=null)foreach(var mr in metaRows)rows.Add(mr);
         int h=36+rows.Count*23,w=328;
         var box=new Rectangle(screen.X+14,screen.Y+14,Math.Min(w,screen.Width-28),h);
         for(int i=8;i>0;i-=2){var sh=Rectangle.Inflate(box,i/2,i/2);sh.Offset(0,2);Box(sh,Color.FromArgb(24,0,0,0));}
@@ -142,7 +146,15 @@ partial class Still:Form {
         return "#"+(b.GetPixel(x,y).ToArgb()&0xffffff).ToString("X6")+"   "+x+", "+y;
     }
     void Rotate(bool left){
-        if(editing){edit.RotateFlip(left?RotateFlipType.Rotate270FlipNone:RotateFlipType.Rotate90FlipNone);if(wallMode){beforeWall=new Rectangle(0,0,edit.Width,edit.Height);restoreWidth="";}ResetCrop();return;}
+        if(editing){
+            PushUndo();
+            editTurns=(editTurns+(left?3:1))%4;
+            redacts.Clear();
+            edit.RotateFlip(left?RotateFlipType.Rotate270FlipNone:RotateFlipType.Rotate90FlipNone);
+            DropHistogram();
+            if(wallMode){beforeWall=new Rectangle(0,0,edit.Width,edit.Height);restoreWidth="";}
+            ResetCrop();return;
+        }
         FullPixels();
         if(photo==reference)photo=(Bitmap)photo.Clone();
         photo.RotateFlip(left?RotateFlipType.Rotate270FlipNone:RotateFlipType.Rotate90FlipNone);
@@ -153,7 +165,12 @@ partial class Still:Form {
     }
     void Flip(bool vertical){
         var mode=vertical?RotateFlipType.RotateNoneFlipY:RotateFlipType.RotateNoneFlipX;
-        if(editing){edit.RotateFlip(mode);Invalidate();return;}
+        if(editing){
+            PushUndo();
+            if(vertical)editFlipY=!editFlipY;else editFlipX=!editFlipX;
+            redacts.Clear();
+            edit.RotateFlip(mode);DropHistogram();Invalidate();return;
+        }
         FullPixels();
         if(photo==reference)photo=(Bitmap)photo.Clone();
         photo.RotateFlip(mode);
@@ -164,6 +181,28 @@ partial class Still:Form {
     void TogglePin(){
         TopMost=!TopMost;
         Say(TopMost?"Always on top   ·   T to unpin":"Unpinned");
+    }
+    void ToggleFrameless(){
+        if(full)Fullscreen();
+        frameless=!frameless;
+        Say(frameless?"Frameless mode   ·   M or Esc to exit":"Bars restored");
+        Invalidate();
+    }
+    void SaveCleanCopy(string ext,bool stripLabel){
+        if(photo==null||gallery||editing)return;
+        FullPixels();
+        string dir=pasted||String.IsNullOrEmpty(file)?Environment.GetFolderPath(Environment.SpecialFolder.MyPictures):Path.GetDirectoryName(file);
+        string stem=String.IsNullOrEmpty(file)?"Still":Path.GetFileNameWithoutExtension(file);
+        string basePath=Path.Combine(dir,stem+(stripLabel?" - clean":""));
+        string dest=basePath+ext;
+        for(int n=2;File.Exists(dest)||Directory.Exists(dest);n++)dest=basePath+" ("+n+")"+ext;
+        if(ext==".jpg"){
+            using(var flat=new Bitmap(photo.Width,photo.Height,PixelFormat.Format24bppRgb)){
+                using(var c=Graphics.FromImage(flat)){c.Clear(Color.White);c.DrawImageUnscaled(photo,0,0);}
+                Write(flat,dest);
+            }
+        }else Write(photo,dest);
+        Say("Saved "+Path.GetFileName(dest)+"   (no EXIF)");
     }
     [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
     struct SHFILEOPSTRUCT {

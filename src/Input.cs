@@ -79,7 +79,7 @@ partial class Still:Form {
         var hit=Over(mouse);
         if(hit!=null){if(e.Button==MouseButtons.Left)hit.click();Invalidate();return;}
         if(settings)return;
-        if(!full&&e.Y<32){
+        if(!full&&!frameless&&e.Y<32){
             if(e.Clicks==2)Maximise();else{ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}return;
         }
         if(gallery||photo==null)return;
@@ -91,9 +91,11 @@ partial class Still:Form {
         }
         if(e.Clicks==2){Fullscreen();return;}
         dividing=reference!=null&&Math.Abs(mouse.X-split*W)<10;
+        if(frameless&&fit&&!dividing){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);return;}
         dragging=true;Capture=true;
     }
     void ReleaseDrag(){
+        EndEditDrag();
         backDrag=null;scrollGrab=-1;adjusting=null;beforeTone=dragging=dividing=false;
         Invalidate();
     }
@@ -180,6 +182,8 @@ partial class Still:Form {
             if(gallery&&k==Keys.A){picks.UnionWith(filtered);Invalidate();}
             else if(gallery&&k==Keys.C&&picks.Count>0)CopyPicks();
             else if(gallery&&k==Keys.S&&picks.Count>0){exportPanel=true;Invalidate();}
+            else if(editing&&k==Keys.Z){if(e.Shift)RedoEdit();else UndoEdit();}
+            else if(editing&&k==Keys.Y)RedoEdit();
             else if(k==Keys.O)Pick(e.Shift);else if(k==Keys.V)Paste();
             else if(k==Keys.C&&photo!=null&&!gallery)CopyPhoto();
             else if(k==Keys.S&&photo!=null&&!gallery)SaveCopy();
@@ -195,6 +199,7 @@ partial class Still:Form {
             else if(k==Keys.Escape||k==Keys.Tab)LeaveSheet();
             else if(k==Keys.Back&&filter!=""){filter=filter.Substring(0,filter.Length-1);Filter();}
             else if(k==Keys.Enter)OpenPicks();
+            else if(k==Keys.A&&filter==""&&picks.Count==2){e.SuppressKeyPress=true;ComparePicks();}
             else if(k==Keys.Left)MoveSelection(selectedIndex-1);
             else if(k==Keys.Right)MoveSelection(selectedIndex+1);
             else if(k==Keys.Up)MoveSelection(selectedIndex-cols);
@@ -221,7 +226,7 @@ partial class Still:Form {
             Invalidate();return;
         }
         switch(k){
-        case Keys.Escape:if(sliding)StopSlide();else if(inspect)inspect=false;else if(showInfo)showInfo=false;else if(reference!=null)Compare();else if(full)Fullscreen();else if(cfg["esc"]=="Close")Close();else LeavePhoto();break;
+        case Keys.Escape:if(sliding)StopSlide();else if(inspect)inspect=false;else if(showInfo)showInfo=false;else if(reference!=null)Compare();else if(frameless)ToggleFrameless();else if(full)Fullscreen();else if(cfg["esc"]=="Close")Close();else LeavePhoto();break;
         case Keys.Left:case Keys.PageUp:Next(-1);break;
         case Keys.Right:case Keys.PageDown:Next(1);break;
         case Keys.Home:Request(names,0);break;case Keys.End:Request(names,names.Length-1);break;
@@ -235,6 +240,7 @@ partial class Still:Form {
         case Keys.F3:RenameCurrent();break;
         case Keys.G:ToggleStrip();break;case Keys.R:Rotate(e.Shift);break;case Keys.A:Compare();break;
         case Keys.H:Flip(false);break;case Keys.V:Flip(true);break;case Keys.T:TogglePin();break;
+        case Keys.M:ToggleFrameless();break;
         case Keys.Delete:RecycleCurrent();break;
         case Keys.I:FullPixels();inspect=!inspect;break;case Keys.B:Cycle("mat");break;
         case Keys.C:case Keys.W:Editor(k==Keys.W);break;
@@ -274,7 +280,9 @@ partial class Still:Form {
         if(HomeVisible)add("Edit background…","",()=>BeginBackdrop());
         if(gallery&&picks.Count>0){
             menu.Items.Add(new ToolStripSeparator());
-            add("Open selection","Enter",OpenPicks);add("Copy files","Ctrl+C",CopyPicks);
+            add("Open selection","Enter",OpenPicks);
+            if(picks.Count==2)add("Compare A/B","A",ComparePicks);
+            add("Copy files","Ctrl+C",CopyPicks);
             add("Add to favourites","",StarPicks);
             add("Export copies…","Ctrl+S",()=>{exportPanel=true;Invalidate();});
             add("Clear selection","Esc",ClearPicks);
@@ -283,6 +291,13 @@ partial class Still:Form {
             menu.Items.Add(new ToolStripSeparator());
             add(editing?"Copy result":"Copy image","Ctrl+C",CopyPhoto);if(!pasted)add("Copy path","",()=>Clipboard.SetText(file));
             add(editing&&wallMode?"Apply wallpaper":"Save a copy…","Ctrl+S",SaveCopy);
+            if(!editing){
+                string ext=pasted?"":Path.GetExtension(file).ToLowerInvariant();
+                bool isJpg=ext==".jpg"||ext==".jpeg";
+                add("Save clean copy (strip EXIF)","",()=>SaveCleanCopy(isJpg?".jpg":".png",true));
+                if(ext!=".png")add("Convert to PNG","",()=>SaveCleanCopy(".png",false));
+                if(!isJpg)add("Convert to JPEG","",()=>SaveCleanCopy(".jpg",false));
+            }
             menu.Items.Add(new ToolStripSeparator());
             add("Crop and resize","C",()=>Editor(false));add("Set wallpaper…","W",()=>Editor(true));
             add("Rotate right","R",()=>Rotate(false));
@@ -291,6 +306,7 @@ partial class Still:Form {
             if(!editing){
                 menu.Items.Add(new ToolStripSeparator());add("Browse folder","Tab",ShowFolder);add(sliding?"Pause slideshow":"Start slideshow","Space",Play);
                 add(TopMost?"Unpin window":"Always on top","T",TogglePin);
+                add(frameless?"Show bars":"Frameless mode","M",ToggleFrameless);
                 add(reference==null?"Compare images":"End comparison","A",Compare);
                 add(inspect?"Stop inspecting":"Inspect pixel colour","I",()=>{FullPixels();inspect=!inspect;Invalidate();});
                 add(showInfo?"Hide image info":"Image info","O",()=>{showInfo=!showInfo;Invalidate();});

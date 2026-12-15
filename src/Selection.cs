@@ -45,6 +45,21 @@ partial class Still {
         if(picks.Count!=0)Request(Picked(),0);
         else Request(filtered,selectedIndex);
     }
+    async void ComparePicks(){
+        var two=Picked();
+        if(two.Length!=2)return;
+        Bitmap leftBmp=null;
+        try{
+            leftBmp=await Task.Run(()=>Decode(two[0],On("eco")?-1:0));
+            if(IsDisposed||Disposing){leftBmp.Dispose();return;}
+            if(reference!=null&&reference!=photo)reference.Dispose();
+            reference=leftBmp;leftBmp=null;refTitle=Path.GetFileName(two[0]);split=.5;
+            Request(two,1);
+        }catch(Exception e){
+            if(leftBmp!=null)leftBmp.Dispose();
+            Say("Cannot compare   "+e.GetBaseException().Message);
+        }
+    }
     void CopyPicks(){
         var files=new System.Collections.Specialized.StringCollection();
         files.AddRange(Picked());Clipboard.SetFileDropList(files);
@@ -91,6 +106,7 @@ partial class Still {
             x=Key(x,77,"All found",()=>picks.UnionWith(filtered),"","Add matching files   Ctrl+A");
             if(picks.Count>0){
                 x=Key(x,68,"Open",OpenPicks,"","Browse only selected images   Enter");
+                if(picks.Count==2)x=Key(x,96,"Compare A/B",ComparePicks,"","Compare selected pair   A");
                 x=Key(x,78,"Copy files",CopyPicks,"","Copy files to clipboard   Ctrl+C");
                 x=Key(x,100,"Favourite",StarPicks,"star");
                 Primary(new Rectangle(x,barY,80,27),"Export…",()=>exportPanel=true,"Resize and convert copies   Ctrl+S");x+=83;

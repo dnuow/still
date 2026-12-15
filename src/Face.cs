@@ -45,8 +45,9 @@ partial class Still:Form {
         return null;
     }
     int W{get{return ClientSize.Width;}}int H{get{return ClientSize.Height;}}
-    int top{get{return full&&!editing&&!gallery?0:On("compact")?66:74;}}
-    int bottom{get{return full&&!editing&&!gallery?0:On("compact")?33:40;}}
+    bool Chromeless{get{return (full||frameless)&&!editing&&!gallery;}}
+    int top{get{return Chromeless?0:On("compact")?66:74;}}
+    int bottom{get{return Chromeless?0:On("compact")?33:40;}}
     Rectangle screen,rail;
     void Box(Rectangle r,Color c){fillBrush.Color=c;g.FillRectangle(fillBrush,r);}
     void Edge(Rectangle r,Color c){linePen.Color=c;g.DrawRectangle(linePen,r.X,r.Y,r.Width-1,r.Height-1);}
@@ -252,7 +253,7 @@ partial class Still:Form {
         else if(editing)PaintEdit();
         else{
             Arrange();DrawPhoto();
-            if(!full){Bars();if(ShowStrip)Strip();}
+            if(!full&&!frameless){Bars();if(ShowStrip)Strip();}
         }
         if(settings)DrawOptions();
         if(guide)Guide();

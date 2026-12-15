@@ -342,6 +342,27 @@ partial class Still {
         ShowPhoto(new Bitmap(8,8),"still.png",new[]{"still.png"},0,true);
         Assert(gif==null&&!gifTimer.Enabled,"Release on navigation");
         Log("GIF timer, variable delays, loops, replay, stepping and release OK");
+        // Still 2.0 checks: editor undo/redo, redact, histogram, frameless, clean copy.
+        using(var sample=new Bitmap(240,160)){
+            using(var p=Graphics.FromImage(sample)){p.Clear(Color.FromArgb(40,80,140));p.FillRectangle(Brushes.White,60,40,80,80);}
+            string sp=Path.Combine(data,"v2.png");
+            Write(sample,sp);
+            Request(new[]{sp},0);await Until(()=>!busy);
+            Size=new Size(1040,700);
+            ToggleFrameless();Assert(frameless&&top==0&&bottom==0,"Frameless mode");Shot("Frameless");
+            ToggleFrameless();Assert(!frameless&&top>0,"Exit frameless");
+            SaveCleanCopy(".jpg",true);
+            Assert(File.Exists(Path.Combine(data,"v2 - clean.jpg")),"Clean copy convert");
+            Editor(false);
+            PushUndo();bright=20;redacts.Add(new Rectangle(60,40,80,80));
+            Shot("Editor2");
+            Assert(histL!=null&&histMax>0,"Editor histogram");
+            using(var outImg=Output())Assert(outImg.Size==new Size(240,160),"Redacted output");
+            UndoEdit();Assert(bright==0&&redacts.Count==0,"Editor undo");
+            RedoEdit();Assert(bright==20&&redacts.Count==1,"Editor redo");
+            LeaveEdit(true);
+            Log("Still 2.0 editor, histogram, undo/redo, redact, frameless and clean copy OK");
+        }
     }
     void InspectTest(){
         inspect=true;mouse=Center;Shot("Inspect");Assert(Pixel(Center).StartsWith("#"),"Pixel");inspect=false;

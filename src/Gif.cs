@@ -5,11 +5,20 @@ using System.Drawing.Imaging;
 using System.IO;
 using Timer=System.Windows.Forms.Timer;
 
-// Native animated GIF & animated WebP decoder and frame stepper. Keeps bytes in memory so the file is never locked.
+// Streaming animation source (used by animated WebP and APNG).
+internal interface IAnimSource:IDisposable {
+    Size Size {get;}
+    int Count {get;}
+    int Repeats {get;}
+    int Delay(int index);
+    Bitmap Frame(int index);
+}
+
+// Native animated GIF, WebP & APNG decoder and frame stepper. Keeps bytes in memory so the file is never locked.
 sealed class GifPlayer:IDisposable {
     MemoryStream stream;
     Image image;
-    Bitmap[] frames;
+    IAnimSource source;
     readonly int[] delays;
     public readonly int Count;
     public readonly int Repeats;
@@ -34,19 +43,19 @@ sealed class GifPlayer:IDisposable {
     }
     public int Index;
     int turns;
-    Size BaseSize {get{return frames!=null?frames[0].Size:image.Size;}}
+    Size BaseSize {get{return source!=null?source.Size:image.Size;}}
     public Size Size {get{var s=BaseSize;return (turns&1)==0?s:new Size(s.Height,s.Width);}}
-    public int Delay {get{return delays[Index];}}
+    public int Delay {get{return source!=null?source.Delay(Index):delays[Index];}}
 
     GifPlayer(MemoryStream s,Image img,int count,int[] ms,int repeats){
         Repeats=repeats;
         stream=s;image=img;Count=count;delays=ms;
     }
-    GifPlayer(Bitmap[] list,int[] ms,int repeats){
-        frames=list;Count=list.Length;delays=ms;Repeats=repeats;
+    GifPlayer(IAnimSource src){
+        source=src;Count=src.Count;Repeats=src.Repeats;
     }
-    internal static GifPlayer FromFrames(Bitmap[] list,int[] ms,int repeats){
-        return new GifPlayer(list,ms,repeats);
+    internal static GifPlayer FromSource(IAnimSource src){
+        return new GifPlayer(src);
     }
     public static GifPlayer TryOpen(string path){
         MemoryStream ms=null;Image img=null;
@@ -57,9 +66,11 @@ sealed class GifPlayer:IDisposable {
                 got=fs.Read(head,0,12);
             bool isGif=got>=6&&head[0]=='G'&&head[1]=='I'&&head[2]=='F'&&head[3]=='8';
             bool isWebp=WebPicture.IsWebP(head,got);
-            if(!isGif&&!isWebp)return null;
+            bool isPng=got>=8&&head[0]==137&&head[1]==80&&head[2]==78&&head[3]==71;
+            if(!isGif&&!isWebp&&!isPng)return null;
             var bytes=File.ReadAllBytes(path);
             if(isWebp)return WebPicture.TryOpenAnimation(bytes);
+            if(isPng)return ExtraFormats.TryOpenApng(bytes);
             if(bytes.Length<13||(long)BitConverter.ToUInt16(bytes,6)*BitConverter.ToUInt16(bytes,8)>135000000)return null;
             ms=new MemoryStream(bytes);
             img=Image.FromStream(ms,false,false);
@@ -95,8 +106,8 @@ sealed class GifPlayer:IDisposable {
         if(vertical^swap)flipY=!flipY;else flipX=!flipX;
     }
     public Bitmap Render(Bitmap reuse=null){
-        Image src=frames!=null?(Image)frames[Index]:image;
-        if(frames==null)image.SelectActiveFrame(FrameDimension.Time,Index);
+        Image src=source!=null?(Image)source.Frame(Index):image;
+        if(source==null)image.SelectActiveFrame(FrameDimension.Time,Index);
         Size sz=Size;
         Bitmap target=reuse!=null&&reuse.Width==sz.Width&&reuse.Height==sz.Height?reuse:
             new Bitmap(sz.Width,sz.Height,PixelFormat.Format32bppPArgb);
@@ -115,7 +126,7 @@ sealed class GifPlayer:IDisposable {
         return target;
     }
     public void Dispose(){
-        if(frames!=null){foreach(var f in frames)if(f!=null)f.Dispose();frames=null;}
+        if(source!=null){source.Dispose();source=null;}
         if(image!=null){image.Dispose();image=null;}
         if(stream!=null){stream.Dispose();stream=null;}
     }

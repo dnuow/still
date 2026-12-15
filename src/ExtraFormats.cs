@@ -1,12 +1,205 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 
-// Pure-C# decoders for QOI (Quite OK Image) and TGA (Targa 24/32-bit raw & RLE).
+// Pure-C# decoders for QOI, TGA, streaming APNG, and EXIF/PNG metadata reading.
 internal static class ExtraFormats {
+    static readonly uint[] crcTable=BuildCrc();
+    static uint[] BuildCrc(){
+        var t=new uint[256];
+        for(uint n=0;n<256;n++){
+            uint c=n;
+            for(int k=0;k<8;k++)c=(c&1)!=0?0xedb88320u^(c>>1):c>>1;
+            t[n]=c;
+        }
+        return t;
+    }
+    static int BE32(byte[] b,int o){return (b[o]<<24)|(b[o+1]<<16)|(b[o+2]<<8)|b[o+3];}
+    static int BE16(byte[] b,int o){return (b[o]<<8)|b[o+1];}
+    static void PutBE32(Stream s,int v){s.WriteByte((byte)(v>>24));s.WriteByte((byte)(v>>16));s.WriteByte((byte)(v>>8));s.WriteByte((byte)v);}
+    static void WriteChunk(MemoryStream s,string type,byte[] payload,int off,int len){
+        PutBE32(s,len);
+        byte[] hdr={(byte)type[0],(byte)type[1],(byte)type[2],(byte)type[3]};
+        s.Write(hdr,0,4);
+        if(len>0)s.Write(payload,off,len);
+        uint c=0xffffffffu;
+        for(int i=0;i<4;i++)c=crcTable[(c^hdr[i])&255]^(c>>8);
+        for(int i=0;i<len;i++)c=crcTable[(c^payload[off+i])&255]^(c>>8);
+        PutBE32(s,(int)(c^0xffffffffu));
+    }
+
+    struct ApngFrame { public int x,y,w,h,delay; public byte dispose,blend; public List<int[]> chunks; }
+
+    sealed class ApngStream:IAnimSource {
+        readonly byte[] raw,ihdr;
+        readonly List<byte[]> shared;
+        readonly ApngFrame[] list;
+        Bitmap canvas,saved;
+        int current=-1;
+        public Size Size {get;private set;}
+        public int Count {get{return list.Length;}}
+        public int Repeats {get;private set;}
+        public int Delay(int i){return list[i].delay;}
+        public ApngStream(byte[] data,byte[] ihdrData,List<byte[]> sharedChunks,ApngFrame[] frames,Size sz,int rep){
+            raw=data;ihdr=ihdrData;shared=sharedChunks;list=frames;Size=sz;Repeats=rep;
+            canvas=new Bitmap(sz.Width,sz.Height,PixelFormat.Format32bppPArgb);
+        }
+        Bitmap DecodeFrame(ApngFrame f){
+            using(var ms=new MemoryStream()){
+                ms.Write(raw,0,8);
+                var h=(byte[])ihdr.Clone();
+                h[0]=(byte)(f.w>>24);h[1]=(byte)(f.w>>16);h[2]=(byte)(f.w>>8);h[3]=(byte)f.w;
+                h[4]=(byte)(f.h>>24);h[5]=(byte)(f.h>>16);h[6]=(byte)(f.h>>8);h[7]=(byte)f.h;
+                WriteChunk(ms,"IHDR",h,0,13);
+                foreach(var ch in shared)ms.Write(ch,0,ch.Length);
+                foreach(var c in f.chunks)WriteChunk(ms,"IDAT",raw,c[0],c[1]);
+                WriteChunk(ms,"IEND",raw,0,0);
+                ms.Position=0;
+                using(var img=Image.FromStream(ms,false,false))return new Bitmap(img);
+            }
+        }
+        void Apply(int i){
+            var f=list[i];
+            if(i>0){
+                var prev=list[i-1];
+                if(prev.dispose==1){
+                    using(var g=Graphics.FromImage(canvas)){g.CompositingMode=CompositingMode.SourceCopy;g.FillRectangle(Brushes.Transparent,prev.x,prev.y,prev.w,prev.h);}
+                }else if(prev.dispose==2&&saved!=null){
+                    using(var g=Graphics.FromImage(canvas)){g.CompositingMode=CompositingMode.SourceCopy;g.DrawImageUnscaled(saved,0,0);}
+                }
+            }
+            if(f.dispose==2){
+                if(saved==null)saved=new Bitmap(Size.Width,Size.Height,PixelFormat.Format32bppPArgb);
+                using(var g=Graphics.FromImage(saved)){g.CompositingMode=CompositingMode.SourceCopy;g.DrawImageUnscaled(canvas,0,0);}
+            }
+            using(var sub=DecodeFrame(f))
+            using(var g=Graphics.FromImage(canvas)){
+                g.CompositingMode=f.blend==0?CompositingMode.SourceCopy:CompositingMode.SourceOver;
+                g.DrawImage(sub,f.x,f.y,f.w,f.h);
+            }
+        }
+        public Bitmap Frame(int index){
+            if(index<current||current<0){
+                using(var g=Graphics.FromImage(canvas))g.Clear(Color.Transparent);
+                current=-1;
+            }
+            while(current<index)Apply(++current);
+            return canvas;
+        }
+        public void Dispose(){
+            if(canvas!=null){canvas.Dispose();canvas=null;}
+            if(saved!=null){saved.Dispose();saved=null;}
+        }
+    }
+
+    internal static GifPlayer TryOpenApng(byte[] data){
+        if(data.Length<33)return null;
+        byte[] ihdr=null;
+        var shared=new List<byte[]>();
+        var frames=new List<ApngFrame>();
+        bool hasActl=false;
+        int cw=0,ch=0,repeats=-1,pos=8;
+        ApngFrame? cur=null;
+        while(pos+12<=data.Length){
+            int len=BE32(data,pos);
+            if(len<0||pos+12+len>data.Length)break;
+            string tag=Encoding.ASCII.GetString(data,pos+4,4);
+            int pay=pos+8;
+            if(tag=="IHDR"&&len==13){
+                ihdr=new byte[13];Buffer.BlockCopy(data,pay,ihdr,0,13);
+                cw=BE32(ihdr,0);ch=BE32(ihdr,4);
+                if(cw<=0||ch<=0||(long)cw*ch>135000000)return null;
+            }else if(tag=="acTL"&&len>=8){
+                hasActl=true;
+                int plays=BE32(data,pay+4);
+                repeats=plays==0?-1:plays-1;
+            }else if(tag=="PLTE"||tag=="tRNS"){
+                var copy=new byte[len+12];Buffer.BlockCopy(data,pos,copy,0,copy.Length);
+                shared.Add(copy);
+            }else if(tag=="fcTL"&&hasActl&&len>=26){
+                if(cur!=null&&cur.Value.chunks.Count>0)frames.Add(cur.Value);
+                int num=BE16(data,pay+20),den=BE16(data,pay+22);
+                int ms=den==0?num*10:(int)Math.Round(num*1000d/den);
+                cur=new ApngFrame{
+                    w=BE32(data,pay+4),h=BE32(data,pay+8),x=BE32(data,pay+12),y=BE32(data,pay+16),
+                    delay=ms<16?100:ms,dispose=data[pay+24],blend=data[pay+25],chunks=new List<int[]>()
+                };
+            }else if(tag=="IDAT"&&cur!=null){
+                cur.Value.chunks.Add(new[]{pay,len});
+            }else if(tag=="fdAT"&&cur!=null&&len>4){
+                cur.Value.chunks.Add(new[]{pay+4,len-4});
+            }else if(tag=="IEND")break;
+            pos+=12+len;
+        }
+        if(cur!=null&&cur.Value.chunks.Count>0)frames.Add(cur.Value);
+        if(!hasActl||ihdr==null||frames.Count<=1)return null;
+        return GifPlayer.FromSource(new ApngStream(data,ihdr,shared,frames.ToArray(),new Size(cw,ch),repeats));
+    }
+
+    internal static List<string[]> ReadMeta(string path){
+        var list=new List<string[]>();
+        if(String.IsNullOrEmpty(path)||!File.Exists(path))return list;
+        // 1. Fast PNG tEXt header scan (Software / Author / Title / Source).
+        try{
+            using(var fs=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
+                byte[] sig=new byte[8];
+                if(fs.Read(sig,0,8)==8&&sig[0]==137&&sig[1]==80&&sig[2]==78&&sig[3]==71){
+                    byte[] hdr=new byte[8];
+                    while(fs.Read(hdr,0,8)==8&&list.Count<4){
+                        int len=BE32(hdr,0);
+                        string tag=Encoding.ASCII.GetString(hdr,4,4);
+                        if(tag=="IDAT"||tag=="IEND"||len<0||len>65536)break;
+                        if(tag=="tEXt"&&len>2){
+                            var buf=new byte[len];
+                            if(fs.Read(buf,0,len)==len){
+                                int nul=Array.IndexOf(buf,(byte)0);
+                                if(nul>0&&nul<len-1){
+                                    string k=Encoding.ASCII.GetString(buf,0,nul);
+                                    if(k=="Software"||k=="Author"||k=="Artist"||k=="Title"||k=="Source"){
+                                        string v=Encoding.UTF8.GetString(buf,nul+1,Math.Min(80,len-nul-1)).Replace("\r"," ").Replace("\n"," ").Trim();
+                                        if(v.Length>0)list.Add(new[]{k.ToUpperInvariant().Substring(0,Math.Min(4,k.Length)),v});
+                                    }
+                                }
+                            }
+                            fs.Seek(4,SeekOrigin.Current);
+                        }else fs.Seek(len+4,SeekOrigin.Current);
+                    }
+                    return list;
+                }
+            }
+        }catch(Exception){}
+        // 2. EXIF via GDI+ PropertyItems (JPEG / TIFF).
+        try{
+            using(var fs=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+            using(var img=Image.FromStream(fs,false,false)){
+                Func<int,string> str=id=>{
+                    try{var p=img.GetPropertyItem(id);return p!=null&&p.Value!=null?Encoding.ASCII.GetString(p.Value).TrimEnd('\0').Trim():"";}catch{return "";}
+                };
+                Func<int,double?> rat=id=>{
+                    try{
+                        var p=img.GetPropertyItem(id);
+                        if(p==null||p.Value==null||p.Value.Length<8)return null;
+                        uint a=BitConverter.ToUInt32(p.Value,0),b=BitConverter.ToUInt32(p.Value,4);
+                        return b==0?(double?)null:(double)a/b;
+                    }catch{return null;}
+                };
+                string cam=str(0x0110);if(cam.Length>0)list.Add(new[]{"CAM",cam});
+                var parts=new List<string>();
+                var fnum=rat(0x829D);if(fnum!=null)parts.Add("f/"+fnum.Value.ToString("0.#"));
+                var exp=rat(0x829A);if(exp!=null&&exp.Value>0)parts.Add(exp.Value<1?"1/"+Math.Round(1/exp.Value)+"s":exp.Value.ToString("0.#")+"s");
+                try{var iso=img.GetPropertyItem(0x8827);if(iso!=null&&iso.Value!=null&&iso.Value.Length>=2)parts.Add("ISO "+BitConverter.ToUInt16(iso.Value,0));}catch{}
+                if(parts.Count>0)list.Add(new[]{"SHOT",String.Join("  ·  ",parts)});
+                string taken=str(0x9003);if(taken.Length>0)list.Add(new[]{"EXIF",taken});
+                string artist=str(0x013B);if(artist.Length>0)list.Add(new[]{"ART",artist});
+            }
+        }catch(Exception){}
+        return list;
+    }
     internal static bool IsQoi(byte[] head,int len){
         return len>=14&&head[0]=='q'&&head[1]=='o'&&head[2]=='i'&&head[3]=='f';
     }

@@ -14,18 +14,87 @@ using System.Threading;
 using Timer=System.Windows.Forms.Timer;
 
 partial class Still:Form {
-    Bitmap edit;
-    Rectangle page,crop,startCrop;
+    struct EditSnap {
+        public Rectangle crop;
+        public int ratio,bright,contrast,saturation,turns;
+        public bool flipX,flipY;
+        public string widthText;
+        public Rectangle[] redacts;
+    }
+    Bitmap edit,histSample;
+    Rectangle page,crop,startCrop,redactDraft;
     Point anchor;
-    bool wallMode,contain,moving,sizing;
+    bool wallMode,contain,moving,sizing,redacting,editFlipX,editFlipY;
     Rectangle beforeWall;string restoreWidth;
-    int bright,contrast,saturation,ratio;
+    int bright,contrast,saturation,ratio,editTurns;
     string widthText="";
+    readonly List<Rectangle> redacts=new List<Rectangle>();
+    readonly List<EditSnap> undoStack=new List<EditSnap>(),redoStack=new List<EditSnap>();
+    EditSnap? pendingSnap;
+    int[] histL,histR,histG,histB;
+    int histMax;
+    string histKey;
     static readonly string[] ratios={"Free","Original","1:1","16:9","4:3","9:16"};
+    EditSnap CaptureEdit(){
+        return new EditSnap{
+            crop=crop,ratio=ratio,bright=bright,contrast=contrast,saturation=saturation,
+            turns=editTurns,flipX=editFlipX,flipY=editFlipY,widthText=widthText,
+            redacts=redacts.ToArray()
+        };
+    }
+    void PushUndo(EditSnap? snap=null){
+        undoStack.Add(snap??CaptureEdit());
+        if(undoStack.Count>40)undoStack.RemoveAt(0);
+        redoStack.Clear();
+    }
+    void RebuildEditBitmap(){
+        if(edit!=null)edit.Dispose();
+        edit=(Bitmap)photo.Clone();
+        int t=((editTurns%4)+4)%4;
+        if(t==1)edit.RotateFlip(RotateFlipType.Rotate90FlipNone);
+        else if(t==2)edit.RotateFlip(RotateFlipType.Rotate180FlipNone);
+        else if(t==3)edit.RotateFlip(RotateFlipType.Rotate270FlipNone);
+        if(editFlipX)edit.RotateFlip(RotateFlipType.RotateNoneFlipX);
+        if(editFlipY)edit.RotateFlip(RotateFlipType.RotateNoneFlipY);
+        DropHistogram();
+    }
+    void RestoreEdit(EditSnap s){
+        bool geom=s.turns!=editTurns||s.flipX!=editFlipX||s.flipY!=editFlipY;
+        editTurns=s.turns;editFlipX=s.flipX;editFlipY=s.flipY;
+        if(geom)RebuildEditBitmap();
+        crop=s.crop;ratio=s.ratio;bright=s.bright;contrast=s.contrast;saturation=s.saturation;
+        widthText=s.widthText??"";
+        redacts.Clear();if(s.redacts!=null)redacts.AddRange(s.redacts);
+        histKey=null;
+        Invalidate();
+    }
+    void UndoEdit(){
+        if(!editing||undoStack.Count==0)return;
+        redoStack.Add(CaptureEdit());
+        var prev=undoStack[undoStack.Count-1];
+        undoStack.RemoveAt(undoStack.Count-1);
+        RestoreEdit(prev);
+        Say("Undo");
+    }
+    void RedoEdit(){
+        if(!editing||redoStack.Count==0)return;
+        undoStack.Add(CaptureEdit());
+        var next=redoStack[redoStack.Count-1];
+        redoStack.RemoveAt(redoStack.Count-1);
+        RestoreEdit(next);
+        Say("Redo");
+    }
+    void DropHistogram(){
+        if(histSample!=null){histSample.Dispose();histSample=null;}
+        histKey=null;
+    }
     void Editor(bool wall){
-        if(full)Fullscreen();StopSlide();if(gifTimer!=null)gifTimer.Stop();serial++;busy=false;requested=-1;
+        if(full)Fullscreen();frameless=false;StopSlide();if(gifTimer!=null)gifTimer.Stop();serial++;busy=false;requested=-1;
         if(!editing){
-            FullPixels();edit=(Bitmap)photo.Clone();editing=true;bright=contrast=saturation=ratio=0;contain=false;
+            FullPixels();edit=(Bitmap)photo.Clone();editing=true;bright=contrast=saturation=ratio=editTurns=0;
+            contain=redacting=editFlipX=editFlipY=false;
+            redacts.Clear();redactDraft=Rectangle.Empty;undoStack.Clear();redoStack.Clear();pendingSnap=null;
+            DropHistogram();
             wallMode=false;ResetCrop();
         }
         if(wall==wallMode)return;
@@ -35,7 +104,9 @@ partial class Still:Form {
     }
     void LeaveEdit(bool discard){
         if(!editing)return;
-        adjusting=null;beforeTone=false;if(edit!=null)edit.Dispose();edit=null;editing=false;sizing=false;dragging=false;
+        adjusting=null;beforeTone=false;redacting=false;redactDraft=Rectangle.Empty;pendingSnap=null;
+        redacts.Clear();undoStack.Clear();redoStack.Clear();DropHistogram();
+        if(edit!=null)edit.Dispose();edit=null;editing=false;sizing=false;dragging=false;
         SyncGifTimer();
         Invalidate();
     }
@@ -68,6 +139,23 @@ partial class Still:Form {
         if(height>32768||height*width>100000000)return Size.Empty;
         return new Size(width,(int)height);
     }
+    static void PixelateArea(Graphics target,Bitmap src,Rectangle srcRect,Rectangle destRect,ImageAttributes attr){
+        if(srcRect.Width<=0||srcRect.Height<=0||destRect.Width<=0||destRect.Height<=0)return;
+        int cell=Limit(Math.Min(srcRect.Width,srcRect.Height)/8,6,18);
+        int sw=Math.Max(1,(srcRect.Width+cell-1)/cell),sh=Math.Max(1,(srcRect.Height+cell-1)/cell);
+        using(var tiny=new Bitmap(sw,sh,PixelFormat.Format32bppPArgb)){
+            using(var tg=Graphics.FromImage(tiny)){
+                tg.InterpolationMode=InterpolationMode.Bilinear;
+                tg.PixelOffsetMode=PixelOffsetMode.Half;
+                tg.DrawImage(src,new Rectangle(0,0,sw,sh),srcRect.X,srcRect.Y,srcRect.Width,srcRect.Height,GraphicsUnit.Pixel,attr);
+            }
+            var state=target.Save();
+            target.InterpolationMode=InterpolationMode.NearestNeighbor;
+            target.PixelOffsetMode=PixelOffsetMode.Half;
+            target.DrawImage(tiny,destRect,0,0,sw,sh,GraphicsUnit.Pixel);
+            target.Restore(state);
+        }
+    }
     Bitmap Output(){
         var size=OutputSize();
         if(size.IsEmpty)throw new IOException("Choose a smaller, positive width");
@@ -77,6 +165,17 @@ partial class Still:Form {
             if(wallMode){p.Clear(ink);if(contain)r=Inside(edit,r);}
             p.InterpolationMode=InterpolationMode.HighQualityBicubic;p.PixelOffsetMode=PixelOffsetMode.Half;
             p.DrawImage(edit,r,crop.X,crop.Y,crop.Width,crop.Height,GraphicsUnit.Pixel,a);
+            if(redacts.Count>0){
+                foreach(var box in redacts){
+                    var inter=Rectangle.Intersect(box,crop);
+                    if(inter.Width<=0||inter.Height<=0)continue;
+                    int dx=r.X+(int)Math.Round((inter.X-crop.X)*(double)r.Width/crop.Width);
+                    int dy=r.Y+(int)Math.Round((inter.Y-crop.Y)*(double)r.Height/crop.Height);
+                    int dw=Math.Max(1,(int)Math.Round(inter.Width*(double)r.Width/crop.Width));
+                    int dh=Math.Max(1,(int)Math.Round(inter.Height*(double)r.Height/crop.Height));
+                    PixelateArea(p,edit,inter,new Rectangle(dx,dy,dw,dh),a);
+                }
+            }
         }
         return dest;
     }
@@ -114,16 +213,23 @@ partial class Still:Form {
             Say("Saved "+Path.GetFileName(d.FileName));
         }
     }
-    Rectangle Frame{
-        get{return new Rectangle(page.X+(int)((long)crop.X*page.Width/edit.Width),page.Y+(int)((long)crop.Y*page.Height/edit.Height),
-             Math.Max(1,(int)((long)crop.Width*page.Width/edit.Width)),Math.Max(1,(int)((long)crop.Height*page.Height/edit.Height)));}
+    Rectangle MapToPage(Rectangle box){
+        return new Rectangle(page.X+(int)((long)box.X*page.Width/edit.Width),page.Y+(int)((long)box.Y*page.Height/edit.Height),
+             Math.Max(1,(int)((long)box.Width*page.Width/edit.Width)),Math.Max(1,(int)((long)box.Height*page.Height/edit.Height)));
     }
+    Rectangle Frame{get{return MapToPage(crop);}}
     Point ToImage(Point p){
         return new Point(Limit((int)Math.Round((p.X-page.X)*(double)edit.Width/page.Width),0,edit.Width),
             Limit((int)Math.Round((p.Y-page.Y)*(double)edit.Height/page.Height),0,edit.Height));
     }
     void BeginCrop(Point p){
-        if(!page.Contains(p)||wallMode&&contain)return;
+        if(!page.Contains(p))return;
+        if(redacting){
+            dragging=true;Capture=true;anchor=ToImage(p);redactDraft=Rectangle.Empty;
+            return;
+        }
+        if(wallMode&&contain)return;
+        pendingSnap=CaptureEdit();
         dragging=true;Capture=true;startCrop=crop;anchor=ToImage(p);
         var f=Frame;
         moving=f.Contains(p)&&!(ratio==0&&!wallMode&&crop.Size==edit.Size);
@@ -133,6 +239,10 @@ partial class Still:Form {
     }
     void DragCrop(Point point){
         var q=ToImage(point);
+        if(redacting){
+            redactDraft=new Rectangle(Math.Min(anchor.X,q.X),Math.Min(anchor.Y,q.Y),Math.Abs(q.X-anchor.X),Math.Abs(q.Y-anchor.Y));
+            Invalidate();return;
+        }
         if(moving){
             crop.X=Limit(startCrop.X+q.X-anchor.X,0,edit.Width-crop.Width);
             crop.Y=Limit(startCrop.Y+q.Y-anchor.Y,0,edit.Height-crop.Height);
@@ -143,6 +253,18 @@ partial class Still:Form {
             crop=new Rectangle(q.X<anchor.X?anchor.X-w:anchor.X,q.Y<anchor.Y?anchor.Y-h:anchor.Y,w,h);
         }
         Invalidate();
+    }
+    void EndEditDrag(){
+        if(editing&&redacting&&redactDraft.Width>=4&&redactDraft.Height>=4){
+            PushUndo();
+            redacts.Add(redactDraft);
+            redactDraft=Rectangle.Empty;
+        }else if(editing&&pendingSnap!=null){
+            var s=pendingSnap.Value;
+            if(s.crop!=crop||s.bright!=bright||s.contrast!=contrast||s.saturation!=saturation)PushUndo(s);
+        }
+        redactDraft=Rectangle.Empty;
+        pendingSnap=null;
     }
     void ScaleCrop(int delta){
         if(wallMode&&contain)return;
@@ -163,20 +285,82 @@ partial class Still:Form {
         var readout=new Rectangle(x+168,y,59,21);
         Well(readout);
         Label(value.ToString("+0;-0;0"),readout,value==0?muted:accent,mono,1);
-        Hot(readout,()=>{change(0);Invalidate();},"Reset "+label.ToLowerInvariant());
+        Hot(readout,()=>{if(value!=0){PushUndo();change(0);Invalidate();}},"Reset "+label.ToLowerInvariant());
         int mid=W-130,at=mid+(int)Math.Round(value*1.07),cy=y+32;
         Well(new Rectangle(mid-109,cy-3,219,6));
         Box(new Rectangle(Math.Min(mid,at),cy-1,Math.Abs(mid-at)+1,3),accent);
         for(int i=-2;i<=2;i++)Line(mid+53*i,cy+5,mid+53*i,cy+7,i==0?accent:muted);
         var cap=new Rectangle(at-5,cy-8,11,17);
         Plate(cap,true);Edge(cap,ink);Line(at,cy-4,at,cy+4,accent);
-        Hot(new Rectangle(x,y+22,228,21),()=>{adjusting=change;Capture=true;DragValue(mouse.X);},"Drag to adjust   ·   Click the number to reset");
+        Hot(new Rectangle(x,y+22,228,21),()=>{pendingSnap=CaptureEdit();adjusting=change;Capture=true;DragValue(mouse.X);},"Drag to adjust   ·   Click the number to reset");
+    }
+    void EnsureHistogram(){
+        string key=(beforeTone?"0":bright+","+contrast+","+saturation);
+        if(histL!=null&&histKey==key)return;
+        histKey=key;
+        if(histSample==null)histSample=Raster(edit,128);
+        histL=new int[64];histR=new int[64];histG=new int[64];histB=new int[64];
+        float c=beforeTone?1f:1+contrast/100f,s=beforeTone?1f:1+saturation/100f,t=beforeTone?0f:(1-c)/2+bright/100f;
+        float lr=.2126f*(1-s),lg=.7152f*(1-s),lb=.0722f*(1-s);
+        var data=histSample.LockBits(new Rectangle(0,0,histSample.Width,histSample.Height),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
+        try{
+            var row=new int[histSample.Width];
+            for(int y=0;y<histSample.Height;y++){
+                Marshal.Copy(IntPtr.Add(data.Scan0,y*data.Stride),row,0,row.Length);
+                for(int x=0;x<row.Length;x++){
+                    int px=row[x];
+                    float r=((px>>16)&255)/255f,gr=((px>>8)&255)/255f,b=(px&255)/255f;
+                    float nr=((lr+s)*r+lg*gr+lb*b)*c+t;
+                    float ng=(lr*r+(lg+s)*gr+lb*b)*c+t;
+                    float nb=(lr*r+lg*gr+(lb+s)*b)*c+t;
+                    int br=Limit((int)(nr*63.5f),0,63),bg=Limit((int)(ng*63.5f),0,63),bb=Limit((int)(nb*63.5f),0,63);
+                    int bl=Limit((int)((.2126f*nr+.7152f*ng+.0722f*nb)*63.5f),0,63);
+                    histR[br]++;histG[bg]++;histB[bb]++;histL[bl]++;
+                }
+            }
+        }finally{histSample.UnlockBits(data);}
+        int peak=1;
+        for(int i=1;i<63;i++){if(histL[i]>peak)peak=histL[i];}
+        histMax=Math.Max(peak,Math.Max(histL[0],histL[63])/3);
+    }
+    void DrawHistogram(Rectangle box){
+        EnsureHistogram();
+        Well(box);
+        var inner=Rectangle.Inflate(box,-2,-2);
+        Box(inner,Rgb(0x0d0e11));
+        for(int i=1;i<=3;i++){
+            int gx=inner.X+inner.Width*i/4;
+            Line(gx,inner.Y,gx,inner.Bottom-1,Rgb(0x1b1d22));
+        }
+        Line(inner.X,inner.Y+inner.Height/2,inner.Right-1,inner.Y+inner.Height/2,Rgb(0x1b1d22));
+        int max=Math.Max(1,histMax);
+        using(var pR=new Pen(Color.FromArgb(105,224,85,85)))
+        using(var pG=new Pen(Color.FromArgb(105,85,200,120)))
+        using(var pB=new Pen(Color.FromArgb(105,85,153,232)))
+        using(var pL=new Pen(Color.FromArgb(195,signal))){
+            for(int i=0;i<64;i++){
+                int bx=inner.X+i*inner.Width/64;
+                int bw=Math.Max(1,(i+1)*inner.Width/64-i*inner.Width/64);
+                int hR=Math.Min(inner.Height,histR[i]*inner.Height/max);
+                int hG=Math.Min(inner.Height,histG[i]*inner.Height/max);
+                int hB=Math.Min(inner.Height,histB[i]*inner.Height/max);
+                int hL=Math.Min(inner.Height,histL[i]*inner.Height/max);
+                for(int k=0;k<bw;k++){
+                    if(hR>0)g.DrawLine(pR,bx+k,inner.Bottom-1,bx+k,inner.Bottom-hR);
+                    if(hG>0)g.DrawLine(pG,bx+k,inner.Bottom-1,bx+k,inner.Bottom-hG);
+                    if(hB>0)g.DrawLine(pB,bx+k,inner.Bottom-1,bx+k,inner.Bottom-hB);
+                    if(hL>0)g.DrawLine(pL,bx+k,inner.Bottom-1,bx+k,inner.Bottom-hL);
+                }
+            }
+        }
     }
     void PaintEdit(){
         TitleBar();Plate(new Rectangle(0,32,W,42));barY=39;
         int x=Key(10,77,"‹   Viewer",()=>LeaveEdit(true));
-        Key(x,80,"Reset",()=>{LeaveEdit(true);Editor(wallMode);});
-        Label(Path.GetFileName(file),new Rectangle(181,39,W-449,27),light);
+        x=Key(x,50,"Undo",undoStack.Count>0?(Action)UndoEdit:null,"","Undo   Ctrl+Z");
+        x=Key(x,50,"Redo",redoStack.Count>0?(Action)RedoEdit:null,"","Redo   Ctrl+Y");
+        x=Key(x,64,"Reset",()=>{PushUndo();LeaveEdit(true);Editor(wallMode);});
+        Label(Path.GetFileName(file),new Rectangle(x+8,39,Math.Max(40,W-260-x),27),light);
         Key(W-248,109,"Crop",()=>Editor(false),"crop","",!wallMode);Key(W-136,122,"Wallpaper",()=>Editor(true),"desk","",wallMode);
         Box(new Rectangle(0,74,W-256,H-74),ink);
         var stage=new Rectangle(26,98,W-308,H-167);
@@ -188,53 +372,66 @@ partial class Still:Form {
         }
         page=Inside(edit,stage);
         g.InterpolationMode=InterpolationMode.HighQualityBilinear;g.PixelOffsetMode=PixelOffsetMode.Half;
-        using(var a=beforeTone?new ImageAttributes():Tone())g.DrawImage(edit,page,0,0,edit.Width,edit.Height,GraphicsUnit.Pixel,a);
+        using(var a=beforeTone?new ImageAttributes():Tone()){
+            g.DrawImage(edit,page,0,0,edit.Width,edit.Height,GraphicsUnit.Pixel,a);
+            foreach(var box in redacts)PixelateArea(g,edit,box,MapToPage(box),a);
+        }
         g.PixelOffsetMode=PixelOffsetMode.Default;
         var r=Frame;
         if(!wallMode||!contain){
             using(var shade=new Region(page)){
                 shade.Exclude(r);using(var brush=new SolidBrush(Color.FromArgb(161,0,0,0)))g.FillRegion(brush,shade);
             }
-            Edge(r,accent);
+            Edge(r,redacting?muted:accent);
             if(crop.Size!=edit.Size)for(int i=1;i<=2;i++){
                 int u=r.X+r.Width*i/3,v=r.Y+r.Height*i/3;
                 Line(u,r.Y,u,r.Bottom,Color.FromArgb(95,255,255,255));Line(r.X,v,r.Right,v,Color.FromArgb(95,255,255,255));
             }
-            foreach(var u in new[]{r.Left,r.Right})foreach(var v in new[]{r.Top,r.Bottom})Box(new Rectangle(u-3,v-3,6,6),accent);
+            if(!redacting)foreach(var u in new[]{r.Left,r.Right})foreach(var v in new[]{r.Top,r.Bottom})Box(new Rectangle(u-3,v-3,6,6),accent);
+        }
+        if(redacting&&redactDraft.Width>0&&redactDraft.Height>0){
+            var dr=MapToPage(redactDraft);
+            Box(dr,Color.FromArgb(72,signal));
+            using(var pen=new Pen(signal){DashStyle=DashStyle.Dash})g.DrawRectangle(pen,dr.X,dr.Y,Math.Max(1,dr.Width-1),Math.Max(1,dr.Height-1));
         }
         x=W-243;
         Box(new Rectangle(W-256,74,256,H-74),Rgb(0x212327));
         Seam(W-256,74,H-74);
         Section(wallMode?"01   DESKTOP FIT":"01   CROP  /  RESIZE",x,83,227);
         if(wallMode){
-            Button(new Rectangle(x,116,112,28),"Fill",()=>{contain=false;ResetCrop();},!contain);
-            Button(new Rectangle(x+115,116,112,28),"Fit",()=>{contain=true;ResetCrop();},contain);
+            Button(new Rectangle(x,116,112,28),"Fill",()=>{PushUndo();contain=false;ResetCrop();},!contain);
+            Button(new Rectangle(x+115,116,112,28),"Fit",()=>{PushUndo();contain=true;ResetCrop();},contain);
             Label("Primary resolution   ·   All monitors",new Rectangle(x,156,233,24),muted);
         }else{
-            for(int i=0;i<6;i++){int n=i;Button(new Rectangle(x+(i%3)*77,113+(i/3)*31,74,28),ratios[i],()=>{ratio=n;ResetCrop();},ratio==n);}
+            for(int i=0;i<6;i++){int n=i;Button(new Rectangle(x+(i%3)*77,113+(i/3)*31,74,28),ratios[i],()=>{PushUndo();ratio=n;ResetCrop();},ratio==n);}
             Label("Width (px)",new Rectangle(x,181,88,26),muted);
             Button(new Rectangle(x+85,181,84,27),widthText==""?(sizing?"|":"Auto"):widthText+(sizing?"|":""),()=>{sizing=true;widthText="";Invalidate();},sizing);
-            Button(new Rectangle(x+172,181,55,27),"Reset",()=>{widthText="";Invalidate();});
+            Button(new Rectangle(x+172,181,55,27),"Reset",()=>{if(widthText!=""){PushUndo();widthText="";Invalidate();}});
         }
         var dims=OutputSize();
         Display(new Rectangle(x,215,228,27));
         DisplayText(new Rectangle(x+8,215,211,27),dims.IsEmpty?"Invalid size":"OUTPUT     "+dims.Width+" × "+dims.Height,dial);
-        int y=Math.Min(286, H-282);
+        bool showHist=H>=610;
+        if(showHist)DrawHistogram(new Rectangle(x,249,228,46));
+        int y=Math.Min(showHist?318:286,H-282);
         Section("02   TONE",x,y-14,227);
         int step=Math.Min(63,(H-y-145)/3);
         y+=11;
         Adjust(y,"Brightness",bright,n=>bright=n);Adjust(y+step,"Contrast",contrast,n=>contrast=n);Adjust(y+2*step,"Saturation",saturation,n=>saturation=n);
         y+=step*3+3;
-        Button(new Rectangle(x,y,66,28),"Mono",()=>{saturation=saturation==-100?0:-100;Invalidate();},saturation==-100);
-        Button(new Rectangle(x+69,y,66,28),"Mirror",()=>{edit.RotateFlip(RotateFlipType.RotateNoneFlipX);Invalidate();});
+        Button(new Rectangle(x,y,66,28),"Mono",()=>{PushUndo();saturation=saturation==-100?0:-100;Invalidate();},saturation==-100);
+        Button(new Rectangle(x+69,y,66,28),"Mirror",()=>{PushUndo();editFlipX=!editFlipX;edit.RotateFlip(RotateFlipType.RotateNoneFlipX);DropHistogram();Invalidate();});
         Button(new Rectangle(x+138,y,90,28),"Before",()=>{beforeTone=true;Capture=true;Invalidate();},beforeTone,"Hold to bypass tone adjustments");
         if(H-135>y+32)Section("03   OUTPUT",x,H-126,227);
         else Rule(x,H-103,227);
         Button(new Rectangle(x,H-94,228,31),"Copy result",CopyPhoto);
         Primary(new Rectangle(x,H-57,228,40),wallMode?"Set as wallpaper":"Save a copy",SaveCopy,"Ctrl+S");
         Plate(new Rectangle(0,H-41,W-256,41));barY=H-34;
-        Key(10,75,"Left",()=>Rotate(true),"rotateL","Rotate left   Shift+R");Key(88,75,"Right",()=>Rotate(false),"rotate","Rotate right   R");
-        Label(wallMode&&contain?"Fit the whole picture":beforeTone?"Original colours":"Drag a corner to crop   ·   Wheel to resize",new Rectangle(177,barY,W-446,27),muted);
+        int bx=Key(10,75,"Left",()=>Rotate(true),"rotateL","Rotate left   Shift+R");
+        bx=Key(bx,75,"Right",()=>Rotate(false),"rotate","Rotate right   R");
+        bx=Key(bx,82,"Redact",()=>{redacting=!redacting;Invalidate();},"pixel","Drag to pixelate sensitive areas",redacting);
+        if(redacts.Count>0)bx=Key(bx,54,"Clear",()=>{PushUndo();redacts.Clear();Invalidate();},"","Clear redactions");
+        Label(redacting?"Drag over areas to pixelate   ·   Ctrl+Z to undo":wallMode&&contain?"Fit the whole picture":beforeTone?"Original colours":"Drag a corner to crop   ·   Wheel to resize",new Rectangle(bx+10,barY,Math.Max(40,W-268-bx),27),muted);
     }
 
 }

@@ -7,7 +7,7 @@ using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 
-// x64 libwebp 1.6.0, src/webp/decode.h. Supports both static and animated WebP (VP8X/ANIM/ANMF).
+// x64 libwebp 1.6.0, src/webp/decode.h. Supports static WebP and low-RAM streaming animated WebP.
 internal static class WebPicture {
     const string Library="libwebpdecoder.dll";
     [StructLayout(LayoutKind.Explicit,Size=240)]
@@ -77,11 +77,55 @@ internal static class WebPicture {
         if(hasAlph){
             buf[12]=(byte)'V';buf[13]=(byte)'P';buf[14]=(byte)'8';buf[15]=(byte)'X';
             PutU32(buf,16,10);
-            buf[20]=0x10; // alpha flag
+            buf[20]=0x10;
             PutU24(buf,24,fw-1);PutU24(buf,27,fh-1);
         }
         Buffer.BlockCopy(src,off,buf,12+extra,len);
         return buf;
+    }
+
+    struct AnmfFrame { public int off,len,x,y,w,h,delay; public bool disposeBg,noBlend; }
+
+    // Streams frames on demand onto one reusable canvas instead of keeping all decoded bitmaps in RAM.
+    sealed class WebpStream:IAnimSource {
+        readonly byte[] data;
+        readonly AnmfFrame[] list;
+        readonly Color bg;
+        Bitmap canvas;
+        int current=-1;
+        public Size Size {get;private set;}
+        public int Count {get{return list.Length;}}
+        public int Repeats {get;private set;}
+        public int Delay(int i){return list[i].delay;}
+        public WebpStream(byte[] raw,AnmfFrame[] frames,Size sz,Color back,int rep){
+            data=raw;list=frames;Size=sz;bg=back;Repeats=rep;
+            canvas=new Bitmap(sz.Width,sz.Height,PixelFormat.Format32bppPArgb);
+        }
+        void Apply(int i){
+            var f=list[i];
+            if(i>0&&list[i-1].disposeBg){
+                var prev=list[i-1];
+                using(var g=Graphics.FromImage(canvas)){
+                    g.CompositingMode=CompositingMode.SourceCopy;
+                    using(var br=new SolidBrush(bg))g.FillRectangle(br,prev.x,prev.y,prev.w,prev.h);
+                }
+            }
+            Size ignored;
+            using(var sub=DecodeBytes(WrapFrame(data,f.off,f.len,f.w,f.h),0,out ignored))
+            using(var g=Graphics.FromImage(canvas)){
+                g.CompositingMode=f.noBlend?CompositingMode.SourceCopy:CompositingMode.SourceOver;
+                g.DrawImage(sub,f.x,f.y,f.w,f.h);
+            }
+        }
+        public Bitmap Frame(int index){
+            if(index<current||current<0){
+                using(var g=Graphics.FromImage(canvas))g.Clear(Color.Transparent);
+                current=-1;
+            }
+            while(current<index)Apply(++current);
+            return canvas;
+        }
+        public void Dispose(){if(canvas!=null){canvas.Dispose();canvas=null;}}
     }
 
     internal static GifPlayer TryOpenAnimation(byte[] data){
@@ -89,63 +133,33 @@ internal static class WebPicture {
         int cw=0,ch=0,repeats=-1;
         bool animated=false;
         Color bg=Color.Transparent;
-        var frames=new List<Bitmap>();
-        var delays=new List<int>();
-        Bitmap canvas=null;
-        try{
-            int pos=12;
-            while(pos+8<=data.Length){
-                int size=(int)BitConverter.ToUInt32(data,pos+4);
-                int payload=pos+8;
-                if(size<0||payload+size>data.Length)break;
-                if(Tag(data,pos,"VP8X")&&size>=10){
-                    animated=(data[payload]&0x02)!=0;
-                    cw=1+U24(data,payload+4);ch=1+U24(data,payload+7);
-                    if(!animated||cw<=0||ch<=0||(long)cw*ch>135000000)return null;
-                }else if(Tag(data,pos,"ANIM")&&size>=6){
-                    bg=Color.FromArgb(data[payload+3],data[payload+2],data[payload+1],data[payload]);
-                    int loops=BitConverter.ToUInt16(data,payload+4);
-                    repeats=loops==0?-1:loops-1;
-                }else if(Tag(data,pos,"ANMF")&&animated&&size>16&&cw>0&&ch>0){
-                    int fx=2*U24(data,payload),fy=2*U24(data,payload+3);
-                    int fw=1+U24(data,payload+6),fh=1+U24(data,payload+9);
-                    int dur=U24(data,payload+12);
-                    int flags=data[payload+15];
-                    bool disposeBg=(flags&0x01)!=0,noBlend=(flags&0x02)!=0;
-                    if(canvas==null){
-                        canvas=new Bitmap(cw,ch,PixelFormat.Format32bppPArgb);
-                        using(var g=Graphics.FromImage(canvas))g.Clear(Color.Transparent);
-                    }
-                    Size ignored;
-                    using(var sub=DecodeBytes(WrapFrame(data,payload+16,size-16,fw,fh),0,out ignored)){
-                        using(var g=Graphics.FromImage(canvas)){
-                            g.CompositingMode=noBlend?CompositingMode.SourceCopy:CompositingMode.SourceOver;
-                            g.DrawImage(sub,fx,fy,fw,fh);
-                        }
-                        frames.Add((Bitmap)canvas.Clone());
-                        delays.Add(dur<16?100:dur);
-                        if(disposeBg){
-                            using(var g=Graphics.FromImage(canvas)){
-                                g.CompositingMode=CompositingMode.SourceCopy;
-                                using(var br=new SolidBrush(bg))g.FillRectangle(br,fx,fy,fw,fh);
-                            }
-                        }
-                    }
-                    if(frames.Count>=600)break;
-                }
-                pos=payload+size+(size&1);
+        var list=new List<AnmfFrame>();
+        int pos=12;
+        while(pos+8<=data.Length){
+            int size=(int)BitConverter.ToUInt32(data,pos+4);
+            int payload=pos+8;
+            if(size<0||payload+size>data.Length)break;
+            if(Tag(data,pos,"VP8X")&&size>=10){
+                animated=(data[payload]&0x02)!=0;
+                cw=1+U24(data,payload+4);ch=1+U24(data,payload+7);
+                if(!animated||cw<=0||ch<=0||(long)cw*ch>135000000)return null;
+            }else if(Tag(data,pos,"ANIM")&&size>=6){
+                bg=Color.FromArgb(data[payload+3],data[payload+2],data[payload+1],data[payload]);
+                int loops=BitConverter.ToUInt16(data,payload+4);
+                repeats=loops==0?-1:loops-1;
+            }else if(Tag(data,pos,"ANMF")&&animated&&size>16&&cw>0&&ch>0){
+                int dur=U24(data,payload+12),flags=data[payload+15];
+                list.Add(new AnmfFrame{
+                    off=payload+16,len=size-16,
+                    x=2*U24(data,payload),y=2*U24(data,payload+3),
+                    w=1+U24(data,payload+6),h=1+U24(data,payload+9),
+                    delay=dur<16?100:dur,disposeBg=(flags&0x01)!=0,noBlend=(flags&0x02)!=0
+                });
             }
-            if(canvas!=null){canvas.Dispose();canvas=null;}
-            if(frames.Count<=1){
-                foreach(var f in frames)f.Dispose();
-                return null;
-            }
-            return GifPlayer.FromFrames(frames.ToArray(),delays.ToArray(),repeats);
-        }catch(Exception){
-            if(canvas!=null)canvas.Dispose();
-            foreach(var f in frames)f.Dispose();
-            return null;
+            pos=payload+size+(size&1);
         }
+        if(list.Count<=1)return null;
+        return GifPlayer.FromSource(new WebpStream(data,list.ToArray(),new Size(cw,ch),bg,repeats));
     }
 
     internal static Bitmap Load(FileStream input,int edge,out Size actual){
@@ -172,7 +186,6 @@ internal static class WebPicture {
                     c.pixels=bits.Scan0;c.stride=bits.Stride;
                     c.capacity=new UIntPtr(checked((uint)(bits.Stride*size.Height)));
                     if(WebPDecode(src,bytes,ref c)!=0){
-                        // Animated WebP: decode first frame cleanly for previews and thumbnails.
                         result.UnlockBits(bits);bits=null;result.Dispose();result=null;
                         input.Position=0;
                         var raw=new byte[length];

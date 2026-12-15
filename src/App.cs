@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
 using System.Collections.Generic;
 using System.Drawing;
@@ -17,7 +18,7 @@ partial class Still:Form {
     [DllImport("user32.dll")]static extern bool SetProcessDPIAware();
     [DllImport("shlwapi.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]static extern int StrCmpLogicalW(string a,string b);
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool SystemParametersInfoW(uint action,uint param,string file,uint flags);
-    const string Types="*.png;*.jpg;*.jpeg;*.jpe;*.jfif;*.bmp;*.dib;*.gif;*.tif;*.tiff;*.webp;*.heic;*.heif;*.avif;*.jxl;*.jxr;*.wdp;*.hdp;*.dds;*.tga;*.qoi;*.ico;*.cur";
+    const string Types="*.png;*.apng;*.jpg;*.jpeg;*.jpe;*.jfif;*.bmp;*.dib;*.gif;*.tif;*.tiff;*.webp;*.heic;*.heif;*.avif;*.jxl;*.jxr;*.wdp;*.hdp;*.dds;*.tga;*.qoi;*.ico;*.cur";
     static readonly string[] extensions=Types.Replace("*","").Split(';');
     static readonly string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Still");
     static readonly string wallpaper=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Microsoft\Windows\Themes\TranscodedWallpaper");
@@ -37,6 +38,51 @@ partial class Still:Form {
     static extern int SetCurrentProcessExplicitAppUserModelID(string id);
     [DllImport("user32.dll",EntryPoint="LoadIconW")]
     static extern IntPtr LoadIcon(IntPtr module,IntPtr resource);
+    static string PipeName{get{return "Still.SingleInstance."+Environment.UserName;}}
+    static bool SingleWindowEnabled(){
+        try{
+            string ini=Path.Combine(home,"still.ini");
+            if(!File.Exists(ini))return false;
+            foreach(var line in File.ReadAllLines(ini))if(line=="single=On")return true;
+        }catch(Exception){}
+        return false;
+    }
+    static bool TryForwardInstance(string[] args){
+        try{
+            using(var client=new NamedPipeClientStream(".",PipeName,PipeDirection.Out)){
+                client.Connect(120);
+                using(var w=new StreamWriter(client,System.Text.Encoding.UTF8))w.Write(String.Join("\n",args));
+                return true;
+            }
+        }catch(Exception){return false;}
+    }
+    CancellationTokenSource pipeCancel;
+    void StartPipeServer(){
+        if(test)return;
+        pipeCancel=new CancellationTokenSource();
+        var token=pipeCancel.Token;
+        Task.Run(()=>{
+            while(!token.IsCancellationRequested){
+                try{
+                    using(var server=new NamedPipeServerStream(PipeName,PipeDirection.In,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous)){
+                        var ar=server.BeginWaitForConnection(null,null);
+                        int idx=WaitHandle.WaitAny(new[]{ar.AsyncWaitHandle,token.WaitHandle});
+                        if(idx!=0)return;
+                        server.EndWaitForConnection(ar);
+                        string payload;
+                        using(var r=new StreamReader(server,System.Text.Encoding.UTF8))payload=r.ReadToEnd();
+                        var incoming=String.IsNullOrEmpty(payload)?new string[0]:payload.Split('\n');
+                        if(!IsDisposed&&IsHandleCreated)BeginInvoke(new Action(()=>{
+                            if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
+                            Activate();
+                            bool crop=incoming.Length==2&&incoming[0]=="--edit";
+                            if(incoming.Length>0)Safe(()=>Open(crop?incoming.Skip(1).ToArray():incoming,crop));
+                        }));
+                    }
+                }catch(Exception){if(token.IsCancellationRequested)return;Thread.Sleep(250);}
+            }
+        });
+    }
     [STAThread]static int Main(string[] args){
         SetProcessDPIAware();
         SetCurrentProcessExplicitAppUserModelID("Still.ImageViewer");
@@ -44,6 +90,7 @@ partial class Still:Form {
 #if TEST
         return Check(args);
 #else
+        if(SingleWindowEnabled()&&TryForwardInstance(args))return 0;
         using(var s=new Still(args,false))Application.Run(s);
         return 0;
 #endif
@@ -70,11 +117,13 @@ partial class Still:Form {
         debounce.Tick+=delegate{debounce.Stop();Palette();if(artDirty){artDirty=false;ArtChanged();}};
         Shown+=delegate{
             Watch();
+            StartPipeServer();
             if(!On("sync"))UpdateIcon();
             bool crop=args.Length==2&&args[0]=="--edit";
             if(args.Length>0)Safe(()=>Open(crop?args.Skip(1).ToArray():args,crop));
         };
         FormClosed+=delegate{
+            if(pipeCancel!=null){pipeCancel.Cancel();pipeCancel.Dispose();pipeCancel=null;}
             if(themedIcon!=null){Icon=null;themedIcon.Dispose();themedIcon=null;}
             ++serial;++scan;++tileVersion;if(hint!=null)hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
             if(watcher!=null)watcher.Dispose();
@@ -255,6 +304,34 @@ partial class Still:Form {
         }catch{b.Dispose();throw;}
     }
     bool busy;
+    string aheadPath;
+    Bitmap aheadBitmap;
+    Size aheadActual;
+    DateTime aheadStamp;
+    int aheadId,lastDir=1;
+    void DropAhead(){
+        ++aheadId;aheadPath=null;
+        if(aheadBitmap!=null){aheadBitmap.Dispose();aheadBitmap=null;}
+    }
+    async void PrefetchNext(){
+        if(test||gallery||editing||names.Length<2)return;
+        int n=(current+lastDir+names.Length)%names.Length;
+        if(n==current)return;
+        string path=names[n];
+        if(String.Equals(path,aheadPath,StringComparison.OrdinalIgnoreCase))return;
+        string ext=Path.GetExtension(path).ToLowerInvariant();
+        if(ext==".gif"||ext==".webp"||ext==".apng")return;
+        DropAhead();
+        int id=++aheadId;
+        int edge=On("eco")?-1:0;
+        Bitmap next=null;Size actual=Size.Empty;DateTime mod=DateTime.MinValue;
+        try{
+            mod=File.GetLastWriteTimeUtc(path);
+            next=await Task.Run(()=>Decode(path,edge,out actual));
+            if(id!=aheadId||IsDisposed||Disposing||gallery||editing){next.Dispose();return;}
+            aheadPath=path;aheadBitmap=next;aheadActual=actual;aheadStamp=mod;next=null;
+        }catch(Exception){if(next!=null)next.Dispose();}
+    }
     async void Request(string[] list,int n,bool crop=false,bool discover=false){
         if(n<0||n>=list.Length)return;
         int id=++serial;requested=n;busy=true;
@@ -265,21 +342,28 @@ partial class Still:Form {
             Size actual=Size.Empty;
             var modified=File.GetLastWriteTimeUtc(path);
             GifPlayer anim=null;
-            var b=await Task.Run(()=>{
-                anim=GifPlayer.TryOpen(path);
-                if(anim!=null){try{actual=anim.Size;return anim.Render();}catch{anim.Dispose();throw;}}
-                return Decode(path,On("eco")?-1:0,out actual);
-            });
+            Bitmap b=null;
+            if(!crop&&aheadBitmap!=null&&String.Equals(path,aheadPath,StringComparison.OrdinalIgnoreCase)&&modified==aheadStamp){
+                b=aheadBitmap;actual=aheadActual;aheadBitmap=null;aheadPath=null;
+            }else{
+                b=await Task.Run(()=>{
+                    anim=GifPlayer.TryOpen(path);
+                    if(anim!=null){try{actual=anim.Size;return anim.Render();}catch{anim.Dispose();throw;}}
+                    return Decode(path,On("eco")?-1:0,out actual);
+                });
+            }
             if(IsDisposed||id!=serial){b.Dispose();if(anim!=null)anim.Dispose();return;}
             scan++;ShowPhoto(b,path,list,n,false);native=actual;stamp=modified;preview=anim==null&&b.Size!=actual;
             if(anim!=null)StartGif(anim);
             if(crop)Editor(false);else if(inspect)FullPixels();
             if(discover)Scan(Path.GetDirectoryName(path),false);
+            if(!crop)PrefetchNext();
         }catch(Exception e){if(!IsDisposed&&id==serial)Say("Cannot open "+Path.GetFileName(path)+"   "+e.GetBaseException().Message);}
         finally{if(id==serial){busy=false;requested=-1;if(!IsDisposed)Invalidate();}decoding.Release();}
     }
     void Next(int d){
         if(names.Length<2)return;
+        lastDir=d<0?-1:1;
         int n=(requested>=0?requested:current)+d;
         if(On("loop"))n=(n+names.Length)%names.Length;
         if(n<0||n>=names.Length){if(sliding)Play();return;}
@@ -305,7 +389,7 @@ partial class Still:Form {
     void LeavePhoto(){
         string[] prevSheet=backSheet;string prevFolder=backFolder;
         backSheet=null;backFolder="";
-        StopSlide();inspect=false;
+        StopSlide();inspect=false;frameless=false;
         ReleasePictures();
         photo=null;reference=null;glow=null;edit=null;
         file="";names=new string[0];current=0;pasted=false;bytes=0;
@@ -321,7 +405,7 @@ partial class Still:Form {
         }
     }
     void ReleasePictures(){
-        StopGif();
+        StopGif();DropAhead();
         if(photo!=null&&photo!=reference)photo.Dispose();
         if(reference!=null)reference.Dispose();
         if(glow!=null)glow.Dispose();
