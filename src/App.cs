@@ -17,7 +17,7 @@ partial class Still:Form {
     [DllImport("user32.dll")]static extern bool SetProcessDPIAware();
     [DllImport("shlwapi.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]static extern int StrCmpLogicalW(string a,string b);
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool SystemParametersInfoW(uint action,uint param,string file,uint flags);
-    const string Types="*.png;*.jpg;*.jpeg;*.jfif;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.heic;*.avif;*.ico";
+    const string Types="*.png;*.jpg;*.jpeg;*.jpe;*.jfif;*.bmp;*.dib;*.gif;*.tif;*.tiff;*.webp;*.heic;*.heif;*.avif;*.jxl;*.jxr;*.wdp;*.hdp;*.dds;*.tga;*.qoi;*.ico;*.cur";
     static readonly string[] extensions=Types.Replace("*","").Split(';');
     static readonly string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Still");
     static readonly string wallpaper=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Microsoft\Windows\Themes\TranscodedWallpaper");

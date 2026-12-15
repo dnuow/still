@@ -62,6 +62,16 @@ Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; Va
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".heic"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".avif"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".ico"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".jpe"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".dib"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".heif"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".jxl"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".jxr"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".wdp"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".dds"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".tga"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".qoi"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".cur"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\Still.Image"; ValueType: string; ValueName: ""; ValueData: "Still Image"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Still.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Still-stripes.ico"",0"
 Root: HKCU; Subkey: "Software\Classes\Still.Image\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Still.exe"" ""%1"""
@@ -79,6 +89,16 @@ Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: s
 Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".heic"; ValueData: "Still.Image"
 Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".avif"; ValueData: "Still.Image"
 Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ico"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpe"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dib"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".heif"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jxl"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jxr"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wdp"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dds"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tga"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".qoi"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cur"; ValueData: "Still.Image"
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Still"; ValueData: "Software\Still\Capabilities"; Flags: uninsdeletevalue
 
 [Code]

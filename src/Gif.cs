@@ -5,10 +5,11 @@ using System.Drawing.Imaging;
 using System.IO;
 using Timer=System.Windows.Forms.Timer;
 
-// Native animated GIF decoder and frame stepper. Keeps bytes in memory so the file is never locked.
+// Native animated GIF & animated WebP decoder and frame stepper. Keeps bytes in memory so the file is never locked.
 sealed class GifPlayer:IDisposable {
     MemoryStream stream;
     Image image;
+    Bitmap[] frames;
     readonly int[] delays;
     public readonly int Count;
     public readonly int Repeats;
@@ -33,18 +34,32 @@ sealed class GifPlayer:IDisposable {
     }
     public int Index;
     int turns;
-    public Size Size {get{return (turns&1)==0?image.Size:new Size(image.Height,image.Width);}}
+    Size BaseSize {get{return frames!=null?frames[0].Size:image.Size;}}
+    public Size Size {get{var s=BaseSize;return (turns&1)==0?s:new Size(s.Height,s.Width);}}
     public int Delay {get{return delays[Index];}}
 
     GifPlayer(MemoryStream s,Image img,int count,int[] ms,int repeats){
         Repeats=repeats;
         stream=s;image=img;Count=count;delays=ms;
     }
+    GifPlayer(Bitmap[] list,int[] ms,int repeats){
+        frames=list;Count=list.Length;delays=ms;Repeats=repeats;
+    }
+    internal static GifPlayer FromFrames(Bitmap[] list,int[] ms,int repeats){
+        return new GifPlayer(list,ms,repeats);
+    }
     public static GifPlayer TryOpen(string path){
-        if(!String.Equals(Path.GetExtension(path),".gif",StringComparison.OrdinalIgnoreCase))return null;
         MemoryStream ms=null;Image img=null;
         try{
+            byte[] head=new byte[12];
+            int got;
+            using(var fs=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+                got=fs.Read(head,0,12);
+            bool isGif=got>=6&&head[0]=='G'&&head[1]=='I'&&head[2]=='F'&&head[3]=='8';
+            bool isWebp=WebPicture.IsWebP(head,got);
+            if(!isGif&&!isWebp)return null;
             var bytes=File.ReadAllBytes(path);
+            if(isWebp)return WebPicture.TryOpenAnimation(bytes);
             if(bytes.Length<13||(long)BitConverter.ToUInt16(bytes,6)*BitConverter.ToUInt16(bytes,8)>135000000)return null;
             ms=new MemoryStream(bytes);
             img=Image.FromStream(ms,false,false);
@@ -80,7 +95,8 @@ sealed class GifPlayer:IDisposable {
         if(vertical^swap)flipY=!flipY;else flipX=!flipX;
     }
     public Bitmap Render(Bitmap reuse=null){
-        image.SelectActiveFrame(FrameDimension.Time,Index);
+        Image src=frames!=null?(Image)frames[Index]:image;
+        if(frames==null)image.SelectActiveFrame(FrameDimension.Time,Index);
         Size sz=Size;
         Bitmap target=reuse!=null&&reuse.Width==sz.Width&&reuse.Height==sz.Height?reuse:
             new Bitmap(sz.Width,sz.Height,PixelFormat.Format32bppPArgb);
@@ -88,17 +104,18 @@ sealed class GifPlayer:IDisposable {
             gr.CompositingMode=CompositingMode.SourceCopy;
             gr.Clear(Color.Transparent);
             if(turns==0&&!flipX&&!flipY){
-                gr.DrawImage(image,0,0,image.Width,image.Height);
+                gr.DrawImage(src,0,0,src.Width,src.Height);
             }else{
                 gr.TranslateTransform(sz.Width/2f,sz.Height/2f);
                 gr.RotateTransform(turns*90);
                 gr.ScaleTransform(flipX?-1:1,flipY?-1:1);
-                gr.DrawImage(image,-image.Width/2f,-image.Height/2f,image.Width,image.Height);
+                gr.DrawImage(src,-src.Width/2f,-src.Height/2f,src.Width,src.Height);
             }
         }
         return target;
     }
     public void Dispose(){
+        if(frames!=null){foreach(var f in frames)if(f!=null)f.Dispose();frames=null;}
         if(image!=null){image.Dispose();image=null;}
         if(stream!=null){stream.Dispose();stream=null;}
     }

@@ -74,8 +74,9 @@ internal static class WindowsImage {
             try{
                 try{factory.FromFile(input.SafeFileHandle.DangerousGetHandle(),IntPtr.Zero,0,out decoder);}
                 catch(COMException){
-                    if(!String.Equals(Path.GetExtension(path),".webp",StringComparison.OrdinalIgnoreCase))throw;
-                    return WebPicture.Load(input,edge,out actual);
+                    var alt=ExtraFormats.TryLoad(input,path,edge,out actual);
+                    if(alt!=null)return alt;
+                    throw;
                 }
                 decoder.FrameAt(0,out f);
                 int w,h;f.GetSize(out w,out h);

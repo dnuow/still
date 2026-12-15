@@ -48,6 +48,32 @@ partial class Still {
         }
         File.WriteAllBytes(jpeg,new byte[]{255,216,255,196,0,9});
         Assert(ProgressivePreview.TryRead(jpeg,161,91,new Size(16,9))==null,"Truncated JPEG");
+        // Misnamed WebP (saved as .jpg), QOI, and TGA native decoders.
+        string fakeJpg="disguised.jpg";
+        File.Copy(webp,fakeJpg,true);
+        using(var b=WindowsImage.Load(fakeJpg,0,out actual))
+            Assert(actual==new Size(32,16)&&b.GetPixel(3,2).A==128,"Misnamed WebP");
+        string qoiPath="sample.qoi";
+        byte[] qoi={
+            (byte)'q',(byte)'o',(byte)'i',(byte)'f', 0,0,0,2, 0,0,0,2, 4,0,
+            0xff, 0x20,0x80,0xe0,0xff, 0xc2,
+            0,0,0,0,0,0,0,1
+        };
+        File.WriteAllBytes(qoiPath,qoi);
+        using(var b=WindowsImage.Load(qoiPath,0,out actual)){
+            Color c=b.GetPixel(1,1);
+            Assert(actual==new Size(2,2)&&c.R==0x20&&c.G==0x80&&c.B==0xe0,"QOI decode");
+        }
+        string tgaPath="sample.tga";
+        byte[] tga={
+            0,0,2, 0,0,0,0,0, 0,0,0,0, 2,0, 2,0, 32,0x28,
+            0x10,0x90,0xf0,0xff, 0x10,0x90,0xf0,0xff, 0x10,0x90,0xf0,0xff, 0x10,0x90,0xf0,0xff
+        };
+        File.WriteAllBytes(tgaPath,tga);
+        using(var b=WindowsImage.Load(tgaPath,0,out actual)){
+            Color c=b.GetPixel(0,0);
+            Assert(actual==new Size(2,2)&&c.R==0xf0&&c.G==0x90&&c.B==0x10,"TGA decode");
+        }
     }
     static int Check(string[] args){
         try{
