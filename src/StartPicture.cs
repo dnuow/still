@@ -15,15 +15,16 @@ partial class Still {
     int oldX,oldY;
     Point artAnchor;
     Bitmap art,artFrame;
+    const int ArtInnerH=186;
     int ArtInnerW {
         get{
-            if(LogoOnly)return 182;
-            if(cfg["cardshape"]=="Square")return 182;
-            if(cfg["cardshape"]=="Wide")return 328;
-            return art==null?328:Limit((int)Math.Round(182d*art.Width/art.Height),182,328);
+            if(LogoOnly)return ArtInnerH;
+            if(cfg["cardshape"]=="Square")return ArtInnerH;
+            if(cfg["cardshape"]=="Wide")return 332;
+            return art==null?332:Limit((int)Math.Round((double)ArtInnerH*art.Width/art.Height),ArtInnerH,332);
         }
     }
-    int ArtBoxW {get{return ArtInnerW+6;}}
+    int ArtBoxW {get{return ArtInnerW+2;}}
     int CardWidth {get{return ArtBoxW+338;}}
     Rectangle ArtBounds{get{return new Rectangle((W-CardWidth)/2+22,(H-7)/2-94,ArtBoxW,188);}}
     bool HomeVisible{get{return !gallery&&photo==null&&!busy;}}
@@ -118,9 +119,9 @@ partial class Still {
     }
     Rectangle Placement(){
         int pw=ArtInnerW;
-        double scale=artFit?Math.Min((double)pw/art.Width,182d/art.Height):Math.Max((double)pw/art.Width,182d/art.Height);
+        double scale=artFit?Math.Min((double)pw/art.Width,(double)ArtInnerH/art.Height):Math.Max((double)pw/art.Width,(double)ArtInnerH/art.Height);
         int w=Math.Max(1,(int)Math.Round(art.Width*scale)),h=Math.Max(1,(int)Math.Round(art.Height*scale));
-        return new Rectangle((pw-w)*(artFit?500:artX)/1000,(182-h)*(artFit?500:artY)/1000,w,h);
+        return new Rectangle((pw-w)*(artFit?500:artX)/1000,(ArtInnerH-h)*(artFit?500:artY)/1000,w,h);
     }
     void StartDragArt(){
         if(art==null||artFit){ArtMenu(mouse);return;}
@@ -134,7 +135,7 @@ partial class Still {
         int pw=ArtInnerW;
         var dest=Placement();
         if(dest.Width>pw)artX=Limit(oldX-x*1000/(dest.Width-pw),0,1000);
-        if(dest.Height>182)artY=Limit(oldY-y*1000/(dest.Height-182),0,1000);
+        if(dest.Height>ArtInnerH)artY=Limit(oldY-y*1000/(dest.Height-ArtInnerH),0,1000);
         RedrawArt();
     }
     void FinishArt(Point pos){
@@ -273,14 +274,13 @@ partial class Still {
     }
     void PaintArt(){
         var display=ArtBounds;
-        Well(display);
-        var panel=Rectangle.Inflate(display,-3,-3);
+        var panel=Rectangle.Inflate(display,-1,-1);
         Box(panel,Mix(ink,signal,5));
         if(HomeVisible&&!artTried)LoadArt(artSource,false);
         if(LogoOnly){
             if(artPixel==1){
                 Shade(panel,Rgb(0x202329),Rgb(0x0d0e11));
-                using(var logo=StripeCuts(new Rectangle(panel.X+51,panel.Y+67,80,48),4))
+                using(var logo=StripeCuts(new Rectangle(panel.X+53,panel.Y+69,80,48),4))
                 using(var paint=new SolidBrush(SkyColour)){
                     var smooth=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
                     g.FillPath(paint,logo);g.SmoothingMode=smooth;
@@ -290,14 +290,14 @@ partial class Still {
                 int key=SkyColour.ToArgb()^(artPixel*397);
                 if(artFrame==null||logoCacheKey!=key){
                     if(artFrame!=null)artFrame.Dispose();
-                    int w=(182+step-1)/step,h=(182+step-1)/step;
+                    int w=(ArtInnerH+step-1)/step,h=(ArtInnerH+step-1)/step;
                     artFrame=new Bitmap(w,h,PixelFormat.Format32bppPArgb);
                     using(var painter=Graphics.FromImage(artFrame)){
                         using(var bg=new LinearGradientBrush(new Rectangle(0,0,w,h),Rgb(0x202329),Rgb(0x0d0e11),90f))
                             painter.FillRectangle(bg,0,0,w,h);
-                        painter.ScaleTransform(w/182f,h/182f);
+                        painter.ScaleTransform(w/(float)ArtInnerH,h/(float)ArtInnerH);
                         painter.SmoothingMode=SmoothingMode.None;
-                        using(var logo=StripeCuts(new Rectangle(51,67,80,48),4))
+                        using(var logo=StripeCuts(new Rectangle(53,69,80,48),4))
                         using(var paint=new SolidBrush(SkyColour))
                             painter.FillPath(paint,logo);
                     }
@@ -314,10 +314,10 @@ partial class Still {
         }else if(art!=null){
             int step=Math.Max(1,artPixel),pw=ArtInnerW;
             if(artFrame==null){
-                int w=(pw+step-1)/step,h=(182+step-1)/step;
+                int w=(pw+step-1)/step,h=(ArtInnerH+step-1)/step;
                 artFrame=new Bitmap(w,h,PixelFormat.Format32bppPArgb);
                 using(var painter=Graphics.FromImage(artFrame)){
-                    painter.ScaleTransform(w/(float)pw,h/182f);
+                    painter.ScaleTransform(w/(float)pw,h/(float)ArtInnerH);
                     painter.InterpolationMode=InterpolationMode.HighQualityBicubic;
                     painter.PixelOffsetMode=PixelOffsetMode.Half;
                     using(var attr=new ImageAttributes()){
@@ -367,6 +367,8 @@ partial class Still {
         }else{
             Label("Choose a picture",panel,signal,dial,1);
         }
+        Edge(display,Rgb(0x101114));
+        Line(display.Left,display.Bottom,display.Right-1,display.Bottom,Rgb(0x46484e));
         Hot(display,StartDragArt);
         PictureTag(panel);
     }
@@ -382,7 +384,7 @@ partial class Still {
                 float goal=RevealWanted?1:0;
                 artReveal+=Math.Sign(goal-artReveal)*.14f;
                 if(Math.Abs(goal-artReveal)<.14f){artReveal=goal;revealTimer.Stop();}
-                if(HomeVisible)Invalidate(TagSlot(Rectangle.Inflate(ArtBounds,-3,-3)));
+                if(HomeVisible)Invalidate(TagSlot(Rectangle.Inflate(ArtBounds,-1,-1)));
             };
         }
         if((RevealWanted?1:0)!=artReveal)revealTimer.Start();
