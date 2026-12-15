@@ -41,8 +41,12 @@ partial class Still:Form {
         SyncGifTimer();
         ReleaseStartBuffer();Invalidate();
     }
+    int sortBy;
     void Filter(){
-        filtered=filter==""?sheet:sheet.Where(f=>Path.GetFileName(f).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
+        IEnumerable<string> q=filter==""?sheet:sheet.Where(f=>Path.GetFileName(f).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0);
+        if(sortBy==1)q=q.OrderByDescending(f=>{try{return File.GetLastWriteTimeUtc(f).Ticks;}catch(Exception){return 0L;}});
+        else if(sortBy==2)q=q.OrderByDescending(f=>{try{return new FileInfo(f).Length;}catch(Exception){return 0L;}});
+        filtered=q.ToArray();
         if(reverse)filtered=filtered.Reverse().ToArray();
         pickAnchor=-1;selectedIndex=rowOffset=0;tileVersion++;Invalidate();
     }
@@ -135,10 +139,11 @@ partial class Still:Form {
         int x=Key(9,59,"Back",LeaveSheet);
         x=Key(x,99,"Open folder",()=>Pick(true),"open");
         x=Key(x,93,"Favourites",Faves,"star");x=Key(x,79,"Recent",Recent,"clock");
-        var bar=new Rectangle(x+8,39,W-x-168,27);Well(bar);
+        var bar=new Rectangle(x+8,39,W-x-226,27);Well(bar);
         Glyph("search",bar.X+8,bar.Y+5,filter==""?muted:accent);
         Label(filter.Length==0?"Type to find images":filter+"|",new Rectangle(bar.X+32,bar.Y,bar.Width-65,27),filter==""?muted:light);
         if(filter!="")Button(new Rectangle(bar.Right-25,bar.Y+2,23,23),"",()=>{filter="";Filter();},false,"Clear filter","exit");
+        Key(W-208,55,new[]{"Name","Date","Size"}[sortBy],()=>{sortBy=(sortBy+1)%3;Filter();},"","Sort by Name / Date / Size");
         Key(W-150,66,reverse?"Z → A":"A → Z",()=>{reverse=!reverse;Filter();});
         Key(W-81,33,"−",()=>ResizeTiles(-32));Key(W-45,33,"+",()=>ResizeTiles(32));
         int size=Number("tiles"),height=(int)(size*.73)+29;

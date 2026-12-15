@@ -203,6 +203,7 @@ partial class Still:Form {
             else if(k==Keys.PageUp)MoveSelection(selectedIndex-cols*rows);
             else if(k==Keys.Home)MoveSelection(0);
             else if(k==Keys.End)MoveSelection(filtered.Length-1);
+            else if(k==Keys.Delete&&filter=="")RecycleGallery();
             return;
         }
         if(photo==null){if(k==Keys.Escape)Close();else if(k==Keys.Enter)Pick(false);else if(k==Keys.T)TogglePin();return;}
@@ -220,7 +221,7 @@ partial class Still:Form {
             Invalidate();return;
         }
         switch(k){
-        case Keys.Escape:if(sliding)StopSlide();else if(inspect)inspect=false;else if(reference!=null)Compare();else if(full)Fullscreen();else if(cfg["esc"]=="Close")Close();else LeavePhoto();break;
+        case Keys.Escape:if(sliding)StopSlide();else if(inspect)inspect=false;else if(showInfo)showInfo=false;else if(reference!=null)Compare();else if(full)Fullscreen();else if(cfg["esc"]=="Close")Close();else LeavePhoto();break;
         case Keys.Left:case Keys.PageUp:Next(-1);break;
         case Keys.Right:case Keys.PageDown:Next(1);break;
         case Keys.Home:Request(names,0);break;case Keys.End:Request(names,names.Length-1);break;
@@ -228,6 +229,10 @@ partial class Still:Form {
         case Keys.P:ToggleGif();break;
         case Keys.Oemcomma:JogGif(-1);break;
         case Keys.OemPeriod:JogGif(1);break;
+        case Keys.OemOpenBrackets:SpeedGif(-1);break;
+        case Keys.OemCloseBrackets:SpeedGif(1);break;
+        case Keys.O:showInfo=!showInfo;break;
+        case Keys.F3:RenameCurrent();break;
         case Keys.G:ToggleStrip();break;case Keys.R:Rotate(e.Shift);break;case Keys.A:Compare();break;
         case Keys.H:Flip(false);break;case Keys.V:Flip(true);break;case Keys.T:TogglePin();break;
         case Keys.Delete:RecycleCurrent();break;
@@ -288,6 +293,8 @@ partial class Still:Form {
                 add(TopMost?"Unpin window":"Always on top","T",TogglePin);
                 add(reference==null?"Compare images":"End comparison","A",Compare);
                 add(inspect?"Stop inspecting":"Inspect pixel colour","I",()=>{FullPixels();inspect=!inspect;Invalidate();});
+                add(showInfo?"Hide image info":"Image info","O",()=>{showInfo=!showInfo;Invalidate();});
+                if(!pasted)add("Rename…","F3",RenameCurrent);
                 if(!pasted)add("Use as background…","",()=>BeginBackdrop(file));
                 if(!pasted)add("Move to Recycle Bin","Del",RecycleCurrent);
                 if(!pasted)add("Use as start picture","",()=>{artSource=file;artX=artY=500;SaveArt();Say("Start picture saved");});

@@ -50,6 +50,20 @@ partial class Still {
         files.AddRange(Picked());Clipboard.SetFileDropList(files);
         Say("Copied "+files.Count+" files");
     }
+    void RecycleGallery(){
+        string[] targets=picks.Count>0?Picked():(selectedIndex>=0&&selectedIndex<filtered.Length?new[]{filtered[selectedIndex]}:new string[0]);
+        if(targets.Length==0)return;
+        string list=String.Join("\0",targets)+"\0\0";
+        var op=new SHFILEOPSTRUCT{hwnd=Handle,wFunc=3,pFrom=list,fFlags=0x40|0x10|0x04};
+        if(SHFileOperation(ref op)!=0||op.fAnyOperationsAborted){Say("Could not move to Recycle Bin");return;}
+        var gone=new HashSet<string>(targets,StringComparer.OrdinalIgnoreCase);
+        sheet=sheet.Where(f=>!gone.Contains(f)).ToArray();
+        picks.ExceptWith(gone);
+        int keep=selectedIndex;
+        Filter();
+        selectedIndex=filtered.Length==0?0:Limit(keep,0,filtered.Length-1);
+        Say(targets.Length==1?"Moved to Recycle Bin":targets.Length+" files moved to Recycle Bin");
+    }
     void StarPicks(){
         var added=Picked().Except(favourites,StringComparer.OrdinalIgnoreCase).ToArray();
         favourites.InsertRange(0,added);

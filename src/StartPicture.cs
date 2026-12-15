@@ -15,6 +15,8 @@ partial class Still {
     int oldX,oldY;
     Point artAnchor;
     Bitmap art,artFrame;
+    GifPlayer artGif;
+    Timer artGifTimer;
     const int ArtInnerH=186;
     int ArtInnerW {
         get{
@@ -47,27 +49,54 @@ partial class Still {
     }
     void FreeArt(){
         DropScenery();
+        if(artGifTimer!=null)artGifTimer.Stop();
+        if(artGif!=null){artGif.Dispose();artGif=null;}
         ++artSerial;artTried=artPressed=false;
         if(art!=null){art.Dispose();art=null;}
         if(artFrame!=null){artFrame.Dispose();artFrame=null;}
+    }
+    void StartArtGif(GifPlayer player){
+        if(artGifTimer!=null)artGifTimer.Stop();
+        if(artGif!=null)artGif.Dispose();
+        artGif=player;
+        if(artGif==null)return;
+        if(artGifTimer==null){
+            artGifTimer=new Timer();
+            artGifTimer.Tick+=delegate{
+                if(artGif==null||!HomeVisible||settings||guide||backgroundOpen||WindowState==FormWindowState.Minimized){artGifTimer.Stop();return;}
+                try{
+                    artGif.Index=(artGif.Index+1)%artGif.Count;
+                    Bitmap next=artGif.Render(art);
+                    if(next!=art){if(art!=null)art.Dispose();art=next;}
+                    artGifTimer.Interval=Math.Max(20,artGif.Delay);
+                    RedrawArt();
+                }catch(Exception){artGifTimer.Stop();}
+            };
+        }
+        artGifTimer.Interval=Math.Max(20,artGif.Delay);
+        if(!test)artGifTimer.Start();
     }
     async void LoadArt(string source,bool choosing){
         int id=++artSerial;
         artTried=true;
         string path=source==""?wallPath:source;
         Bitmap next=null;
+        GifPlayer anim=null;
         try{
             if(source!="-"&&!(source==""&&stockDesktop))next=await Task.Run(()=>{
+                anim=GifPlayer.TryOpen(path);
+                if(anim!=null)return anim.Render();
                 Size original;
                 return WindowsImage.Load(path,540,out original,false);
             });
-            if(id!=artSerial||IsDisposed||Disposing)return;
+            if(id!=artSerial||IsDisposed||Disposing){if(anim!=null)anim.Dispose();return;}
             if(choosing){artSource=source;artX=artY=500;SaveArt();}
             if(art!=null)art.Dispose();
             art=null;
-            if(HomeVisible){art=next;next=null;artHasAlpha=HasAlpha(art);RedrawArt();Invalidate();}
-            else artTried=false;
+            if(HomeVisible){art=next;next=null;artHasAlpha=HasAlpha(art);StartArtGif(anim);anim=null;RedrawArt();Invalidate();}
+            else{if(anim!=null)anim.Dispose();artTried=false;}
         }catch(Exception){
+            if(anim!=null)anim.Dispose();
             if(id!=artSerial||IsDisposed||Disposing)return;
             if(choosing)Say("Could not load that picture");
             else Invalidate(ArtBounds);

@@ -110,16 +110,25 @@ partial class Still {
     bool gifPaused,gifEnded;
     int gifRepeats;
 
+    static readonly double[] gifSpeeds={.25,.5,1,1.5,2};
+    int gifSpeed=2;
+    int GifInterval {get{return Math.Max(16,(int)Math.Round(gif.Delay/gifSpeeds[gifSpeed]));}}
+    void SpeedGif(int delta){
+        if(gif==null)return;
+        gifSpeed=Limit(gifSpeed+delta,0,gifSpeeds.Length-1);
+        SyncGifTimer();
+        Say("GIF speed   ·   "+gifSpeeds[gifSpeed]+"×");
+    }
     void StopGif(){
         if(gifTimer!=null)gifTimer.Stop();
         if(gif!=null){gif.Dispose();gif=null;}
-        gifPaused=false;
+        gifPaused=false;gifSpeed=2;
     }
     void SyncGifTimer(){
         if(gifTimer==null||IsDisposed||Disposing)return;
         bool run=gif!=null&&!gifPaused&&!gallery&&!editing&&WindowState!=System.Windows.Forms.FormWindowState.Minimized;
         if(!run){gifTimer.Stop();return;}
-        gifTimer.Interval=gif.Delay;
+        gifTimer.Interval=GifInterval;
         if(!test)gifTimer.Start();
     }
     void PauseGif(bool pause){
@@ -168,7 +177,7 @@ partial class Still {
             if(photo!=reference)photo.Dispose();
             photo=next;
         }
-        if(gifTimer!=null&&!gifPaused){gifTimer.Interval=gif.Delay;}
+        if(gifTimer!=null&&!gifPaused){gifTimer.Interval=GifInterval;}
         Invalidate(screen);
         if(!full)Invalidate(new Rectangle(0,H-bottom,W,bottom));
     }

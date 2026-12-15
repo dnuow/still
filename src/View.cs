@@ -16,7 +16,7 @@ using Timer=System.Windows.Forms.Timer;
 partial class Still:Form {
     Bitmap reference;
     string refTitle;
-    bool fit=true,inspect,dragging,dividing;
+    bool fit=true,inspect,dragging,dividing,showInfo;
     int dx,dy;
     double scale=1,split=.5;
     Rectangle picture,other;
@@ -86,7 +86,39 @@ partial class Still:Form {
                 Label(val,new Rectangle(r.X+34,r.Y,178,32),light,mono);
             }
         }
+        if(showInfo&&reference==null)DrawInfoHud();
         g.Restore(saved);
+    }
+    static int Gcd(int a,int b){while(b!=0){int t=a%b;a=b;b=t;}return Math.Max(1,a);}
+    void DrawInfoHud(){
+        int gdiv=Gcd(native.Width,native.Height);
+        int rw=native.Width/gdiv,rh=native.Height/gdiv;
+        string ratio=rw<=32&&rh<=32?rw+":"+rh:((double)native.Width/native.Height).ToString("0.##")+":1";
+        double mp=native.Width*(double)native.Height/1000000d;
+        string fmt=pasted?"CLIP":Path.GetExtension(file).TrimStart('.').ToUpperInvariant();
+        string sz=bytes==0?"—":bytes<1048576?Math.Ceiling(bytes/1024d)+" KB":(bytes/1048576d).ToString("0.00")+" MB";
+        var rows=new List<string[]>{
+            new[]{"FILE",pasted?"Clipboard":Path.GetFileName(file)},
+            new[]{"SIZE",native.Width+" × "+native.Height+"   ("+mp.ToString("0.#")+" MP · "+ratio+")"},
+            new[]{"DISK",sz+"   ·   "+fmt}
+        };
+        if(!pasted&&!String.IsNullOrEmpty(file)){
+            string dir=Path.GetDirectoryName(file);
+            rows.Add(new[]{"DIR",String.IsNullOrEmpty(dir)?"":Path.GetFileName(dir)==""?dir:Path.GetFileName(dir)});
+            try{rows.Add(new[]{"DATE",File.GetLastWriteTime(file).ToString("dd MMM yyyy  HH:mm")});}catch(Exception){}
+        }
+        if(gif!=null)rows.Add(new[]{"GIF",gif.Count+" frames  ·  "+gif.Delay+" ms  ·  "+gifSpeeds[gifSpeed]+"×"});
+        int h=16+rows.Count*22,w=328;
+        var box=new Rectangle(screen.X+12,screen.Y+12,Math.Min(w,screen.Width-24),h);
+        Box(box,Color.FromArgb(228,Rgb(0x181a1e)));
+        Edge(box,Rgb(0x3a3d44));
+        Line(box.X+1,box.Y+1,box.Right-2,box.Y+1,signal);
+        int y=box.Y+9;
+        foreach(var r in rows){
+            Label(r[0],new Rectangle(box.X+10,y,44,20),signal,micro);
+            Label(r[1],new Rectangle(box.X+56,y,box.Width-66,20),light,small);
+            y+=22;
+        }
     }
     void CompareLabel(Rectangle area,string tag,string name){
         Well(area);var badge=new Rectangle(area.X+2,area.Y+2,26,23);
@@ -131,6 +163,34 @@ partial class Still:Form {
     }
     [DllImport("shell32.dll",CharSet=CharSet.Unicode)]
     static extern int SHFileOperation(ref SHFILEOPSTRUCT op);
+    void RenameCurrent(){
+        if(photo==null||pasted||editing||String.IsNullOrEmpty(file)||!File.Exists(file))return;
+        string dir=Path.GetDirectoryName(file),ext=Path.GetExtension(file),stem=Path.GetFileNameWithoutExtension(file);
+        using(var dlg=new Form{Text="Rename",FormBorderStyle=FormBorderStyle.FixedDialog,StartPosition=FormStartPosition.CenterParent,
+            ClientSize=new Size(360,104),MaximizeBox=false,MinimizeBox=false,BackColor=Rgb(0x212327),ForeColor=light,Font=font}){
+            var lbl=new Label{Text="New name ("+ext+")",Left=14,Top=12,Width=332,Height=18,ForeColor=muted};
+            var box=new TextBox{Text=stem,Left=14,Top=34,Width=332,BackColor=Rgb(0x141619),ForeColor=light,BorderStyle=BorderStyle.FixedSingle};
+            var ok=new Button{Text="Rename",DialogResult=DialogResult.OK,Left=192,Top=66,Width=74,Height=26,FlatStyle=FlatStyle.Flat,BackColor=Rgb(0x30333a),ForeColor=light};
+            var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Left=272,Top=66,Width=74,Height=26,FlatStyle=FlatStyle.Flat,BackColor=Rgb(0x282a30),ForeColor=muted};
+            ok.FlatAppearance.BorderColor=signal;cancel.FlatAppearance.BorderColor=Rgb(0x3f424a);
+            dlg.Controls.AddRange(new Control[]{lbl,box,ok,cancel});
+            dlg.AcceptButton=ok;dlg.CancelButton=cancel;
+            if(dlg.ShowDialog(this)!=DialogResult.OK)return;
+            string nextStem=box.Text.Trim();
+            if(nextStem.Length==0||nextStem==stem)return;
+            if(nextStem.IndexOfAny(Path.GetInvalidFileNameChars())>=0){Say("Invalid filename characters");return;}
+            string target=Path.Combine(dir,nextStem+ext);
+            if(File.Exists(target)){Say("A file with that name already exists");return;}
+            string old=file;
+            File.Move(old,target);
+            file=target;
+            if(current>=0&&current<names.Length)names[current]=target;
+            int fi=favourites.IndexOf(old);if(fi>=0){favourites[fi]=target;Store("favourites",favourites);}
+            int ri=recent.IndexOf(old);if(ri>=0){recent[ri]=target;Store("recent",recent);}
+            Text="Still — "+Path.GetFileName(target);
+            Say("Renamed to "+Path.GetFileName(target));
+        }
+    }
     void RecycleCurrent(){
         if(photo==null||pasted||editing||String.IsNullOrEmpty(file)||!File.Exists(file))return;
         string victim=file;

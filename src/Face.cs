@@ -211,7 +211,9 @@ partial class Still:Form {
         }
         if(infoEnd-x>96){
             string size=bytes==0||infoEnd-x<166?"":bytes<1048576?"   "+Math.Ceiling(bytes/1024d)+" KB":"   "+(bytes/1048576d).ToString("0.0")+" MB";
-            Label(native.Width+" × "+native.Height+size,new Rectangle(x+10,barY,infoEnd-x-10,27),muted,mono);
+            var infoRect=new Rectangle(x+10,barY,infoEnd-x-10,27);
+            Label(native.Width+" × "+native.Height+size,infoRect,showInfo?signal:muted,mono);
+            Hot(infoRect,()=>{showInfo=!showInfo;Invalidate();},"Image info   O");
         }
         Seam(y-10,barY+4,19);
         x=y;

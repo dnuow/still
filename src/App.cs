@@ -78,7 +78,7 @@ partial class Still:Form {
             if(themedIcon!=null){Icon=null;themedIcon.Dispose();themedIcon=null;}
             ++serial;++scan;++tileVersion;if(hint!=null)hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
             if(watcher!=null)watcher.Dispose();
-            FreeArt();if(backTimer!=null)backTimer.Dispose();if(revealTimer!=null)revealTimer.Dispose();if(gifTimer!=null)gifTimer.Dispose();ClearThumbs();ReleasePictures();fillBrush.Dispose();linePen.Dispose();glyphPen.Dispose();tagFormat.Dispose();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
+            FreeArt();if(backTimer!=null)backTimer.Dispose();if(revealTimer!=null)revealTimer.Dispose();if(gifTimer!=null)gifTimer.Dispose();if(artGifTimer!=null)artGifTimer.Dispose();ClearThumbs();ReleasePictures();fillBrush.Dispose();linePen.Dispose();glyphPen.Dispose();tagFormat.Dispose();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
         };
     }
     void Safe(Action a){try{a();}catch(Exception e){Say(e.GetBaseException().Message);}}
@@ -188,6 +188,10 @@ partial class Still:Form {
     }
     void Paste(){
         if(Clipboard.ContainsFileDropList()){Open(Clipboard.GetFileDropList().Cast<string>().ToArray());return;}
+        if(Clipboard.ContainsText()){
+            string raw=Clipboard.GetText().Trim().Trim('"');
+            if(raw.Length>2&&raw.Length<260&&(File.Exists(raw)||Directory.Exists(raw))){Open(new[]{raw});return;}
+        }
         using(var img=Clipboard.GetImage()){
             if(img==null){Say("Copy a picture first");return;}
             ++serial;++scan;busy=false;ShowPhoto(new Bitmap(img),"Clipboard.png",new[]{"Clipboard.png"},0,true);

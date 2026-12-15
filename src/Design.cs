@@ -109,8 +109,8 @@ partial class Still {
         string[][] groups={
             new[]{"OPEN","Open image|Ctrl+O","Open folder|Ctrl+Shift+O","Paste image|Ctrl+V","Favourites|Ctrl+L","Recent pictures|Ctrl+H"},
             new[]{"GALLERY","Select range|Shift+click","Mark picture|Ctrl+click","All matches|Ctrl+A","Open selection|Enter","Export copies|Ctrl+S"},
-            new[]{"VIEWER","Previous / next|Left / Right","Gallery / filmstrip|Tab / G","Fit / actual size|0 / 1 / Dbl-click",gif!=null?"GIF play / step|P / , / .":"Slideshow / GIF|Space / P","Full screen / Pin|F11 / T","Star / Recycle|F / Del"},
-            new[]{"TOOLS","Crop / wallpaper|C / W","Rotate / Flip|R / H / V","Compare / inspect|A / I","Copy colour|Ctrl+click","Copy / save image|Ctrl+C / Ctrl+S","Customise|F2"}
+            new[]{"VIEWER","Previous / next|Left / Right","Gallery / filmstrip|Tab / G","Fit / actual size|0 / 1 / Dbl-click",gif!=null?"GIF play / step / speed|P / , . / [ ]":"Slideshow / GIF|Space / P","Full screen / Pin|F11 / T","Star / Info / Rename|F / O / F3"},
+            new[]{"TOOLS","Crop / wallpaper|C / W","Rotate / Flip|R / H / V","Compare / inspect|A / I","Copy colour / Recycle|Ctrl+click / Del","Copy / save image|Ctrl+C / Ctrl+S","Customise|F2"}
         };
         for(int i=0;i<4;i++){
             int u=x+22+(i%2)*343,v=y+60+(i/2)*160;
