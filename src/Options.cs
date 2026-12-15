@@ -17,7 +17,7 @@ partial class Still:Form {
     List<string> favourites=new List<string>(),recent=new List<string>();
     Dictionary<string,string> cfg=new Dictionary<string,string>(),snapshot;
     string[] labels={
-        "Appearance","sync|Desktop accent|On|Off","custom|Custom accent|#A2CBEE","font|Interface font|IBM Plex Sans|Tahoma|Segoe UI|Arial|Consolas|D-DIN|Zen Kaku Gothic New|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size",
+        "Appearance","sync|Auto accent|On|Off","syncsrc|Sync source|Desktop|App background","custom|Custom accent|#A2CBEE","font|Interface font|IBM Plex Sans|Tahoma|Segoe UI|Arial|Consolas|D-DIN|Zen Kaku Gothic New|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size",
         "Browsing","eco|Lightweight previews|On|Off","strip|Filmstrip|Top|Bottom|Off","rail|Filmstrip size|99|128|78","tiles|Gallery size|176","wheel|Wheel action|Zoom|Browse","step|Zoom step %|20|25|30|5|10|15","dblclick|Double-click|Zoom 100%|Fullscreen|Off","esc|Esc behaviour|Back|Close","loop|Loop at end|On|Off","history|Remember recent|Off|On",
         "Start","cardfx|Card effect|Dither|ASCII|Halftone|Scanlines|Smooth","ditherint|Effect intensity|Medium|Subtle|Strong","dithergrid|Dither grid|Fine|Normal|Large|Coarse","ditherpaper|Dither paper|Dark|Light","ditherfade|Fade bottom|Off|On","cardcut|Card slashes|On|Off","cardshape|Card aspect|Auto|Square|Wide","bgtint|Start backdrop|Accent|Neutral|Deep",
         "Buttons","rotate|Rotate|On|Off","wall|Wallpaper|On|Off","crop|Edit|On|Off","compare|A/B|On|Off","folder|Show in folder|On|Off","copy|Copy|On|Off","delay|Slide interval (s)|4|6|8|12|20|1|2|3","jpeg|JPEG quality|95|98|100|75|85|90"
@@ -65,7 +65,7 @@ partial class Still:Form {
         }else if(k=="tiles")ResizeTiles(Number("tiles")>=304?-192:32);
         else{
             var a=Choices(k);cfg[k]=a[(Array.IndexOf(a,cfg[k])+1)%a.Length];
-            if(k=="sync")Palette();
+            if(k=="sync"||k=="syncsrc")Palette();
         }
         Apply();SaveConfig();UpdateIcon();
     }

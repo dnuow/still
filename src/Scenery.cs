@@ -112,7 +112,7 @@ partial class Still {
         if(files.Count==0){Say("No pictures in that folder");return;}
         if(files.Count>1)files.Remove(back.path);
         back.path=files[shuffle.Next(files.Count)];back.x=back.y=500;
-        if(!backgroundOpen)SaveBackdrop();
+        if(!backgroundOpen){SaveBackdrop();if(cfg["syncsrc"]=="App background")Palette();}
         Invalidate();
     }
     void TogglePixel(){back.pixel=!back.pixel;if(!backgroundOpen)SaveBackdrop();Invalidate();}
@@ -302,6 +302,7 @@ partial class Still {
             SaveBackdrop();
             skyMode=back.source=="colour"?"plain":back.tintMode=="blue"?"blue":"sync";
             SaveArt();
+            if(cfg["syncsrc"]=="App background")Palette();
         }else Rotation();
         if(backImage!=null){backImage.Dispose();backImage=null;backImageKey="";}
         if(!HomeVisible)DropScenery();

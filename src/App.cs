@@ -63,7 +63,7 @@ partial class Still:Form {
         // Use the compiler's embedded icon directly, without asking Explorer to resolve a file type.
         var icon=LoadIcon(Marshal.GetHINSTANCE(typeof(Still).Module),(IntPtr)32512);
         if(icon!=IntPtr.Zero)Icon=Icon.FromHandle(icon);
-        ReadConfig();SeedTone();ReadArt();DetectDesktop();ReadBackdrop();
+        ReadConfig();ReadArt();DetectDesktop();ReadBackdrop();SeedTone();
         if(!test)UpdateIcon();
         toast.Tick+=delegate{toast.Stop();notice="";Invalidate();};
         slide.Tick+=delegate{if(!busy)Next(1);};
@@ -86,14 +86,17 @@ partial class Still:Form {
     bool artDirty;
     void SeedTone(){
         if(!On("sync"))return;
+        string fixedHex;
+        string source=PaletteTarget(out fixedHex);
+        if(fixedHex!=null){tone=fixedHex;return;}
         string key="";
         long ticks=0;
         try{
-            var info=new FileInfo(wallPath);
+            var info=new FileInfo(source);
             if(info.Exists){ticks=info.LastWriteTimeUtc.Ticks;key=ticks+" "+info.Length+" ";}
         }catch(Exception){}
         string fallback=null;
-        string cache=Path.Combine(data,"desktop.cache");
+        string cache=Path.Combine(data,source==wallPath?"desktop.cache":"bg.cache");
         if(File.Exists(cache))try{
             string stored=File.ReadAllText(cache).Trim();
             if(key.Length>0&&stored.StartsWith(key,StringComparison.Ordinal)&&ValidHex(stored.Substring(key.Length))){
@@ -130,13 +133,28 @@ partial class Still:Form {
         }catch(Exception){}
     }
     int paletteId;
+    string PaletteTarget(out string fixedHex){
+        fixedHex=null;
+        if(cfg["syncsrc"]!="App background")return wallPath;
+        if(back.source=="colour"){
+            if(back.tintMode=="custom"){fixedHex="#"+back.colour.ToString("X6");return null;}
+            return wallPath;
+        }
+        if(back.tintMode=="blue"){fixedHex="#82BFFF";return null;}
+        if(back.tintMode=="custom"){fixedHex="#"+back.hue.ToString("X6");return null;}
+        string bf=BackFile();
+        return File.Exists(bf)?bf:wallPath;
+    }
     async void Palette(){
         int id=++paletteId;
         if(!On("sync")){UpdateIcon();return;}
         try{
-            var info=new FileInfo(wallPath);
+            string fixedHex;
+            string source=PaletteTarget(out fixedHex);
+            if(fixedHex!=null){tone=fixedHex;UpdateIcon();Invalidate();return;}
+            var info=new FileInfo(source);
             string key=info.LastWriteTimeUtc.Ticks+" "+info.Length+" ";
-            string cache=Path.Combine(data,"desktop.cache");
+            string cache=Path.Combine(data,source==wallPath?"desktop.cache":"bg.cache");
             if(File.Exists(cache))try{
                 string stored=File.ReadAllText(cache);
                 if(stored.StartsWith(key,StringComparison.Ordinal)&&ValidHex(stored.Substring(key.Length))){
@@ -144,7 +162,7 @@ partial class Still:Form {
                 }
             }catch(IOException){}
             string next=await Task.Run(()=>{
-                string hex=DesktopAccent.Sample(wallPath);
+                string hex=DesktopAccent.Sample(source);
                 info.Refresh();if(info.LastWriteTimeUtc.Ticks+" "+info.Length+" "!=key)throw new IOException();
                 try{Directory.CreateDirectory(data);File.WriteAllText(cache,key+hex);}catch(Exception){}
                 return hex;
