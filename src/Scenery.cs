@@ -376,7 +376,7 @@ partial class Still {
         else{
         Section("SOURCE",u,y,322);y+=24;barY=y;
         Key(u,106,"Sky",()=>back.source="sky","","Painted sky",back.source=="sky");
-        Key(u+108,106,"Desktop",()=>back.source="desktop","desk","Windows wallpaper",back.source=="desktop");
+        Key(u+108,106,"Desktop",()=>{back.source="desktop";back.tintMode="none";},"desk","Windows wallpaper",back.source=="desktop");
         Key(u+216,106,"Colour…",()=>{var c=PickColour(back.colour);if(c!=null){back.colour=c.Value;back.source="colour";back.tintMode="custom";}},"","Solid colour",back.source=="colour");
         y+=30;barY=y;
         Key(u,106,"Picture…",ChooseBackPicture,"open","One picture",back.source=="picture");

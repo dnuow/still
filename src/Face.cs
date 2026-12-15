@@ -31,7 +31,7 @@ partial class Still:Form {
     static Color Mix(Color a,Color b,int n){
         return Color.FromArgb((a.R*(100-n)+b.R*n)/100,(a.G*(100-n)+b.G*n)/100,(a.B*(100-n)+b.B*n)/100);
     }
-    Font font=new Font("Tahoma",9),small=new Font("Tahoma",8),mono=new Font("Consolas",10),brand=new Font("Arial Black",12,FontStyle.Italic|FontStyle.Bold);
+    Font font=new Font("Tahoma",9),small=new Font("Tahoma",8),mono=new Font("Consolas",10),brand=new Font("Arial Black",10.5f,FontStyle.Italic|FontStyle.Bold);
     readonly SolidBrush fillBrush=new SolidBrush(Color.Black);
     readonly Pen linePen=new Pen(Color.Black),glyphPen=new Pen(Color.Black,1.25f);
     static readonly PointF[] starPoints=Enumerable.Range(0,10).Select(i=>new PointF(8+(i%2==0?7:3)*(float)Math.Sin(i*Math.PI/5),8-(i%2==0?7:3)*(float)Math.Cos(i*Math.PI/5))).ToArray();
@@ -138,11 +138,13 @@ partial class Still:Form {
     }
     void TitleBar(){
         Shade(new Rectangle(0,0,W,32),Rgb(0x303238),Rgb(0x17181b));
-        Line(0,0,W,0,Rgb(0x51545a));Stripes(14,9,1);
-        Label("S T I L L",new Rectangle(41,0,99,32),light,brand);
-        Line(127,8,127,24,ink);Line(128,8,128,24,Rgb(0x494b50));
-        string mode=settings?"SETTINGS":gallery?"GALLERY":editing?(wallMode?"DESKTOP":"EDITOR"):reference!=null?"COMPARE":photo!=null?"VIEWER":"READY";
-        Pilot(141,13,true);Label(mode,new Rectangle(158,0,78,32),signal,micro);
+        Line(0,0,W,0,Rgb(0x51545a));Stripes(12,9,1);
+        Label("STILL",new Rectangle(37,0,62,32),light,brand);
+        string mode=settings?"SETTINGS":gallery?"GALLERY":editing?(wallMode?"DESKTOP":"EDITOR"):reference!=null?"COMPARE":photo!=null?"VIEWER":"";
+        if(mode.Length>0){
+            Line(99,8,99,24,ink);Line(100,8,100,24,Rgb(0x494b50));
+            Pilot(112,13,true);Label(mode,new Rectangle(129,0,74,32),signal,micro);
+        }
         if(TopMost){
             var pin=new Rectangle(W-196,6,36,20);
             Well(pin);Label("PIN",pin,signal,micro,1);
@@ -151,8 +153,8 @@ partial class Still:Form {
         string path=gallery?folder:photo==null?"":pasted?"Clipboard":Path.GetDirectoryName(file);
         if(!String.IsNullOrEmpty(path)){
             string leaf=Path.GetFileName(path);
-            Seam(236,10,12);
-            Label(leaf==""?path:leaf,new Rectangle(252,0,W-433,32),muted);
+            Seam(206,10,12);
+            Label(leaf==""?path:leaf,new Rectangle(222,0,W-403,32),muted);
         }
         Button(new Rectangle(W-154,4,32,24),"",Options,settings,"Customise   F2","settings");
         Button(new Rectangle(W-110,3,32,26),"",()=>WindowState=FormWindowState.Minimized,false,"Minimise","min");

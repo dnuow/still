@@ -62,6 +62,24 @@ Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; Va
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".heic"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".avif"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".ico"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Still.Image"; ValueType: string; ValueName: ""; ValueData: "Still Image"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Still.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Still-stripes.ico"",0"
+Root: HKCU; Subkey: "Software\Classes\Still.Image\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Still.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Still\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Still"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Still\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Lightweight image viewer and editor"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpg"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpeg"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".png"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jfif"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".bmp"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".gif"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tif"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tiff"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webp"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".heic"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".avif"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ico"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Still"; ValueData: "Software\Still\Capabilities"; Flags: uninsdeletevalue
 
 [Code]
 procedure CurStepChanged(Step: TSetupStep);

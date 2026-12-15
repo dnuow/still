@@ -11,7 +11,7 @@ partial class Still {
     // An empty source follows the desktop. A local path is saved only by explicit choice.
     string artSource="";
     int artPixel=0,artX=500,artY=500,artSerial;
-    bool artFit,artTried,artPressed,artMoved;
+    bool artFit,artTried,artPressed,artMoved,artHasAlpha;
     int oldX,oldY;
     Point artAnchor;
     Bitmap art,artFrame;
@@ -64,7 +64,7 @@ partial class Still {
             if(choosing){artSource=source;artX=artY=500;SaveArt();}
             if(art!=null)art.Dispose();
             art=null;
-            if(HomeVisible){art=next;next=null;RedrawArt();Invalidate();}
+            if(HomeVisible){art=next;next=null;artHasAlpha=HasAlpha(art);RedrawArt();Invalidate();}
             else artTried=false;
         }catch(Exception){
             if(id!=artSerial||IsDisposed||Disposing)return;
@@ -193,9 +193,68 @@ partial class Still {
         WallpaperFx.Apply(frame,new Backdrop{pixel=true,effect=1,intensity=1,cell=1,fade=false,light=false},
             new Rectangle(Point.Empty,frame.Size),0);
     }
+    static bool HasAlpha(Bitmap b){
+        if(b==null)return false;
+        int sx=Math.Max(1,b.Width/24),sy=Math.Max(1,b.Height/24);
+        for(int y=0;y<b.Height;y+=sy)
+            for(int x=0;x<b.Width;x+=sx)
+                if(b.GetPixel(x,y).A<245)return true;
+        return false;
+    }
+    static byte[] CopyAlpha(Bitmap b){
+        var bits=b.LockBits(new Rectangle(Point.Empty,b.Size),ImageLockMode.ReadOnly,b.PixelFormat);
+        try{
+            var alpha=new byte[b.Width*b.Height];
+            int[] row=new int[b.Width];
+            for(int y=0;y<b.Height;y++){
+                System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(bits.Scan0,bits.Stride*y),row,0,row.Length);
+                int off=y*b.Width;
+                for(int x=0;x<row.Length;x++)alpha[off+x]=(byte)((row[x]>>24)&255);
+            }
+            return alpha;
+        }finally{b.UnlockBits(bits);}
+    }
+    static void RestoreAlpha(Bitmap b,byte[] alpha){
+        var bits=b.LockBits(new Rectangle(Point.Empty,b.Size),ImageLockMode.ReadWrite,b.PixelFormat);
+        try{
+            int[] row=new int[b.Width];
+            for(int y=0;y<b.Height;y++){
+                IntPtr ptr=IntPtr.Add(bits.Scan0,bits.Stride*y);
+                System.Runtime.InteropServices.Marshal.Copy(ptr,row,0,row.Length);
+                int off=y*b.Width;
+                for(int x=0;x<row.Length;x++){
+                    int a=alpha[off+x],c=row[x];
+                    if(a==0){row[x]=0;continue;}
+                    if(a==255){row[x]=unchecked((int)0xff000000)|(c&0xffffff);continue;}
+                    int r=(((c>>16)&255)*a+127)/255,gr=(((c>>8)&255)*a+127)/255,bl=((c&255)*a+127)/255;
+                    row[x]=(a<<24)|(r<<16)|(gr<<8)|bl;
+                }
+                System.Runtime.InteropServices.Marshal.Copy(row,0,ptr,row.Length);
+            }
+        }finally{b.UnlockBits(bits);}
+    }
+    void PaintPngStudio(Rectangle panel){
+        Shade(panel,Mix(Rgb(0x1b1e25),signal,22),Mix(Rgb(0x0f1116),signal,9));
+        using(var path=new GraphicsPath()){
+            var halo=Rectangle.Inflate(panel,24,24);
+            path.AddEllipse(halo);
+            using(var rad=new PathGradientBrush(path)){
+                rad.CenterColor=Color.FromArgb(62,signal);
+                rad.SurroundColors=new[]{Color.FromArgb(0,signal)};
+                g.FillRectangle(rad,panel);
+            }
+        }
+        fillBrush.Color=Color.FromArgb(30,signal);
+        for(int y=panel.Y+6;y<panel.Bottom-3;y+=10)
+            for(int x=panel.X+6;x<panel.Right-3;x+=10)
+                g.FillRectangle(fillBrush,x,y,1,1);
+    }
     void ApplyCardFx(Bitmap frame){
         var o=CardFxConfig();
-        if(o.pixel)WallpaperFx.Apply(frame,o,new Rectangle(Point.Empty,frame.Size),0);
+        if(!o.pixel)return;
+        byte[] alpha=artHasAlpha?CopyAlpha(frame):null;
+        WallpaperFx.Apply(frame,o,new Rectangle(Point.Empty,frame.Size),0);
+        if(alpha!=null)RestoreAlpha(frame,alpha);
     }
     int logoCacheKey;
     bool artDarkCorner;
@@ -267,20 +326,36 @@ partial class Still {
                     }
                 }
                 if(artPixel==0)ApplyCardFx(artFrame);
-                else if(artPixel>1)PixelPalette(artFrame);
+                else if(artPixel>1){
+                    byte[] alpha=artHasAlpha?CopyAlpha(artFrame):null;
+                    PixelPalette(artFrame);
+                    if(alpha!=null)RestoreAlpha(artFrame,alpha);
+                }
             }
             var state=g.Save();
             g.InterpolationMode=InterpolationMode.NearestNeighbor;g.PixelOffsetMode=PixelOffsetMode.Half;
             g.SetClip(panel,CombineMode.Intersect);
+            if(artHasAlpha)PaintPngStudio(panel);
             // Punch out the actual image layer so the dark recessed panel shows through.
             Rectangle area=artFit?Placement():new Rectangle(0,0,panel.Width,panel.Height);
             area.Offset(panel.Location);
             int unit=area.Width>=78&&area.Height>=44?2:1;
             var pos=new Rectangle(area.Right-20*unit-10,area.Bottom-12*unit-10,20*unit,12*unit);
-            artDarkCorner=CornerIsDark(artFrame,panel,pos,step);
+            artDarkCorner=artHasAlpha||CornerIsDark(artFrame,panel,pos,step);
+            var dest=new Rectangle(panel.X,panel.Y,artFrame.Width*step,artFrame.Height*step);
             using(var cuts=StripeCuts(pos,unit)){
                 if(On("cardcut")&&area.Contains(pos)&&!artDarkCorner)g.SetClip(cuts,CombineMode.Exclude);
-                g.DrawImage(artFrame,new Rectangle(panel.X,panel.Y,artFrame.Width*step,artFrame.Height*step),0,0,artFrame.Width,artFrame.Height,GraphicsUnit.Pixel);
+                if(artHasAlpha){
+                    using(var shadow=new ImageAttributes()){
+                        shadow.SetColorMatrix(new ColorMatrix(new[]{
+                            new[]{0f,0f,0f,0f,0f},new[]{0f,0f,0f,0f,0f},new[]{0f,0f,0f,0f,0f},
+                            new[]{0f,0f,0f,.38f,0f},new[]{0f,0f,0f,0f,1f}
+                        }));
+                        var off=dest;off.Offset(3,4);
+                        g.DrawImage(artFrame,off,0,0,artFrame.Width,artFrame.Height,GraphicsUnit.Pixel,shadow);
+                    }
+                }
+                g.DrawImage(artFrame,dest,0,0,artFrame.Width,artFrame.Height,GraphicsUnit.Pixel);
                 if(On("cardcut")&&area.Contains(pos)&&artDarkCorner){
                     var sm=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
                     fillBrush.Color=Mix(Color.White,signal,12);

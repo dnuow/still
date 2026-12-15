@@ -128,6 +128,7 @@ partial class Still:Form {
         }
         if(tab==1)Button(new Rectangle(x+160,y,177,27),"Clear recent list",()=>{recent.Clear();Store("recent",recent);});
         else if(tab==2)Button(new Rectangle(x+160,y,177,27),"Edit background…",()=>{EndOptions(true);BeginBackdrop();});
+        else if(tab==3)Button(new Rectangle(x+160,y,177,27),"Set as default app…",()=>{Process.Start("ms-settings:defaultapps");});
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;
         Key(x+10,86,"Defaults",()=>{Defaults();Apply();Palette();});Key(W-176,81,"Cancel",()=>EndOptions(false));Primary(new Rectangle(W-92,barY,81,27),"Save",()=>EndOptions(true));
     }
