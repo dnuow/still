@@ -97,7 +97,8 @@ partial class Still:Form {
     }
     void DrawOptions(){
         hits.Clear();int x=W-352;
-        Box(new Rectangle(0,32,x,H-32),Color.FromArgb(92,0,0,0));
+        Box(new Rectangle(0,32,x,H-32),Color.FromArgb(132,0,0,0));
+        for(int i=10;i>0;i-=2)Box(new Rectangle(x-i,32,i,H-32),Color.FromArgb(18,0,0,0));
         Hot(new Rectangle(W-154,4,32,24),()=>EndOptions(true),"Save and close");
         var frame=new Rectangle(x,32,352,H-32);
         Box(frame,Rgb(0x232528));Edge(frame,ink);
@@ -116,12 +117,17 @@ partial class Still:Form {
             if(v=="On"||v=="Off"){
                 bool enabled=On(k);
                 int u=r.Right-104;
-                if(k=="sync")Box(new Rectangle(r.X+19,y+6,27,15),accent);
+                if(k=="sync"){var sw=new Rectangle(r.X+19,y+6,27,15);Box(sw,accent);Edge(sw,ink);}
                 Button(new Rectangle(u,y,51,27),"Off",()=>{if(On(k))Cycle(k);},!enabled);
                 Button(new Rectangle(u+53,y,51,27),"On",()=>{if(!On(k))Cycle(k);},enabled);
+            }else if(a.Length==4&&k!="custom"&&k!="tiles"){
+                string c0=a[2],c1=a[3];
+                string l0=c0=="App background"?"App bg":c0,l1=c1=="App background"?"App bg":c1=="Actual size"?"1:1":c1;
+                Button(new Rectangle(r.X,y,87,27),l0,()=>{if(cfg[k]!=c0){cfg[k]=c0;Apply();if(k=="syncsrc")Palette();}},v==c0,c0);
+                Button(new Rectangle(r.X+90,y,87,27),l1,()=>{if(cfg[k]!=c1){cfg[k]=c1;Apply();if(k=="syncsrc")Palette();}},v==c1,c1);
             }else{
                 Button(r,v,()=>ChooseSetting(k,r),false,a[1]);
-                if(k=="custom")Box(new Rectangle(r.X+8,y+6,15,15),Rgb(Convert.ToInt32(v.Substring(1),16)));
+                if(k=="custom"){var sw=new Rectangle(r.X+8,y+6,15,15);Box(sw,Rgb(Convert.ToInt32(v.Substring(1),16)));Edge(sw,ink);}
                 else if(a.Length>4||k=="tiles")Glyph("next",r.Right-22,y+5,signal);
             }
             y+=step;

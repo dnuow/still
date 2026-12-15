@@ -108,16 +108,25 @@ partial class Still:Form {
             try{rows.Add(new[]{"DATE",File.GetLastWriteTime(file).ToString("dd MMM yyyy  HH:mm")});}catch(Exception){}
         }
         if(gif!=null)rows.Add(new[]{"GIF",gif.Count+" frames  ·  "+gif.Delay+" ms  ·  "+gifSpeeds[gifSpeed]+"×"});
-        int h=16+rows.Count*22,w=328;
-        var box=new Rectangle(screen.X+12,screen.Y+12,Math.Min(w,screen.Width-24),h);
-        Box(box,Color.FromArgb(228,Rgb(0x181a1e)));
-        Edge(box,Rgb(0x3a3d44));
-        Line(box.X+1,box.Y+1,box.Right-2,box.Y+1,signal);
-        int y=box.Y+9;
-        foreach(var r in rows){
-            Label(r[0],new Rectangle(box.X+10,y,44,20),signal,micro);
-            Label(r[1],new Rectangle(box.X+56,y,box.Width-66,20),light,small);
-            y+=22;
+        int h=36+rows.Count*23,w=328;
+        var box=new Rectangle(screen.X+14,screen.Y+14,Math.Min(w,screen.Width-28),h);
+        for(int i=8;i>0;i-=2){var sh=Rectangle.Inflate(box,i/2,i/2);sh.Offset(0,2);Box(sh,Color.FromArgb(24,0,0,0));}
+        Box(box,Color.FromArgb(236,Rgb(0x181a1e)));
+        Plate(new Rectangle(box.X+1,box.Y+1,box.Width-2,24));
+        Pilot(box.X+9,box.Y+10,true);
+        Label("IMAGE INFO",new Rectangle(box.X+24,box.Y+1,box.Width-54,24),signal,micro);
+        var close=new Rectangle(box.Right-23,box.Y+3,20,20);
+        Glyph("exit",close.X+2,close.Y+2,close.Contains(mouse)?signal:muted);
+        Hot(close,()=>{showInfo=false;Invalidate();},"Close   O / Esc");
+        Edge(box,ink);
+        Line(box.X+1,box.Y+1,box.Right-2,box.Y+1,Rgb(0x52555c));
+        int y=box.Y+31;
+        for(int i=0;i<rows.Count;i++){
+            var r=rows[i];
+            if(i>0)Line(box.X+10,y-2,box.Right-10,y-2,Color.FromArgb(44,Rgb(0x6b6f78)));
+            Label(r[0],new Rectangle(box.X+10,y,44,21),signal,micro);
+            Label(r[1],new Rectangle(box.X+56,y,box.Width-66,21),light,small);
+            y+=23;
         }
     }
     void CompareLabel(Rectangle area,string tag,string name){

@@ -101,6 +101,7 @@ partial class Still {
         Hot(ClientRectangle,HelpKeys);
         int x=W/2-352,y=H/2-220;
         var frame=new Rectangle(x,y,704,440);
+        for(int i=12;i>0;i-=2){var sh=Rectangle.Inflate(frame,i,i);sh.Offset(0,4);Box(sh,Color.FromArgb(18,0,0,0));}
         Box(frame,Rgb(0x212327));Edge(frame,ink);Hot(frame,()=>{});
         Plate(new Rectangle(x+1,y+1,702,47));
         Stripes(x+20,y+18,1);
@@ -109,7 +110,7 @@ partial class Still {
         string[][] groups={
             new[]{"OPEN","Open image|Ctrl+O","Open folder|Ctrl+Shift+O","Paste image|Ctrl+V","Favourites|Ctrl+L","Recent pictures|Ctrl+H"},
             new[]{"GALLERY","Select range|Shift+click","Mark picture|Ctrl+click","All matches|Ctrl+A","Open selection|Enter","Export copies|Ctrl+S"},
-            new[]{"VIEWER","Previous / next|Left / Right","Gallery / filmstrip|Tab / G","Fit / actual size|0 / 1 / Dbl-click",gif!=null?"GIF play / step / speed|P / , . / [ ]":"Slideshow / GIF|Space / P","Full screen / Pin|F11 / T","Star / Info / Rename|F / O / F3"},
+            new[]{"VIEWER","Previous / next|Left / Right","Gallery / filmstrip|Tab / G","Fit / actual size|0 / 1",gif!=null?"GIF play / step / speed|P / , . / [ ]":"Slideshow / GIF|Space / P","Full screen / Pin|F11 / T","Star / Info / Rename|F / O / F3"},
             new[]{"TOOLS","Crop / wallpaper|C / W","Rotate / Flip|R / H / V","Compare / inspect|A / I","Copy colour / Recycle|Ctrl+click / Del","Copy / save image|Ctrl+C / Ctrl+S","Customise|F2"}
         };
         for(int i=0;i<4;i++){
@@ -123,6 +124,7 @@ partial class Still {
             }
         }
         Seam(x+351,y+64,322);
-        Label("Esc or F1 to close",new Rectangle(x+22,y+399,650,27),muted,small,2);
+        Rule(x+22,y+393,660);
+        Label("Esc or F1 to close",new Rectangle(x+22,y+399,660,27),muted,small,2);
     }
 }
