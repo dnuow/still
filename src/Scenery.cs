@@ -156,6 +156,7 @@ partial class Still {
         }
     }
     void PaintScenery(Rectangle bounds){
+        if(bounds.Width<=0||bounds.Height<=0)return;
         if(busy){Shade(bounds,Rgb(0x212327),Rgb(0x101114));return;}
         if(back.source=="colour"){
             Color topCol,botCol;
@@ -252,6 +253,7 @@ partial class Still {
         }finally{b.UnlockBits(bits);}
     }
     void Compose(Rectangle bounds,string key){
+        if(bounds.Width<=0||bounds.Height<=0)return;
         int d=1+back.blur/8,w=Math.Max(1,(bounds.Width+d-1)/d),h=Math.Max(1,(bounds.Height+d-1)/d);
         var next=new Bitmap(w,h,PixelFormat.Format32bppPArgb);
         using(var p=Graphics.FromImage(next))

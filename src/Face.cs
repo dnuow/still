@@ -228,6 +228,7 @@ partial class Still:Form {
     }
     protected override void OnPaintBackground(PaintEventArgs e){}
     protected override void OnPaint(PaintEventArgs e){
+        if(W<=0||H<=0)return;
         var clip=e.ClipRectangle;
         if(HomeVisible&&!DoubleBuffered&&clip.Width>0&&clip.Height>0){
             // Present each dirty region in one copy. Do not retain a desktop-sized buffer.
