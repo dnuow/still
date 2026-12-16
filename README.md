@@ -40,7 +40,7 @@
   <img src="docs/viewer.png" alt="Still Viewer" width="100%" />
 </p>
 
-### Pro Copy Editor & Histogram
+### Copy Editor & Histogram
 <p align="center">
   <img src="docs/editor.png" alt="Still Editor" width="100%" />
 </p>
