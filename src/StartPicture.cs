@@ -9,7 +9,7 @@ using Timer=System.Windows.Forms.Timer;
 
 partial class Still {
     // An empty source follows the desktop. A local path is saved only by explicit choice.
-    string artSource="";
+    string artSource="",lastCustomArt="";
     int artPixel=0,artX=500,artY=500,artSerial;
     bool artFit,artTried,artPressed,artMoved,artHasAlpha;
     int oldX,oldY;
@@ -38,9 +38,12 @@ partial class Still {
         if(!Int32.TryParse(a[1],out size)||!Int32.TryParse(a[3],out x)||!Int32.TryParse(a[4],out y))return;
         artSource=a[0];artPixel=Limit(size,0,6);artFit=a[2]=="fit";
         artX=Limit(x,0,1000);artY=Limit(y,0,1000);
+        if(a.Length>=7)lastCustomArt=a[6];
+        if(artSource!=""&&artSource!="-")lastCustomArt=artSource;
     }
     void SaveArt(){
-        Store("start-picture.txt",new[]{artSource,artPixel.ToString(),artFit?"fit":"fill",artX.ToString(),artY.ToString(),skyMode});
+        if(artSource!=""&&artSource!="-")lastCustomArt=artSource;
+        Store("start-picture.txt",new[]{artSource,artPixel.ToString(),artFit?"fit":"fill",artX.ToString(),artY.ToString(),skyMode,lastCustomArt});
         RedrawArt();
     }
     void RedrawArt(){
@@ -119,12 +122,18 @@ partial class Still {
             var item=new ToolStripMenuItem(label){ForeColor=on?signal:light,ShortcutKeyDisplayString=on?"●":"",Padding=new Padding(9,4,10,4)};
             item.Click+=delegate{Safe(click);};menu.Items.Add(item);
         };
-        add("Choose picture…",artSource!=""&&artSource!="-",ChooseArt);
+        bool hasCustom=!String.IsNullOrEmpty(lastCustomArt)&&File.Exists(lastCustomArt);
+        add("Choose picture…",!hasCustom&&artSource!=""&&artSource!="-",ChooseArt);
+        if(hasCustom){
+            string name=Path.GetFileName(lastCustomArt);
+            if(name.Length>24)name=name.Substring(0,21)+"…";
+            add("Custom · "+name,String.Equals(artSource,lastCustomArt,StringComparison.OrdinalIgnoreCase),()=>LoadArt(lastCustomArt,true));
+        }
         add("Desktop wallpaper",artSource=="",()=>LoadArt("",true));
         add("Stripes only",artSource=="-",()=>LoadArt("-",true));
         menu.Items.Add(new ToolStripSeparator());
         add("Pixelate",artPixel!=1,()=>{artPixel=artPixel==1?0:1;SaveArt();});
-        add("Dither & card settings…",false,()=>{tab=2;Options();});
+        add("Dither && card settings…",false,()=>{tab=2;Options();});
         add("Fine dither",artPixel==0,()=>{artPixel=0;SaveArt();});
         foreach(int n in new[]{2,3,4,6,1}){
             int step=n;
