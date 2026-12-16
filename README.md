@@ -6,7 +6,7 @@
 
 **Lightweight, GPU-accelerated Windows image viewer, gallery, and copy editor.**
 
-*~40 MB RAM · 0 ms idle CPU*
+*About 40 MB at launch · Windows x64*
 
 [![Latest Release](https://img.shields.io/github/v/release/dnuow/still?style=flat-square&color=BDC59B&labelColor=18191C)](https://github.com/dnuow/still/releases/latest)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-18191C?style=flat-square&labelColor=232528)
@@ -27,11 +27,18 @@
 - **Direct2D GPU Acceleration** — native `d2d1.dll` viewer canvas with VRAM texture caching, zero-alloc surround glow, in-place animation updates, and automatic GDI+ fallback.
 - **Instant Browsing** — 1-image background lookahead pre-decoding, streaming animated GIF / WebP / APNG playback, and bicubic gallery thumbnails (`Sharp` / `Full` / `Fast`).
 - **Wide Format Support** — PNG, APNG, JPEG (progressive preview), GIF, static & animated WebP, HEIC/HEIF/AVIF/JXL (via WIC), QOI, TGA, ICO/CUR, BMP, TIFF, and Camera RAW embedded JPEG previews (`.cr2`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`).
-- **Non-Destructive Copy Editor** — screen-fitted high-FPS live preview, `Crop` / `Draw` / `Arrow` / `Box` / `Redact` markup tools, RGB/Luma oscilloscope histogram, `Brightness` / `Contrast` / `Saturation` / `Temperature` / `Sharpen` / `Vignette` / `Straighten`, 1-click Looks, Undo/Redo, Quick Save, and Desktop / Lock Screen / Both per-monitor wallpaper targeting.
+- **Non-Destructive Copy Editor** — screen-fitted high-FPS live preview, `Crop` / `Draw` / `Arrow` / `Box` / `Redact` markup tools with solid black redactions, RGB/Luma oscilloscope histogram, `Brightness` / `Contrast` / `Saturation` / `Temperature` / `Sharpen` / `Vignette` / `Straighten`, 1-click Looks, Undo/Redo, Quick Save, and Desktop / Lock Screen / Both per-monitor wallpaper targeting.
 - **Dynamic Accent Sync** — derives its accent colour and taskbar/shortcut icon directly from your desktop wallpaper or start-screen background.
 - **Portable Ready** — place `portable.txt` next to `Still.exe` (included in `Still-Portable-x64.zip`) to store all settings, favourites, and caches inside a local `Data\` folder.
 
 ---
+
+## Quick controls
+
+- Press **Tab** for the gallery. Mark two images with **Ctrl+click** and press **A** to compare them.
+- Press **C** to edit. **1–5** select Crop, Draw, Arrow, Box and Redact. **Ctrl+Z** and **Ctrl+Y** undo and redo edits.
+- **Ctrl+Shift+S** saves an edited copy beside the original. Check the final framing before sharing a redacted image.
+- Press **F2** to customise the viewer. The Start tab opens background settings. Choose a picture or sky to try Dither, ASCII, Halftone or Scanlines.
 
 ## Screenshots
 

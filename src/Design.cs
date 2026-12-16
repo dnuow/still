@@ -62,7 +62,7 @@ partial class Still {
         int y=(H-7)/2;
         PaintScenery(new Rectangle(0,32,W,H-71));
         int cardW=CardWidth;
-        var body=new Rectangle((W-cardW)/2,y-116,cardW,232);
+        var body=new Rectangle((CardArea-cardW)/2,y-116,cardW,232);
         for(int i=12;i>0;i-=2){
             var shadow=Rectangle.Inflate(body,i,i);shadow.Offset(0,5);
             Box(shadow,Color.FromArgb(19,0,0,0));
@@ -74,15 +74,21 @@ partial class Still {
             Box(new Rectangle(u,v,4,4),ink);Line(u+1,v+2,u+2,v+2,Rgb(0x62646a));
         }
         PaintArt();
-        int seamX=ArtBounds.Right+17,bx=seamX+18;
-        Seam(seamX,y-93,185);
-        Pad(bx,y-94,"open","Open image","Ctrl+O",()=>Pick(false));
-        Pad(bx,y-48,"grid","Open folder","Ctrl+Shift+O",()=>Pick(true));
-        Pad(bx,y-2,"copy","Paste image","Ctrl+V",Paste);
-        Button(new Rectangle(bx,y+52,129,42),"Favourites",Faves,false,"Ctrl+L","star");
-        Button(new Rectangle(bx+132,y+52,128,42),"Recent",Recent,false,"Ctrl+H","clock");
+        if(!PreviewArtOnly){
+            int seamX=ArtBounds.Right+17,bx=seamX+18;
+            Seam(seamX,y-93,185);
+            Pad(bx,y-94,"open","Open image","Ctrl+O",()=>Pick(false));
+            Pad(bx,y-48,"grid","Open folder","Ctrl+Shift+O",()=>Pick(true));
+            Pad(bx,y-2,"copy","Paste image","Ctrl+V",Paste);
+            Button(new Rectangle(bx,y+52,129,42),"Favourites",Faves,false,"Ctrl+L","star");
+            Button(new Rectangle(bx+132,y+52,128,42),"Recent",Recent,false,"Ctrl+H","clock");
+        }
         Plate(new Rectangle(0,H-39,W,39));barY=H-33;
         Pilot(14,H-22,true);
+        if(settings){
+            Label("Enter to save   ·   Esc to cancel",new Rectangle(32,H-39,W-390,39),muted);
+            return;
+        }
         bool canNext=back.source=="folder"||back.source=="faves";
         Label(busy?"Opening image…":ArtBounds.Contains(mouse)?"Click to customise   ·   Drag to frame":"Drop pictures or a folder here",new Rectangle(32,H-39,W-(canNext?452:415),39),muted);
         Key(W-375,123,"Background",()=>BeginBackdrop(),"desk","Edit the full background");

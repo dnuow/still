@@ -113,7 +113,7 @@ partial class Still:Form {
         {"strip","Show a thumbnail filmstrip along the top or bottom of the viewer, or hide it."},
         {"rail","Width of each thumbnail in the viewer filmstrip."},
         {"tiles","Target width of each thumbnail card in the folder gallery."},
-        {"thumbq","Gallery thumbnail resolution: Sharp (2x tile), Full (original), or Fast (176 px)."},
+        {"thumbq","Sharp fits each tile. Full samples the original and caches a 2× preview. Fast caps the longest side at 144 px."},
         {"wheel","Use the mouse wheel in the viewer to zoom in/out or step between pictures."},
         {"step","Percentage change for each mouse-wheel zoom notch."},
         {"dblclick","Action when double-clicking a photo: toggle 100% zoom, toggle fullscreen, or do nothing."},
@@ -153,7 +153,8 @@ partial class Still:Form {
         var frame=new Rectangle(x,32,352,H-32);
         Box(frame,Rgb(0x232528));Edge(frame,ink);
         Plate(new Rectangle(x,33,352,40));Label("Customise",new Rectangle(x+15,33,204,40),light,heading);
-        Label("LIVE PREVIEW",new Rectangle(x+205,33,129,40),signal,micro,2);
+        int changed=cfg.Count(pair=>snapshot[pair.Key]!=pair.Value);
+        Label(changed==0?"LIVE PREVIEW":changed+" CHANGED",new Rectangle(x+205,33,129,40),signal,micro,2);
         barY=82;int b=x+12;
         for(int i=0;i<4;i++){int j=i;b=Key(b,80,new[]{"Appearance","Browsing","Start","Buttons"}[i],()=>{tab=j;Invalidate();},"","",tab==i);}
         int section=-1,y=119,step=Math.Min(38,(H-169)/(tab==1?12:tab==0?11:10));
@@ -163,6 +164,7 @@ partial class Still:Form {
             var a=line.Split('|');if(a.Length==1){section++;continue;}
             if(section!=tab)continue;
             string k=a[0];string v=cfg[k];
+            if(snapshot[k]!=v)Box(new Rectangle(x+6,y+5,3,17),signal);
             if(y>119)Rule(x+15,y-(step-27)/2-1,322);
             int lw=Math.Min(122,TextRenderer.MeasureText(g,a[1],font,new Size(124,27),TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width);
             Label(a[1],new Rectangle(x+15,y,lw+2,27),light);
@@ -180,10 +182,10 @@ partial class Still:Form {
                 g.FillRectangle(fillBrush,info.X+7,info.Y+4,2,2);
                 g.FillRectangle(fillBrush,info.X+7,info.Y+7,2,5);
                 Hot(info,()=>{},tip);
-                if(overInfo){hoverTitle=a[1];hoverTip=tip;hoverY=y;}
+                if(overInfo||new Rectangle(x+12,y,144,27).Contains(mouse)){hoverTitle=a[1];hoverTip=tip;hoverY=y;}
             }
             var r=new Rectangle(x+160,y,177,27);
-            if(v=="On"||v=="Off"){
+            if(a.Length==4&&a.Contains("On")&&a.Contains("Off")){
                 bool enabled=On(k);
                 int u=r.Right-104;
                 if(k=="sync"){var sw=new Rectangle(r.X+19,y+6,27,15);Box(sw,accent);Edge(sw,ink);}

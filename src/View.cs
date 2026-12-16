@@ -164,11 +164,25 @@ partial class Still:Form {
         int x=(int)((long)(p.X-r.X)*b.Width/r.Width),y=(int)((long)(p.Y-r.Y)*b.Height/r.Height);
         return "#"+(b.GetPixel(x,y).ToArgb()&0xffffff).ToString("X6")+"   "+x+", "+y;
     }
+    // Mark coordinates describe pixel boundaries, including Width and Height.
+    // Copy stroke arrays so history keeps its original coordinates.
+    void TransformMarks(Func<Point,Point> map){
+        for(int i=0;i<marks.Count;i++){
+            var m=marks[i];
+            if(m.points!=null)m.points=m.points.Select(map).ToArray();
+            m.start=map(m.start);m.end=map(m.end);
+            var a=map(m.rect.Location);var b=map(new Point(m.rect.Right,m.rect.Bottom));
+            m.rect=new Rectangle(Math.Min(a.X,b.X),Math.Min(a.Y,b.Y),Math.Abs(a.X-b.X),Math.Abs(a.Y-b.Y));
+            marks[i]=m;
+        }
+    }
     void Rotate(bool left){
         if(editing){
             PushUndo();
             editTurns=(editTurns+(left?3:1))%4;
-            marks.Clear();
+            // History rebuilds rotations first, so swap the reflection axes.
+            bool fx=editFlipX;editFlipX=editFlipY;editFlipY=fx;
+            TransformMarks(p=>left?new Point(p.Y,edit.Width-p.X):new Point(edit.Height-p.Y,p.X));
             edit.RotateFlip(left?RotateFlipType.Rotate270FlipNone:RotateFlipType.Rotate90FlipNone);
             DropEditCaches();
             if(wallMode){beforeWall=new Rectangle(0,0,edit.Width,edit.Height);restoreWidth="";}
@@ -188,7 +202,8 @@ partial class Still:Form {
         if(editing){
             PushUndo();
             if(vertical)editFlipY=!editFlipY;else editFlipX=!editFlipX;
-            marks.Clear();
+            TransformMarks(p=>vertical?new Point(p.X,edit.Height-p.Y):new Point(edit.Width-p.X,p.Y));
+            straighten=-straighten;
             edit.RotateFlip(mode);DropEditCaches();Invalidate();return;
         }
         FullPixels();
@@ -252,6 +267,8 @@ partial class Still:Form {
             if(File.Exists(target)){Say("A file with that name already exists");return;}
             string old=file;
             File.Move(old,target);
+            if(backSheet!=null)backSheet=backSheet.Select(p=>String.Equals(p,old,StringComparison.OrdinalIgnoreCase)?target:p).ToArray();
+            DropAhead();ClearThumbs();tileVersion++;
             file=target;
             if(current>=0&&current<names.Length)names[current]=target;
             int fi=favourites.IndexOf(old);if(fi>=0){favourites[fi]=target;Store("favourites",favourites);}
@@ -277,11 +294,12 @@ partial class Still:Form {
         if(String.Equals(Path.GetDirectoryName(src),dir,StringComparison.OrdinalIgnoreCase)&&move){Say("Already in that folder");return;}
         if(move){
             File.Move(src,dest);
+            ForgetPaths(new[]{src});
             int fi=favourites.IndexOf(src);if(fi>=0){favourites[fi]=dest;Store("favourites",favourites);}
             int ri=recent.IndexOf(src);if(ri>=0){recent[ri]=dest;Store("recent",recent);}
             var remaining=names.Where(n=>!String.Equals(n,src,StringComparison.OrdinalIgnoreCase)).ToArray();
             if(remaining.Length==0){
-                ReleasePictures();photo=null;file="";names=new string[0];current=0;
+                StopSlide();ReleasePictures();photo=glow=reference=edit=null;file="";names=new string[0];current=0;
                 Text="Still";ReleaseStartBuffer();Invalidate();
             }else Request(remaining,Math.Min(current,remaining.Length-1));
             Say("Moved to "+Path.GetFileName(dir));
@@ -295,9 +313,10 @@ partial class Still:Form {
         string victim=file;
         var op=new SHFILEOPSTRUCT{hwnd=Handle,wFunc=3,pFrom=victim+"\0\0",fFlags=0x40|0x10|0x04};
         if(SHFileOperation(ref op)!=0||op.fAnyOperationsAborted){Say("Could not move to Recycle Bin");return;}
+        ForgetPaths(new[]{victim});
         var remaining=names.Where(n=>!String.Equals(n,victim,StringComparison.OrdinalIgnoreCase)).ToArray();
         if(remaining.Length==0){
-            ReleasePictures();photo=null;file="";names=new string[0];current=0;
+            StopSlide();ReleasePictures();photo=glow=reference=edit=null;file="";names=new string[0];current=0;
             Text="Still";ReleaseStartBuffer();Invalidate();
         }else{
             Request(remaining,Math.Min(current,remaining.Length-1));

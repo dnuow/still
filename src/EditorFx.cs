@@ -81,24 +81,6 @@ internal static class EditorFx {
         }
     }
 
-    internal static void PixelateArea(Graphics target,Bitmap src,Rectangle srcRect,Rectangle destRect,ImageAttributes attr){
-        if(srcRect.Width<=0||srcRect.Height<=0||destRect.Width<=0||destRect.Height<=0)return;
-        int cell=Math.Max(6,Math.Min(18,Math.Min(srcRect.Width,srcRect.Height)/8));
-        int sw=Math.Max(1,(srcRect.Width+cell-1)/cell),sh=Math.Max(1,(srcRect.Height+cell-1)/cell);
-        using(var tiny=new Bitmap(sw,sh,PixelFormat.Format32bppPArgb)){
-            using(var tg=Graphics.FromImage(tiny)){
-                tg.InterpolationMode=InterpolationMode.Bilinear;
-                tg.PixelOffsetMode=PixelOffsetMode.Half;
-                tg.DrawImage(src,new Rectangle(0,0,sw,sh),srcRect.X,srcRect.Y,srcRect.Width,srcRect.Height,GraphicsUnit.Pixel,attr);
-            }
-            var state=target.Save();
-            target.InterpolationMode=InterpolationMode.NearestNeighbor;
-            target.PixelOffsetMode=PixelOffsetMode.Half;
-            target.DrawImage(tiny,destRect,0,0,sw,sh,GraphicsUnit.Pixel);
-            target.Restore(state);
-        }
-    }
-
     static PointF MapPt(Point p,Rectangle crop,Rectangle dest){
         return new PointF(
             dest.X+(float)((p.X-crop.X)*(double)dest.Width/crop.Width),
@@ -110,11 +92,11 @@ internal static class EditorFx {
         if(m.kind==EditTool.Redact){
             var inter=Rectangle.Intersect(m.rect,crop);
             if(inter.Width<=0||inter.Height<=0)return;
-            int dx=dest.X+(int)Math.Round((inter.X-crop.X)*(double)dest.Width/crop.Width);
-            int dy=dest.Y+(int)Math.Round((inter.Y-crop.Y)*(double)dest.Height/crop.Height);
-            int dw=Math.Max(1,(int)Math.Round(inter.Width*(double)dest.Width/crop.Width));
-            int dh=Math.Max(1,(int)Math.Round(inter.Height*(double)dest.Height/crop.Height));
-            PixelateArea(g,src,inter,new Rectangle(dx,dy,dw,dh),tone);
+            int x=dest.X+(int)Math.Floor((inter.Left-crop.Left)*(double)dest.Width/crop.Width);
+            int y=dest.Y+(int)Math.Floor((inter.Top-crop.Top)*(double)dest.Height/crop.Height);
+            int right=dest.X+(int)Math.Ceiling((inter.Right-crop.Left)*(double)dest.Width/crop.Width);
+            int bottom=dest.Y+(int)Math.Ceiling((inter.Bottom-crop.Top)*(double)dest.Height/crop.Height);
+            g.FillRectangle(Brushes.Black,x,y,right-x,bottom-y);
             return;
         }
         float w=Math.Max(2.2f,Math.Min(dest.Width,dest.Height)/170f);

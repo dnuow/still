@@ -17,7 +17,9 @@ partial class Still:Form {
     struct EditSnap {
         public Rectangle crop;
         public int ratio,bright,contrast,saturation,temp,sharpen,vignette,straighten,turns;
-        public bool flipX,flipY;
+        public bool flipX,flipY,contain,wall;
+        public Rectangle beforeWall;
+        public string restoreWidth,look;
         public string widthText;
         public EditMark[] marks;
     }
@@ -52,7 +54,7 @@ partial class Still:Form {
             crop=crop,ratio=ratio,bright=bright,contrast=contrast,saturation=saturation,temp=temp,
             sharpen=sharpen,vignette=vignette,straighten=straighten,
             turns=editTurns,flipX=editFlipX,flipY=editFlipY,widthText=widthText,
-            marks=marks.ToArray()
+            marks=marks.ToArray(),contain=contain,wall=wallMode,beforeWall=beforeWall,restoreWidth=restoreWidth,look=activeLook
         };
     }
     void PushUndo(EditSnap? snap=null){
@@ -96,7 +98,8 @@ partial class Still:Form {
         if(geom)RebuildEditBitmap();
         crop=s.crop;ratio=s.ratio;bright=s.bright;contrast=s.contrast;saturation=s.saturation;temp=s.temp;
         sharpen=s.sharpen;vignette=s.vignette;straighten=s.straighten;
-        widthText=s.widthText??"";activeLook="";
+        widthText=s.widthText??"";activeLook=s.look??"";
+        contain=s.contain;wallMode=s.wall;beforeWall=s.beforeWall;restoreWidth=s.restoreWidth;
         marks.Clear();if(s.marks!=null)marks.AddRange(s.marks);
         histKey=null;
         Invalidate();
@@ -156,7 +159,10 @@ partial class Still:Form {
     Size DesktopSize{
         get{
             var all=Screen.AllScreens;
-            if(wallMonitor>=0&&wallMonitor<all.Length)return all[wallMonitor].Bounds.Size;
+            if(wallMonitor>=0&&wallTarget!=1){
+                var s=all.FirstOrDefault(m=>m.DeviceName==wallDevice);
+                if(s!=null)return s.Bounds.Size;
+            }
             return Screen.PrimaryScreen.Bounds.Size;
         }
     }
@@ -166,16 +172,27 @@ partial class Still:Form {
         [return:MarshalAs(UnmanagedType.LPWStr)]string GetWallpaper([MarshalAs(UnmanagedType.LPWStr)]string monitorID);
         [return:MarshalAs(UnmanagedType.LPWStr)]string GetMonitorDevicePathAt(uint monitorIndex);
         uint GetMonitorDevicePathCount();
+        void GetMonitorRECT([MarshalAs(UnmanagedType.LPWStr)]string id,out MonitorRect rect);
     }
-    static bool SetMonitorWallpaper(int monitorIndex,string path){
+    [StructLayout(LayoutKind.Sequential)]
+    struct MonitorRect { public int left,top,right,bottom; }
+    string wallDevice;
+    static bool SetMonitorWallpaper(string device,string path){
         try{
             var dw=(IDesktopWallpaper)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD")));
             try{
                 uint count=dw.GetMonitorDevicePathCount();
-                if(monitorIndex<0||(uint)monitorIndex>=count)return false;
-                string id=dw.GetMonitorDevicePathAt((uint)monitorIndex);
-                dw.SetWallpaper(id,path);
-                return true;
+                var target=Screen.AllScreens.FirstOrDefault(s=>s.DeviceName==device);
+                if(target==null)return false;
+                for(uint i=0;i<count;i++){
+                    var id=dw.GetMonitorDevicePathAt(i);
+                    if(String.IsNullOrEmpty(id))continue;
+                    MonitorRect r;dw.GetMonitorRECT(id,out r);
+                    if(Rectangle.FromLTRB(r.left,r.top,r.right,r.bottom)!=target.Bounds)continue;
+                    dw.SetWallpaper(id,path);
+                    return true;
+                }
+                return false;
             }finally{Marshal.ReleaseComObject(dw);}
         }catch(Exception){return false;}
     }
@@ -234,9 +251,12 @@ partial class Still:Form {
             p.InterpolationMode=InterpolationMode.HighQualityBicubic;p.PixelOffsetMode=PixelOffsetMode.Half;
             DrawStraightened(p,edit,r,crop,a);
             if(vignette>0)EditorFx.ApplyVignette(p,r,vignette);
-            foreach(var m in marks)EditorFx.DrawMark(p,m,crop,r,edit,a);
+            foreach(var m in marks)if(m.kind!=EditTool.Redact)EditorFx.DrawMark(p,m,crop,r,edit,a);
         }
         if(sharpen>0)EditorFx.ApplySharpen(dest,sharpen);
+        if(marks.Any(m=>m.kind==EditTool.Redact))
+            using(var p=Graphics.FromImage(dest))
+                foreach(var m in marks)if(m.kind==EditTool.Redact)EditorFx.DrawMark(p,m,crop,r,edit,null);
         return dest;
     }
     void Write(Bitmap b,string dest,int quality=0){
@@ -299,12 +319,13 @@ partial class Still:Form {
             using(var b=Output())Write(b,path);
 #if !TEST
             if(wallTarget==0||wallTarget==2){
-                if(wallMonitor<0||!SetMonitorWallpaper(wallMonitor,path))
-                    if(!SystemParametersInfoW(20,0,path,3))throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                if(wallMonitor>=0){
+                    if(!SetMonitorWallpaper(wallDevice,path))throw new IOException("Selected display unavailable. Choose a display again.");
+                }else if(!SystemParametersInfoW(20,0,path,3))throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
             }
             if(wallTarget==1||wallTarget==2)SetLockScreen(path);
 #endif
-            string scope=wallMonitor>=0?" (Display "+(wallMonitor+1)+")":"";
+            string scope=wallTarget!=1&&wallMonitor>=0?" (Display "+(wallMonitor+1)+")":"";
             Say(wallTarget==0?"Wallpaper applied"+scope:wallTarget==1?"Lock screen applied":"Desktop & lock screen applied"+scope);return;
         }
         using(var d=new SaveFileDialog{Title="Save a copy",Filter="PNG|*.png|JPEG|*.jpg",FilterIndex=saveJpg?2:1,AddExtension=true,OverwritePrompt=false,
@@ -405,7 +426,7 @@ partial class Still:Form {
         string txt=min<0?value.ToString("+0;-0;0")+unit:value.ToString()+unit;
         Label(txt,readout,value==0?muted:accent,mono,1);
         Hot(readout,()=>{if(value!=0){PushUndo();change(0);activeLook="";Invalidate();}},"Reset "+label.ToLowerInvariant());
-        int cy=y+32;
+        int cy=y+(H<600?29:32);
         Well(new Rectangle(W-239,cy-3,219,6));
         int at;
         if(min<0){
@@ -419,7 +440,7 @@ partial class Still:Form {
         }
         var cap=new Rectangle(at-5,cy-8,11,17);
         Plate(cap,true);Edge(cap,ink);Line(at,cy-4,at,cy+4,accent);
-        Hot(new Rectangle(x,y+22,228,21),()=>{pendingSnap=CaptureEdit();adjMin=min;adjMax=max;adjusting=change;Capture=true;DragValue(mouse.X);},"Drag to adjust   ·   Click the number to reset");
+        Hot(new Rectangle(x,cy-9,228,18),()=>{pendingSnap=CaptureEdit();adjMin=min;adjMax=max;adjusting=change;Capture=true;DragValue(mouse.X);},"Drag to adjust   ·   Click the number to reset");
     }
     void EnsureHistogram(){
         string key=(beforeTone?"0":bright+","+contrast+","+saturation+","+temp);
@@ -484,9 +505,12 @@ partial class Still:Form {
         Bitmap live=beforeTone?editWork:(editSharp??editWork);
         TitleBar();Plate(new Rectangle(0,32,W,42));barY=39;
         int x=Key(10,77,"‹   Viewer",()=>LeaveEdit(true));
-        x=Key(x,50,"Undo",undoStack.Count>0?(Action)UndoEdit:null,"","Undo   Ctrl+Z");
-        x=Key(x,50,"Redo",redoStack.Count>0?(Action)RedoEdit:null,"","Redo   Ctrl+Y");
-        x=Key(x,64,"Reset",()=>{PushUndo();LeaveEdit(true);Editor(wallMode);});
+        x=Key(x,63,"Undo",undoStack.Count>0?(Action)UndoEdit:null,"","Undo   Ctrl+Z");
+        x=Key(x,63,"Redo",redoStack.Count>0?(Action)RedoEdit:null,"","Redo   Ctrl+Y");
+        x=Key(x,64,"Reset",()=>{PushUndo();editFlipX=editFlipY=contain=false;
+            editTurns=bright=contrast=saturation=temp=sharpen=vignette=straighten=ratio=0;
+            marks.Clear();activeLook="";RebuildEditBitmap();ResetCrop();
+            beforeWall=new Rectangle(Point.Empty,edit.Size);restoreWidth="";});
         Label(Path.GetFileName(file),new Rectangle(x+8,39,Math.Max(40,W-260-x),27),light);
         Key(W-248,109,"Crop",()=>Editor(false),"crop","",!wallMode);Key(W-136,122,"Wallpaper",()=>Editor(true),"desk","",wallMode);
         Box(new Rectangle(0,74,W-256,H-74),ink);
@@ -504,7 +528,8 @@ partial class Still:Form {
         using(var a=beforeTone?new ImageAttributes():Tone()){
             DrawStraightened(g,live,page,new Rectangle(0,0,live.Width,live.Height),a);
             if(!beforeTone&&vignette>0)EditorFx.ApplyVignette(g,page,vignette);
-            foreach(var m in marks)EditorFx.DrawMark(g,m,fullImg,page,edit,a);
+            foreach(var m in marks)if(m.kind!=EditTool.Redact)EditorFx.DrawMark(g,m,fullImg,page,edit,a);
+            foreach(var m in marks)if(m.kind==EditTool.Redact)EditorFx.DrawMark(g,m,fullImg,page,edit,a);
             if(dragging&&editTool!=EditTool.Crop){
                 Color ic=EditorFx.InkColors[inkIndex];
                 if(editTool==EditTool.Draw&&strokeDraft.Count>=2)
@@ -515,7 +540,7 @@ partial class Still:Form {
                     EditorFx.DrawMark(g,new EditMark{kind=EditTool.Box,color=ic,rect=markRect},fullImg,page,edit,a);
                 else if(editTool==EditTool.Redact&&markRect.Width>1&&markRect.Height>1){
                     var dr=MapToPage(markRect);
-                    Box(dr,Color.FromArgb(72,signal));
+                    Box(dr,Color.Black);
                     using(var pen=new Pen(signal){DashStyle=DashStyle.Dash})g.DrawRectangle(pen,dr.X,dr.Y,Math.Max(1,dr.Width-1),Math.Max(1,dr.Height-1));
                 }
             }
@@ -548,11 +573,11 @@ partial class Still:Form {
                 int displays=Screen.AllScreens.Length;
                 if(displays>1&&wallTarget!=1){
                     string monLabel=wallMonitor<0?"All displays":"Display "+(wallMonitor+1);
-                    Button(new Rectangle(x+115,165,112,22),monLabel,()=>{wallMonitor=wallMonitor+1>=displays?-1:wallMonitor+1;ResetCrop();},wallMonitor>=0,"Target monitor for desktop wallpaper");
+                    Button(new Rectangle(x+115,165,112,22),monLabel,()=>{wallMonitor=wallMonitor+1>=displays?-1:wallMonitor+1;wallDevice=wallMonitor<0?null:Screen.AllScreens[wallMonitor].DeviceName;ResetCrop();},wallMonitor>=0,"Target monitor for desktop wallpaper");
                 }
-                Button(new Rectangle(x,190,74,26),"Desktop",()=>{wallTarget=0;Invalidate();},wallTarget==0,"Desktop wallpaper only");
-                Button(new Rectangle(x+77,190,74,26),"Lock",()=>{wallTarget=1;Invalidate();},wallTarget==1,"Lock screen only");
-                Button(new Rectangle(x+154,190,74,26),"Both",()=>{wallTarget=2;Invalidate();},wallTarget==2,"Desktop and lock screen");
+                Button(new Rectangle(x,190,74,26),"Desktop",()=>{wallTarget=0;ResetCrop();},wallTarget==0,"Desktop wallpaper only");
+                Button(new Rectangle(x+77,190,74,26),"Lock",()=>{wallTarget=1;ResetCrop();},wallTarget==1,"Lock screen only");
+                Button(new Rectangle(x+154,190,74,26),"Both",()=>{wallTarget=2;ResetCrop();},wallTarget==2,"Desktop and lock screen");
             }else{
                 for(int i=0;i<6;i++){int n=i;Button(new Rectangle(x+(i%3)*77,135+(i/3)*29,74,26),ratios[i],()=>{PushUndo();ratio=n;ResetCrop();},ratio==n);}
                 Label("Width (px)",new Rectangle(x,196,84,24),muted);
@@ -567,7 +592,7 @@ partial class Still:Form {
             y=showHist?318:Math.Min(284,H-278);
             Section("02   TONE",x,y-14,227);
             int count=showTemp?4:3;
-            int step=Math.Min(showTemp?47:54,(H-y-138)/count);
+            int step=Math.Min(showTemp?47:54,(H-y-143)/count);
             y+=10;
             Adjust(y,"Brightness",bright,n=>bright=n);Adjust(y+step,"Contrast",contrast,n=>contrast=n);Adjust(y+2*step,"Saturation",saturation,n=>saturation=n);
             if(showTemp)Adjust(y+3*step,"Temperature",temp,n=>temp=n);
@@ -584,7 +609,7 @@ partial class Still:Form {
             }
             y=214;
             Section("02   EFFECTS",x,y,227);
-            int step=Math.Min(54,(H-y-165)/3);
+            int step=Math.Min(54,(H-y-168)/3);
             y+=26;
             Adjust(y,"Sharpen",sharpen,n=>sharpen=n,0,100);
             Adjust(y+step,"Vignette",vignette,n=>vignette=n,0,100);
@@ -605,14 +630,16 @@ partial class Still:Form {
             Primary(new Rectangle(x,H-57,228,40),"Save a copy…",SaveCopy,"Ctrl+S");
         }
         Plate(new Rectangle(0,H-41,W-256,41));barY=H-34;
-        int bx=Key(10,33,"",()=>Rotate(true),"rotateL","Rotate left   Shift+R");
-        bx=Key(bx,33,"",()=>Rotate(false),"rotate","Rotate right   R");
+        int bx=Key(10,37,"",()=>Rotate(true),"rotateL","Rotate left   Shift+R");
+        bx=Key(bx,37,"",()=>Rotate(false),"rotate","Rotate right   R");
         Seam(bx+2,barY+4,19);bx+=8;
-        bx=Key(bx,54,"Crop",()=>{editTool=EditTool.Crop;Invalidate();},"","Crop & frame",editTool==EditTool.Crop);
-        bx=Key(bx,54,"Draw",()=>{editTool=EditTool.Draw;Invalidate();},"","Freehand draw over image",editTool==EditTool.Draw);
-        bx=Key(bx,58,"Arrow",()=>{editTool=EditTool.Arrow;Invalidate();},"","Draw pointer arrow",editTool==EditTool.Arrow);
-        bx=Key(bx,46,"Box",()=>{editTool=EditTool.Box;Invalidate();},"","Draw highlight box",editTool==EditTool.Box);
-        bx=Key(bx,62,"Redact",()=>{editTool=EditTool.Redact;Invalidate();},"","Pixelate sensitive area",editTool==EditTool.Redact);
+        int plus=W>=960?15:2;
+        bx=Key(bx,54+plus,"Crop",()=>{editTool=EditTool.Crop;Invalidate();},"","Crop & frame",editTool==EditTool.Crop);
+        Seam(bx+4,barY+4,19);bx+=11;
+        bx=Key(bx,54+plus,"Draw",()=>{editTool=EditTool.Draw;Invalidate();},"","Freehand draw over image",editTool==EditTool.Draw);
+        bx=Key(bx,58+plus,"Arrow",()=>{editTool=EditTool.Arrow;Invalidate();},"","Draw pointer arrow",editTool==EditTool.Arrow);
+        bx=Key(bx,46+plus,"Box",()=>{editTool=EditTool.Box;Invalidate();},"","Draw highlight box",editTool==EditTool.Box);
+        bx=Key(bx,62+plus,"Redact",()=>{editTool=EditTool.Redact;Invalidate();},"","Cover with solid black",editTool==EditTool.Redact);
         if(editTool==EditTool.Draw||editTool==EditTool.Arrow||editTool==EditTool.Box){
             var sw=new Rectangle(bx+2,barY,27,27);
             Button(sw,"",()=>{inkIndex=(inkIndex+1)%EditorFx.InkColors.Length;Invalidate();},false,"Cycle ink colour");
@@ -620,9 +647,9 @@ partial class Still:Form {
             Edge(Rectangle.Inflate(sw,-6,-6),ink);
             bx+=32;
         }
-        if(marks.Count>0)bx=Key(bx,50,"Clear",()=>{PushUndo();marks.Clear();Invalidate();},"","Clear all drawings & redactions");
+        if(marks.Count>0)bx=Key(bx+6,68,"Clear "+marks.Count,()=>{PushUndo();marks.Clear();Invalidate();},"","Clear all drawings & redactions");
         if(W-268-bx>110){
-            string hintTxt=editTool==EditTool.Draw?"Drag to draw   ·   Ctrl+Z to undo":editTool==EditTool.Arrow?"Drag to draw arrow":editTool==EditTool.Box?"Drag to draw box":editTool==EditTool.Redact?"Drag to pixelate":beforeTone?"Original colours":"Drag to crop   ·   Wheel to resize";
+            string hintTxt=editTool==EditTool.Draw?"Drag to draw   ·   Ctrl+Z to undo":editTool==EditTool.Arrow?"Drag to draw arrow":editTool==EditTool.Box?"Drag to draw box":editTool==EditTool.Redact?"Drag to cover in black":beforeTone?"Original colours":"Drag to crop   ·   Wheel to resize";
             Label(hintTxt,new Rectangle(bx+8,barY,W-268-bx,27),muted);
         }
     }

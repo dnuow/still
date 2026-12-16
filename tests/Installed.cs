@@ -60,7 +60,7 @@ class Installed {
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             type=Assembly.LoadFrom(args[0]).GetType("Still",true);
             bool ok=false;
-            using(var w=(Form)Activator.CreateInstance(type,BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{args.Length==2?new[]{args[1]}:new string[0],true},null)){
+            using(var w=(Form)Activator.CreateInstance(type,BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{args.Length==2?new[]{args[1]}:new string[0],true,null},null)){
                 type.GetField("wallPath",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(w,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Microsoft\Windows\Themes\TranscodedWallpaper"));
                 w.Shown+=async delegate{
                     try{

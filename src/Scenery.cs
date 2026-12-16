@@ -226,7 +226,7 @@ partial class Still {
         botCol=Mix(Rgb(0x0e1013),baseTint,strength*6/100);
         if(dim>0){topCol=Mix(topCol,ink,dim*2/3);botCol=Mix(botCol,ink,dim*2/3);}
         Shade(bounds,topCol,botCol);
-        int pitch=Limit(18*back.zoom/100,14,48);
+        int pitch=Limit(18*back.zoom/100,14,72);
         if(back.source=="grid"){
             Color minor=Color.FromArgb(Limit((100-dim)*26/100,4,34),Mix(Rgb(0x9ca3af),baseTint,strength*55/100));
             Color major=Color.FromArgb(Limit((100-dim)*58/100,8,72),baseTint);
@@ -396,13 +396,13 @@ partial class Still {
         var readout=new Rectangle(x+w-58,y,58,18);Well(readout);
         Label(value+unit,readout,value==zero?muted:signal,mono,1);
         Hot(readout,()=>{set(zero);Invalidate();},"Reset "+label.ToLowerInvariant());
-        int left=x+6,len=w-12,cy=y+28;
+        int left=x+6,len=w-12,cy=y+(H<580?25:28);
         int at=left+(value-min)*len/(max-min),origin=left+(zero-min)*len/(max-min);
         Well(new Rectangle(left-2,cy-3,len+4,6));
         Box(new Rectangle(Math.Min(origin,at),cy-1,Math.Abs(at-origin)+1,3),signal);
         var cap=new Rectangle(at-5,cy-8,11,17);
         Plate(cap,true);Edge(cap,ink);Line(at,cy-4,at,cy+4,signal);
-        Hot(new Rectangle(x,y+19,w,19),()=>{
+        Hot(new Rectangle(x,cy-8,w,17),()=>{
             Action<Point> drag=p=>{set(Limit(min+(int)Math.Round((p.X-left)*(double)(max-min)/len),min,max));Invalidate();};
             backDrag=drag;Capture=true;drag(mouse);
         },"Drag to adjust   ·   Click the number to reset");
@@ -427,7 +427,7 @@ partial class Still {
         Plate(new Rectangle(x,33,352,40));barY=39;
         Key(x+14,107,"Background",()=>fxPage=false,"","Picture and framing",!fxPage);
         Key(x+124,91,"Effects",()=>fxPage=true,"pixel","Background effects",fxPage);
-        Label("LIVE PREVIEW",new Rectangle(x+219,33,115,40),signal,micro,2);
+        Label(backPreview?"LIVE PREVIEW":"BACKGROUND ONLY",new Rectangle(x+219,33,115,40),signal,micro,2);
         int u=x+15,y=81;
 
         if(fxPage)DrawEffects(u,y);
@@ -471,11 +471,15 @@ partial class Still {
         Key(u+243,79,"None",()=>back.tintMode="none","","Original colours",back.tintMode=="none");
         if(back.tintMode=="custom")Box(new Rectangle(u+162+66,y+10,7,7),Rgb(back.hue));
         y+=30;
-        if(back.tintMode!="none"){BackSlider(u,y,"Strength",back.tint,0,100,100,"%",v=>back.tint=v);}
+        if(back.tintMode!="none"&&back.source!="colour"){BackSlider(u,y,"Strength",back.tint,0,100,100,"%",v=>back.tint=v);}
+        else{
+            var strip=new Rectangle(u,y+5,322,22);Well(strip);
+            Label(back.tintMode=="none"?"Original colours":"Dim controls background brightness",strip,muted,small,1);
+        }
         y+=36;
 
         Section(ProceduralBack?"STYLE":"IMAGE",u,y,322);y+=22;
-        int step=Math.Max(34,Math.Min(40,(H-54-y-31)/4));
+        int step=Math.Max(34,Math.Min(40,(H-50-y-29)/4));
         if(back.source=="grid"||back.source=="dots"){
             BackSlider(u,y,"Pattern scale",back.zoom,100,400,100,"%",v=>back.zoom=v);y+=step;
             BackSlider(u,y,"Dim",back.dim,0,90,0,"%",v=>back.dim=v);y+=step;
@@ -492,7 +496,7 @@ partial class Still {
             Key(u,106,"Centre",()=>{back.x=back.y=500;},"","Centre the picture");
             Key(u+108,106,back.pixel?Backdrop.Effects[back.effect]:"Effects",()=>fxPage=true,"pixel","Choose an effect",back.pixel);
         }
-        Key(u+216,106,"Card",()=>backPreview=!backPreview,"","Show the start card   Space",backPreview);
+        Key(u+216,106,backPreview?"Hide card":"Show card",()=>backPreview=!backPreview,"","Show the start card   Space",backPreview);
 
         }
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;
@@ -509,8 +513,11 @@ partial class Still {
     }
     void DrawEffects(int u,int y){
         if(ProceduralBack){
-            Label("Choose a picture to use effects.",new Rectangle(u,y,322,30),muted);
-            barY=y+37;Key(u,150,"Choose picture…",ChooseBackPicture,"open");return;
+            Section("PICTURE EFFECTS",u,y,322);
+            Label("Choose a picture or try the sky to preview filters.",new Rectangle(u,y+25,322,28),muted);
+            barY=y+59;
+            Key(u+157,165,"Preview sky",()=>{back.source="sky";back.pixel=true;},"image","Preview with the built-in sky");
+            barY=y+59;Key(u,154,"Choose picture…",ChooseBackPicture,"open");return;
         }
         Section("WALLPAPER EFFECT",u,y,322);
         for(int i=0;i<5;i++){
@@ -518,7 +525,7 @@ partial class Still {
             Key(u+108*(i%3),106,Backdrop.Effects[i],()=>{back.pixel=j!=0;if(j!=0)back.effect=j;},"","",i==(back.pixel?back.effect:0));
         }
         barY=y+53;
-        Key(u+216,106,"Card",()=>backPreview=!backPreview,"","Show the start card   Space",backPreview);
+        Key(u+216,106,backPreview?"Hide card":"Show card",()=>backPreview=!backPreview,"","Show the start card   Space",backPreview);
         y+=91;
         if(back.pixel){
             FxRow(u,y,"INTENSITY",new[]{"Subtle","Medium","Strong"},back.intensity,v=>back.intensity=v);

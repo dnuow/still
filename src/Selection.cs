@@ -74,23 +74,27 @@ partial class Still {
         lastTransferDir=dir;
         var moved=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int count=0;
-        foreach(string src in targets){
-            if(!File.Exists(src))continue;
-            if(move&&String.Equals(Path.GetDirectoryName(src),dir,StringComparison.OrdinalIgnoreCase))continue;
-            string dest=UniqueDest(dir,Path.GetFileName(src));
-            if(move){
-                File.Move(src,dest);moved.Add(src);
-                int fi=favourites.IndexOf(src);if(fi>=0)favourites[fi]=dest;
-                int ri=recent.IndexOf(src);if(ri>=0)recent[ri]=dest;
-            }else File.Copy(src,dest,false);
-            count++;
-        }
-        if(move&&moved.Count>0){
-            Store("favourites",favourites);Store("recent",recent);
-            sheet=sheet.Where(f=>!moved.Contains(f)).ToArray();
-            picks.ExceptWith(moved);
-            int keep=selectedIndex;Filter();
-            selectedIndex=filtered.Length==0?0:Limit(keep,0,filtered.Length-1);
+        try{
+            foreach(string src in targets){
+                if(!File.Exists(src))continue;
+                if(move&&String.Equals(Path.GetDirectoryName(src),dir,StringComparison.OrdinalIgnoreCase))continue;
+                string dest=UniqueDest(dir,Path.GetFileName(src));
+                if(move){
+                    File.Move(src,dest);moved.Add(src);
+                    int fi=favourites.IndexOf(src);if(fi>=0)favourites[fi]=dest;
+                    int ri=recent.IndexOf(src);if(ri>=0)recent[ri]=dest;
+                }else File.Copy(src,dest,false);
+                count++;
+            }
+        }finally{
+            if(move&&moved.Count>0){
+                ForgetPaths(moved);
+                Store("favourites",favourites);Store("recent",recent);
+                sheet=sheet.Where(f=>!moved.Contains(f)).ToArray();
+                picks.ExceptWith(moved);
+                int keep=selectedIndex;Filter();
+                selectedIndex=filtered.Length==0?0:Limit(keep,0,filtered.Length-1);
+            }
         }
         Say((move?"Moved ":"Copied ")+count+(count==1?" file to ":" files to ")+Path.GetFileName(dir));
     }
@@ -101,6 +105,7 @@ partial class Still {
         var op=new SHFILEOPSTRUCT{hwnd=Handle,wFunc=3,pFrom=list,fFlags=0x40|0x10|0x04};
         if(SHFileOperation(ref op)!=0||op.fAnyOperationsAborted){Say("Could not move to Recycle Bin");return;}
         var gone=new HashSet<string>(targets,StringComparer.OrdinalIgnoreCase);
+        ForgetPaths(gone);
         sheet=sheet.Where(f=>!gone.Contains(f)).ToArray();
         picks.ExceptWith(gone);
         int keep=selectedIndex;
@@ -141,7 +146,10 @@ partial class Still {
                 Primary(new Rectangle(x,barY,80,27),"Export…",()=>exportPanel=true,"Resize and convert copies   Ctrl+S");x+=83;
             }
             x=Key(x,62,"Clear",ClearPicks);
-            Label(picks.Count+" selected"+(filter==""?"":" total"),new Rectangle(x+6,H-37,W-x-20,37),accent,mono,2);
+            int hidden=filter==""?0:picks.Count-filtered.Count(picks.Contains);
+            string status=hidden>0?picks.Count+" total / "+hidden+" hidden":picks.Count+" selected";
+            var count=new Rectangle(x+4,barY,W-x-14,27);
+            Display(count);DisplayText(count,count.Width<116&&hidden>0?hidden+" hidden":status,micro);
         }else{
             int shown=hoveredTile>=0&&hoveredTile<filtered.Length?hoveredTile:selectedIndex;
             if(filtered.Length>0)Label(Path.GetFileName(filtered[shown]),new Rectangle(x+9,H-37,W-x-215,37),light);

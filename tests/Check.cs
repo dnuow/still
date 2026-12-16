@@ -400,6 +400,15 @@ partial class Still {
             UndoEdit();Assert(bright==20&&marks.Count==4,"Editor undo look");
             UndoEdit();Assert(bright==0&&temp==0&&marks.Count==0,"Editor undo marks");
             RedoEdit();Assert(bright==20&&temp==35&&marks.Count==4,"Editor redo");
+            Flip(false);Rotate(false);
+            Assert(marks.Count==4&&marks[0].rect==new Rectangle(40,100,80,80),"Rotate redaction");
+            Assert(marks[3].points[0]==new Point(30,225),"Transform stroke");
+            int corner=edit.GetPixel(100,160).ToArgb();
+            UndoEdit();UndoEdit();
+            Assert(marks[3].points[0]==new Point(15,130),"Undo stroke");
+            RedoEdit();RedoEdit();
+            Assert(edit.GetPixel(100,160).ToArgb()==corner&&marks.Count==4,"Mixed orientation redo");
+            using(var result=Output())Assert(result.GetPixel(80,140).ToArgb()==Color.Black.ToArgb(),"Opaque redaction");
             LeaveEdit(true);
             cfg["sharp"]="On";Zoom(10/scale,Center);Shot("PixelGrid");Fit();cfg["sharp"]="Off";
             SaveWindowBounds();Assert(store.Exists("window.txt"),"Window bounds persist");
@@ -409,6 +418,20 @@ partial class Still {
                 Assert(gpu.RenderPhoto(sample,2,new Rectangle(10,10,220,140),new Rectangle(0,0,240,160),Color.Black,sample,35,true),"Direct2D in-place update + glow");
                 Controls.Remove(gpu);
             }
+            string motion=Path.Combine(data,"motion.png");
+            File.WriteAllBytes(motion,Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAIAAAAt2Q6oAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAA8AAAAKAAAAAAAAAAAAMgD6AAA+vPligAAAFhJREFUeJzVzkERADAIwLCu/j0zD3y4RkHe0CNBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEuR1YOMDtCEBT6b0xuoAAAAaZmNUTAAAAAEAAAA8AAAAKAAAAAAAAAAAAMgD6AAAYYAPXgAAAFxmZEFUAAAAAnic1c5BEQAwCMCwrv49Mw98uEZBHgw1EiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBXgc2PrIjAU80YaNiAAAAAElFTkSuQmCC"));
+            Assert(GifPlayer.AnimatedPng(motion)&&!GifPlayer.AnimatedPng(sp),"PNG animation detection");
+            var pair=new[]{sp,motion};
+            Sheet(pair,"Review");Request(pair,0);await Until(()=>!busy);
+            test=false;
+            try{PrefetchNext();}finally{test=true;}
+            await Task.Delay(150);
+            Next(1);await Until(()=>!busy);
+            Assert(gif!=null&&gif.Count==2,"APNG after navigation");
+            ForgetPaths(new[]{sp});LeavePhoto();
+            Assert(gallery&&sheet.Length==1&&sheet[0]==motion,"Return after move");
+            LeaveSheet();
+            Log("APNG navigation, moved files, redaction and mixed transforms OK");
             Log("Still 2.2 Direct2D GPU canvas, editor, histogram, temperature, undo/redo, redact, frameless and grid OK");
         }
     }

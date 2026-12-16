@@ -57,6 +57,21 @@ sealed class GifPlayer:IDisposable {
     internal static GifPlayer FromSource(IAnimSource src){
         return new GifPlayer(src);
     }
+    // PNG animation control must precede the first image-data chunk.
+    internal static bool AnimatedPng(string path){
+        using(var f=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
+            f.Position=8;
+            var header=new byte[8];
+            while(f.Read(header,0,8)==8){
+                uint n=(uint)(header[0]<<24|header[1]<<16|header[2]<<8|header[3]);
+                int tag=header[4]<<24|header[5]<<16|header[6]<<8|header[7];
+                if(tag==0x6163544c)return true;
+                if(tag==0x49444154||n>f.Length-f.Position-4)return false;
+                f.Position+=n+4L;
+            }
+            return false;
+        }
+    }
     public static GifPlayer TryOpen(string path){
         MemoryStream ms=null;Image img=null;
         try{
@@ -67,7 +82,7 @@ sealed class GifPlayer:IDisposable {
             bool isGif=got>=6&&head[0]=='G'&&head[1]=='I'&&head[2]=='F'&&head[3]=='8';
             bool isWebp=WebPicture.IsWebP(head,got);
             bool isPng=got>=8&&head[0]==137&&head[1]==80&&head[2]==78&&head[3]==71;
-            if(!isGif&&!isWebp&&!isPng)return null;
+            if(!isGif&&!isWebp&&(!isPng||!AnimatedPng(path)))return null;
             var bytes=File.ReadAllBytes(path);
             if(isWebp)return WebPicture.TryOpenAnimation(bytes);
             if(isPng)return ExtraFormats.TryOpenApng(bytes);

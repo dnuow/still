@@ -90,7 +90,7 @@ internal static class WindowsImage {
                     // A matching EXIF preview is enough for the grid. Never use it for viewing or edits.
                     if(allowPreview&&edge>0&&f.Thumbnail(out embedded)>=0&&embedded!=null){
                         int tw,th;embedded.GetSize(out tw,out th);
-                        if(tw>=w*.9&&th>=h*.9&&Math.Abs((double)tw*h/((double)th*w)-1)<.03)src=embedded;
+                        if(tw>=w*.82&&th>=h*.82&&Math.Abs((double)tw*h/((double)th*w)-1)<.03)src=embedded;
                     }
                     if(allowPreview&&edge>0&&angle==1&&src==(Source)f){
                         var quick=ProgressivePreview.TryRead(path,actual.Width,actual.Height,target);

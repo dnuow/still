@@ -98,7 +98,7 @@ internal sealed class ProgressivePreview {
                     if(++plane==3)return Render(w,h,8,target,0,0,channels);
                     continue;
                 }
-                if(plane!=0||block==0||length!=10||Byte()!=3||Word()!=0x0100||
+                if(plane!=0||block==0||length!=10||Byte()!=3||(Word()&0xfff0)!=0x0100||
                    (Word()&0xfff0)!=0x0210||(Word()&0xfff0)!=0x0310||Word()!=0||tables[0]==null||tables[1]==null||
                     quant[0]==0||quant[1]==0)return null;
                 int shift=Byte();

@@ -27,8 +27,10 @@ partial class Still {
         }
     }
     int ArtBoxW {get{return ArtInnerW+2;}}
-    int CardWidth {get{return ArtBoxW+338;}}
-    Rectangle ArtBounds{get{return new Rectangle((W-CardWidth)/2+22,(H-7)/2-94,ArtBoxW,188);}}
+    int CardArea {get{return backgroundOpen||settings?W-352:W;}}
+    bool PreviewArtOnly {get{return CardArea<ArtBoxW+362;}}
+    int CardWidth {get{return ArtBoxW+(PreviewArtOnly?44:338);}}
+    Rectangle ArtBounds{get{return new Rectangle((CardArea-CardWidth)/2+22,(H-7)/2-94,ArtBoxW,188);}}
     bool HomeVisible{get{return !gallery&&photo==null&&!busy&&!openingArgs;}}
     void ReadArt(){
         var a=Read("start-picture.txt");

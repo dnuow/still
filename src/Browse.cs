@@ -21,12 +21,22 @@ partial class Still:Form {
     readonly HashSet<string> queued=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     readonly SemaphoreSlim thumbWorker=new SemaphoreSlim(1);
     void ToggleStrip(){cfg["strip"]=cfg["strip"]=="Off"?"Top":"Off";SaveConfig();railFirst=-1;Invalidate();}
+    void ForgetPaths(IEnumerable<string> paths){
+        var gone=new HashSet<string>(paths,StringComparer.OrdinalIgnoreCase);
+        if(backSheet!=null)backSheet=backSheet.Where(p=>!gone.Contains(p)).ToArray();
+        ++scan;++serial;busy=false;requested=-1;tileVersion++;DropAhead();ClearThumbs();
+        if(!gallery)return;
+        names=names.Where(p=>!gone.Contains(p)).ToArray();
+        if(gone.Contains(file)){
+            ReleasePictures();photo=reference=glow=edit=null;file="";names=new string[0];current=0;
+        }else current=Math.Max(0,Array.IndexOf(names,file));
+    }
     void ShowFolder(){if(pasted||names.Length==0||String.IsNullOrEmpty(file))Pick(true);else Sheet(names,Path.GetDirectoryName(file));}
     void Sheet(string[] items,string title){
         FreeArt();DropAhead();ClearPicks();++serial;busy=false;requested=-1;StopSlide();if(gifTimer!=null)gifTimer.Stop();if(full)Fullscreen();
         if(!gallery){painted.Clear();ClearThumbs();}
         DoubleBuffered=true;gallery=true;openingArgs=false;sheet=items;folder=title;filter="";reverse=false;Filter();
-        selectedIndex=Math.Max(0,Array.IndexOf(items,file));
+        selectedIndex=Math.Max(0,Array.IndexOf(filtered,file));
         cols=Math.Max(1,(W-28)/Number("tiles"));rowOffset=selectedIndex/cols;
     }
     void ReleaseStartBuffer(){
@@ -52,8 +62,8 @@ partial class Still:Form {
     }
     int ThumbEdge(){
         if(cfg["thumbq"]=="Full")return 0;
-        if(cfg["thumbq"]=="Sharp")return Math.Max(384,Number("tiles")*2);
-        return 176;
+        if(cfg["thumbq"]=="Sharp")return gallery?Number("tiles")+16:Number("rail")+48;
+        return Math.Min(144,Number("tiles"));
     }
     void ClearThumbs(){foreach(var thumb in thumbs.Values)if(thumb!=null)thumb.Dispose();thumbs.Clear();}
     async void QueueThumb(string path){
@@ -63,9 +73,14 @@ partial class Still:Form {
         try{
             if(IsDisposed||id!=tileVersion)return;
             Bitmap b=null;
-            try{b=await Task.Run(()=>Decode(path,edge));}catch(Exception){}
+            int cap=gallery?Number("tiles")*2:Number("rail")*2;
+            try{b=await Task.Run(()=>{
+                var raw=Decode(path,edge);
+                if(edge!=0||Math.Max(raw.Width,raw.Height)<=cap)return raw;
+                using(raw)return Raster(raw,cap);
+            });}catch(Exception){}
             if(IsDisposed||id!=tileVersion){if(b!=null)b.Dispose();return;}
-            while(thumbs.Count>=visibleTiles+Math.Min(6,cols)){
+            while(thumbs.Count>=visibleTiles+2){
                 var victim=thumbs.FirstOrDefault(x=>!painted.Contains(x.Key));
                 if(victim.Key==null)break;
                 if(victim.Value!=null)victim.Value.Dispose();thumbs.Remove(victim.Key);
@@ -88,7 +103,10 @@ partial class Still:Form {
         var area=Rectangle.Inflate(rect,-5,-5);
         if(caption)area.Height-=23;else area=Rectangle.Inflate(rect,-3,-5);
         Bitmap source;
-        if(!thumbs.TryGetValue(path,out source))QueueThumb(path);
+        if(!thumbs.TryGetValue(path,out source)){
+            Well(new Rectangle(area.X+area.Width/2-11,area.Y+area.Height/2-2,22,4));
+            QueueThumb(path);
+        }
         else if(source!=null){
             var prevInterp=g.InterpolationMode;var prevOffset=g.PixelOffsetMode;
             bool fastScroll=scrollGrab>=0||(Environment.TickCount-lastScrollTick)<140;
@@ -102,6 +120,7 @@ partial class Still:Form {
             var band=new Rectangle(rect.X+1,rect.Bottom-27,rect.Width-2,26);
             Box(band,chosen?Mix(ink,signal,22):active?Mix(ink,signal,16):hover?Rgb(0x36393e):Rgb(0x232529));
             Line(band.Left,band.Top,band.Right-1,band.Top,active?signal:Rgb(0x414347));
+            if(chosen)Box(new Rectangle(band.X,band.Y,3,band.Height),signal);
             int digits=band.Width>=146?39:0;
             if(digits>0){
                 Label((index+1).ToString("000"),new Rectangle(band.X+3,band.Y,digits-4,band.Height),chosen||active?signal:muted,micro,1);
@@ -203,7 +222,7 @@ partial class Still:Form {
         int first=rowOffset*cols;
         int focus=selectedIndex>=first&&selectedIndex<first+cols*rows?selectedIndex:first;
         cfg["tiles"]=Limit(Number("tiles")+d,112,304).ToString();SaveConfig();
-        if(cfg["thumbq"]=="Sharp"&&d>0)ClearThumbs();
+        if(d>0)ClearThumbs();
         rowOffset=focus/Math.Max(1,(W-26)/Number("tiles"));tileVersion++;Invalidate();
     }
     void ScrollSheet(int delta){lastScrollTick=Environment.TickCount;rowOffset=Math.Max(0,rowOffset+delta);tileVersion++;Invalidate();}

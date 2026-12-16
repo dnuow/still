@@ -299,6 +299,7 @@ partial class Still:Form {
             if(at<0)return;
             names=paths;current=at;railFirst=-1;Invalidate();
             if(gallery&&folder==dir)Sheet(paths,dir);
+            else if(!gallery)PrefetchNext();
         }catch(Exception ex){if(!IsDisposed&&id==scan)Say(ex.GetBaseException().Message);}
     }
     Size native;
@@ -357,7 +358,8 @@ partial class Still:Form {
         Bitmap next=null;Size actual=Size.Empty;DateTime mod=DateTime.MinValue;
         try{
             mod=File.GetLastWriteTimeUtc(path);
-            next=await Task.Run(()=>Decode(path,edge,out actual));
+            next=await Task.Run(()=>ext==".png"&&GifPlayer.AnimatedPng(path)?null:Decode(path,edge,out actual));
+            if(next==null)return;
             if(id!=aheadId||IsDisposed||Disposing||gallery||editing){next.Dispose();return;}
             aheadPath=path;aheadBitmap=next;aheadActual=actual;aheadStamp=mod;next=null;
         }catch(Exception){if(next!=null)next.Dispose();}
@@ -417,6 +419,7 @@ partial class Still:Form {
         Fit();Invalidate();
     }
     void LeavePhoto(){
+        ++serial;++scan;busy=false;requested=-1;
         string[] prevSheet=backSheet;string prevFolder=backFolder;
         backSheet=null;backFolder="";
         StopSlide();inspect=false;frameless=false;
@@ -426,6 +429,7 @@ partial class Still:Form {
         if(prevSheet!=null&&prevSheet.Length>0){
             Text="Still — "+prevFolder;
             Sheet(prevSheet,prevFolder);
+            ScanMissing(prevSheet);
         }else if(launchedWithFile){
             Close();
         }else{
@@ -433,6 +437,15 @@ partial class Still:Form {
             ReleaseStartBuffer();
             Invalidate();
         }
+    }
+    async void ScanMissing(string[] original){
+        int id=scan;
+        var missing=await Task.Run(()=>original.Where(p=>!File.Exists(p)).ToArray());
+        if(IsDisposed||!gallery||scan!=id||sheet!=original||missing.Length==0)return;
+        var gone=new HashSet<string>(missing,StringComparer.OrdinalIgnoreCase);
+        sheet=original.Where(p=>!gone.Contains(p)).ToArray();
+        picks.ExceptWith(gone);
+        Filter();
     }
     void ReleasePictures(){
         StopGif();DropAhead();
