@@ -327,6 +327,21 @@ partial class Still {
     }
     async Task Stress(){
         foreach(var monitor in Screen.AllScreens)Log("Display "+PhysicalBounds(monitor));
+        PickScope(0);SelectAction(Array.IndexOf(scopeActions,"Control+V"));CaptureShortcut();PickScope(0);
+        using(var menu=ChoiceMenu()){
+            foreach(var label in modes){
+                var item=new ToolStripMenuItem(label);
+                StyleChoice(item,label=="Viewer");menu.Items.Add(item);
+            }
+            FitChoices(menu,180);
+            menu.Size=menu.GetPreferredSize(Size.Empty);
+            menu.PerformLayout();menu.Items[1].Select();
+            using(var bmp=new Bitmap(menu.Width,menu.Height)){
+                menu.DrawToBitmap(bmp,new Rectangle(Point.Empty,bmp.Size));bmp.Save("dropdown.png");
+            }
+            Log("Menu "+menu.Size+" row "+menu.Items[1].Bounds);
+            Assert(menu.Width>=180&&menu.Items[1].Width>=menu.Width-5,"Full width dropdown");
+        }
         var originalSize=Size;var originalTab=tab;
         Size=MinimumSize;Options();
         for(tab=0;tab<6;tab++)Shot("Settings"+tab);

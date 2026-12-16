@@ -215,10 +215,33 @@ partial class Still {
         Invalidate();
     }
     void CaptureShortcut(){
-        using(var f=new WorkflowDialog(this,Local("Press a shortcut","Pressione um atalho","キーを押してください"),380,108){recording=true,KeyPreview=true}){
-            f.Controls.Add(new Label{Bounds=new Rectangle(1,32,378,74),TextAlign=ContentAlignment.MiddleCenter,Text=BindingName(scopeActions[selectedAction],modes[scope]),ForeColor=signal});
+        string action=scopeActions[selectedAction];
+        using(var f=new WorkflowDialog(this,Local("Set shortcut","Definir atalho","キー設定"),408,157){recording=true,KeyPreview=true}){
+            Action<int,string,string> field=(y,label,value)=>{
+                f.Controls.Add(new Label{Bounds=new Rectangle(18,y,120,25),TextAlign=ContentAlignment.MiddleLeft,Text=label,ForeColor=muted});
+                f.Controls.Add(new Label{Bounds=new Rectangle(140,y,250,25),TextAlign=ContentAlignment.MiddleRight,Text=value,ForeColor=signal,UseMnemonic=false});
+            };
+            field(41,Local("Action","Ação","操作"),BindingName(action,modes[scope]));
+            field(67,Local("Current shortcut","Atalho atual","現在のキー"),Pretty(Assigned(action)));
+            f.Controls.Add(new Label{Bounds=new Rectangle(14,103,380,39),BackColor=dark,TextAlign=ContentAlignment.MiddleCenter,
+                Text=Local("Press the new shortcut   ·   Esc to cancel","Pressione o novo atalho   ·   Esc para cancelar","新しいキーを押してください   ·   Esc でキャンセル")});
             string code=null;
-            f.KeyDown+=(s,e)=>{e.SuppressKeyPress=true;if(e.KeyCode!=Keys.ControlKey&&e.KeyCode!=Keys.ShiftKey&&e.KeyCode!=Keys.Menu){code=Chord(e.KeyData);f.Close();}};
+            f.KeyDown+=(s,e)=>{
+                e.SuppressKeyPress=true;
+                if(e.KeyCode==Keys.ControlKey||e.KeyCode==Keys.ShiftKey||e.KeyCode==Keys.Menu||e.KeyCode==Keys.LWin||e.KeyCode==Keys.RWin)return;
+                if(e.KeyData!=Keys.Escape)code=Chord(e.KeyData);
+                f.Close();
+            };
+#if TEST
+            if(test){
+                f.preview=true;f.StartPosition=FormStartPosition.Manual;f.Location=new Point(-16000,-16000);f.Show();
+                using(var image=new Bitmap(f.Width,f.Height)){
+                    f.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));
+                    image.Save("shortcut.png");
+                }
+                return;
+            }
+#endif
             f.ShowDialog(this);if(code!=null)AssignShortcut(code);
         }
     }
@@ -230,7 +253,7 @@ partial class Still {
             var item=new ToolStripMenuItem(values[i],null,delegate{choose(index);});
             StyleChoice(item,i==selected);menu.Items.Add(item);
         }
-        menu.MinimumSize=new Size(r.Width,0);
+        FitChoices(menu,r.Width);
         menu.Closed+=delegate{BeginInvoke((Action)menu.Dispose);};
         menu.Show(this,new Point(r.X,r.Bottom));
     }

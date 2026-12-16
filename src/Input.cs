@@ -325,6 +325,9 @@ partial class Still:Form {
         }
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){
             if(e.Text!=e.Item.Text)e.TextColor=accent;
+            if(e.Text=="●"&&e.Text!=e.Item.Text){
+                var r=e.TextRectangle;r.X=e.Item.Width-r.Width-12;e.TextRectangle=r;
+            }
             base.OnRenderItemText(e);
         }
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){e.Graphics.DrawLine(Pens.DimGray,6,3,e.Item.Width-6,3);}

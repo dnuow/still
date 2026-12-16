@@ -89,6 +89,15 @@ partial class Still:Form {
         item.Padding=new Padding(12,5,18,5);
         item.ShortcutKeyDisplayString=selected?"●":"";
     }
+    void FitChoices(ContextMenuStrip menu,int width){
+        int target=Math.Max(width,menu.GetPreferredSize(Size.Empty).Width);
+        menu.MinimumSize=new Size(target,0);
+        menu.MaximumSize=new Size(target,0);
+        foreach(ToolStripItem item in menu.Items){
+            item.AutoSize=false;
+            item.Size=new Size(target,item.Height);
+        }
+    }
     void ChooseSetting(string key,Rectangle bounds){
         string[] values=key=="tiles"?new[]{"112","144","176","208","240","272","304"}:Choices(key);
         if(values.Length<=2){Cycle(key);return;}
@@ -103,6 +112,7 @@ partial class Still:Form {
             };
             menu.Items.Add(item);
         }
+        FitChoices(menu,bounds.Width);
         menu.Closed+=delegate{if(!IsDisposed)BeginInvoke(new Action(menu.Dispose));};
         menu.Show(this,new Point(bounds.X,bounds.Bottom));
     }
