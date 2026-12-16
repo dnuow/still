@@ -134,7 +134,10 @@ partial class Still:Form {
         if(dragging){
             if(editing)DragCrop(mouse);
             else if(dividing)split=Math.Max(.04,Math.Min(.96,mouse.X/(double)W));
-            else{dx+=e.X-prior.X;dy+=e.Y-prior.Y;}
+            else{
+                dx+=e.X-prior.X;dy+=e.Y-prior.Y;
+                if(UseGpu&&gpuView.Visible){Arrange();PaintGpu(gpuView);return;}
+            }
             Invalidate();return;
         }
         Cursor=next!=null?Cursors.Hand:settings||gallery?Cursors.Arrow:editing&&page.Contains(mouse)?Cursors.Cross:

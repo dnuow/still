@@ -28,6 +28,8 @@ partial class Still:Form {
     string[] names={},sheet={},filtered={};
     string file="",folder="",notice="",filter="";
     Bitmap photo,glow;
+    GpuCanvas gpuView;
+    int photoVer;
     bool gallery,full,editing,settings,pasted,sliding;
     int current,serial,scan,requested=-1;
     ToolTip hint;
@@ -110,6 +112,7 @@ partial class Still:Form {
         else ReadWindowBounds();
         Resize+=delegate{SyncGifTimer();};
         ResizeRedraw=true;KeyPreview=true;
+        if(!test){gpuView=new GpuCanvas{OnRender=PaintGpu};Controls.Add(gpuView);}
         // Use the compiler's embedded icon directly, without asking Explorer to resolve a file type.
         var icon=LoadIcon(Marshal.GetHINSTANCE(typeof(Still).Module),(IntPtr)32512);
         if(icon!=IntPtr.Zero)Icon=Icon.FromHandle(icon);
@@ -131,6 +134,7 @@ partial class Still:Form {
             if(themedIcon!=null){Icon=null;themedIcon.Dispose();themedIcon=null;}
             ++serial;++scan;++tileVersion;if(hint!=null)hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
             if(watcher!=null)watcher.Dispose();
+            if(gpuView!=null){gpuView.Dispose();gpuView=null;}
             FreeArt();if(backTimer!=null)backTimer.Dispose();if(revealTimer!=null)revealTimer.Dispose();if(gifTimer!=null)gifTimer.Dispose();if(artGifTimer!=null)artGifTimer.Dispose();ClearThumbs();ReleasePictures();fillBrush.Dispose();linePen.Dispose();glyphPen.Dispose();tagFormat.Dispose();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
         };
     }
@@ -301,7 +305,7 @@ partial class Still:Form {
         var next=Decode(file,0);
         if(next.Size!=native){next.Dispose();throw new IOException("Picture changed. Press F5 to reload.");}
         if(photo!=reference)photo.Dispose();
-        photo=next;preview=false;Arrange();Invalidate();
+        photo=next;photoVer++;preview=false;Arrange();Invalidate();
     }
     static Bitmap Decode(string path,int edge){
         Size ignored;
@@ -400,7 +404,7 @@ partial class Still:Form {
         if(gallery){ClearPicks();sheet=filtered=new string[0];painted.Clear();ClearThumbs();}
         if(photo!=null&&photo!=reference)photo.Dispose();
         if(glow!=null)glow.Dispose();
-        photo=b;native=b.Size;preview=false;glow=null;file=path;names=list;current=n;pasted=memory;requested=-1;
+        photo=b;photoVer++;native=b.Size;preview=false;glow=null;file=path;names=list;current=n;pasted=memory;requested=-1;
         notice="";gallery=false;railFirst=-1;filter="";tileVersion++;
         Text="Still — "+Path.GetFileName(path);
         bytes=0;if(!memory)try{bytes=new FileInfo(path).Length;}catch(IOException){}
@@ -427,6 +431,7 @@ partial class Still:Form {
     }
     void ReleasePictures(){
         StopGif();DropAhead();
+        if(gpuView!=null)gpuView.DropTextures();
         if(photo!=null&&photo!=reference)photo.Dispose();
         if(reference!=null)reference.Dispose();
         if(glow!=null)glow.Dispose();

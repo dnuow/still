@@ -242,16 +242,42 @@ partial class Still:Form {
             }
         }else RenderStill(e.Graphics);
     }
+    bool UseGpu{
+        get{
+            return gpuView!=null&&gpuView.Active&&On("gpu")&&photo!=null&&!gallery&&!editing&&!settings&&!guide&&!backgroundOpen
+                &&reference==null&&!showInfo&&!inspect&&notice.Length==0&&!(scale>=8&&On("sharp"));
+        }
+    }
+    void PaintGpu(GpuCanvas gpu){
+        if(photo==null||!UseGpu)return;
+        Color bg=cfg["mat"]=="Graphite"?Rgb(0x27282c):Color.Black;
+        Bitmap useGlow=null;
+        if(cfg["mat"]=="Image glow"&&!picture.Contains(screen)){
+            if(glow==null)glow=Raster(photo,12);
+            useGlow=glow;
+        }
+        if(!gpu.RenderPhoto(photo,photoVer,picture,screen,bg,useGlow,Number("glow"),scale>=1&&On("sharp"))){
+            gpu.Visible=false;
+            Invalidate(screen);
+        }
+    }
     void RenderStill(Graphics canvas){
         g=canvas;hits.Clear();
-        if(backgroundOpen){DrawBackdropPanel();g=null;return;}
+        if(backgroundOpen){if(gpuView!=null&&gpuView.Visible)gpuView.Visible=false;DrawBackdropPanel();g=null;return;}
         // The start page paints the full surface. Keep its hover redraws clipped.
         if(gallery||photo!=null)g.Clear(dark);
+        bool gpuOn=UseGpu;
+        if(!gpuOn&&gpuView!=null&&gpuView.Visible)gpuView.Visible=false;
         if(gallery)GridView();
         else if(photo==null)Welcome();
         else if(editing)PaintEdit();
         else{
-            Arrange();DrawPhoto();
+            Arrange();
+            if(gpuOn){
+                if(gpuView.Bounds!=screen)gpuView.Bounds=screen;
+                if(!gpuView.Visible)gpuView.Visible=true;
+                PaintGpu(gpuView);
+            }else DrawPhoto();
             if(!full&&!frameless){Bars();if(ShowStrip)Strip();}
         }
         if(settings)DrawOptions();

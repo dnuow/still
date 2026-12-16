@@ -396,7 +396,13 @@ partial class Still {
             LeaveEdit(true);
             cfg["sharp"]="On";Zoom(10/scale,Center);Shot("PixelGrid");Fit();cfg["sharp"]="Off";
             SaveWindowBounds();Assert(store.Exists("window.txt"),"Window bounds persist");
-            Log("Still 2.1 editor, histogram, temperature, undo/redo, redact, frameless, grid and clean copy OK");
+            using(var gpu=new GpuCanvas{Bounds=new Rectangle(0,0,240,160),Visible=true}){
+                Controls.Add(gpu);
+                Assert(gpu.RenderPhoto(sample,1,new Rectangle(0,0,240,160),new Rectangle(0,0,240,160),Color.Black,null,35,false),"Direct2D first frame");
+                Assert(gpu.RenderPhoto(sample,2,new Rectangle(10,10,220,140),new Rectangle(0,0,240,160),Color.Black,sample,35,true),"Direct2D in-place update + glow");
+                Controls.Remove(gpu);
+            }
+            Log("Still 2.2 Direct2D GPU canvas, editor, histogram, temperature, undo/redo, redact, frameless and grid OK");
         }
     }
     void InspectTest(){

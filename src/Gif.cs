@@ -205,8 +205,10 @@ partial class Still {
             if(photo!=reference)photo.Dispose();
             photo=next;
         }
+        photoVer++;
         if(gifTimer!=null&&!gifPaused){gifTimer.Interval=GifInterval;}
-        Invalidate(screen);
-        if(!full)Invalidate(new Rectangle(0,H-bottom,W,bottom));
+        if(UseGpu&&gpuView.Visible)PaintGpu(gpuView);
+        else Invalidate(screen);
+        if(!full&&!frameless)Invalidate(new Rectangle(0,H-bottom,W,bottom));
     }
 }

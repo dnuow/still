@@ -171,6 +171,7 @@ partial class Still:Form {
         FullPixels();
         if(photo==reference)photo=(Bitmap)photo.Clone();
         photo.RotateFlip(left?RotateFlipType.Rotate270FlipNone:RotateFlipType.Rotate90FlipNone);
+        photoVer++;
         if(gif!=null)gif.Rotate(left);
         native=photo.Size;
         if(glow!=null){glow.Dispose();glow=null;}
@@ -187,6 +188,7 @@ partial class Still:Form {
         FullPixels();
         if(photo==reference)photo=(Bitmap)photo.Clone();
         photo.RotateFlip(mode);
+        photoVer++;
         if(gif!=null)gif.Flip(vertical);
         if(glow!=null){glow.Dispose();glow=null;}
         Invalidate();Say(vertical?"Flipped vertically   ·   Ctrl+S to save a copy":"Flipped horizontally   ·   Ctrl+S to save a copy");

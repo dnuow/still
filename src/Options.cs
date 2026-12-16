@@ -17,7 +17,7 @@ partial class Still:Form {
     List<string> favourites=new List<string>(),recent=new List<string>();
     Dictionary<string,string> cfg=new Dictionary<string,string>(),snapshot;
     string[] labels={
-        "Appearance","sync|Auto accent|On|Off","syncsrc|Sync source|Desktop|App background","custom|Custom accent|#A2CBEE","font|Interface font|IBM Plex Sans|Tahoma|Segoe UI|Arial|Consolas|D-DIN|Zen Kaku Gothic New|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size",
+        "Appearance","sync|Auto accent|On|Off","syncsrc|Sync source|Desktop|App background","custom|Custom accent|#A2CBEE","font|Interface font|IBM Plex Sans|Tahoma|Segoe UI|Arial|Consolas|D-DIN|Zen Kaku Gothic New|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size","gpu|GPU acceleration|On|Off",
         "Browsing","eco|Lightweight previews|On|Off","strip|Filmstrip|Top|Bottom|Off","rail|Filmstrip size|99|128|78","tiles|Gallery size|176","thumbq|Gallery quality|Sharp|Full|Fast","wheel|Wheel action|Zoom|Browse","step|Zoom step %|20|25|30|5|10|15","dblclick|Double-click|Zoom 100%|Fullscreen|Off","esc|Esc behaviour|Back|Close","loop|Loop at end|On|Off","history|Remember recent|Off|On",
         "Start","cardfx|Card effect|Dither|ASCII|Halftone|Scanlines|Smooth","ditherint|Effect intensity|Medium|Subtle|Strong","dithergrid|Dither grid|Fine|Normal|Large|Coarse","ditherpaper|Dither paper|Dark|Light","ditherfade|Fade bottom|Off|On","cardcut|Card slashes|On|Off","cardshape|Card aspect|Auto|Square|Wide","bgtint|Start backdrop|Accent|Neutral|Deep",
         "Buttons","rotate|Rotate|On|Off","wall|Wallpaper|On|Off","crop|Edit|On|Off","compare|A/B|On|Off","folder|Show in folder|On|Off","copy|Copy|On|Off","delay|Slide interval (s)|4|6|8|12|20|1|2|3","jpeg|JPEG quality|95|98|100|75|85|90","single|Single window|Off|On"
@@ -108,6 +108,7 @@ partial class Still:Form {
         {"glow","Brightness of the blurred Image glow backdrop around smaller pictures."},
         {"sharp","Use crisp nearest-neighbour pixels when zoomed in past 100%, with a pixel grid at 800%+."},
         {"shrink","Scale small pictures up to fill the window (Fit) or keep them at 1:1 (Actual size)."},
+        {"gpu","Hardware-accelerate viewer panning, zooming, and animations with Direct2D."},
         {"eco","Decode large photos at screen-fit size first for faster browsing and lower RAM."},
         {"strip","Show a thumbnail filmstrip along the top or bottom of the viewer, or hide it."},
         {"rail","Width of each thumbnail in the viewer filmstrip."},
@@ -154,7 +155,7 @@ partial class Still:Form {
         Label("LIVE PREVIEW",new Rectangle(x+205,33,129,40),signal,micro,2);
         barY=82;int b=x+12;
         for(int i=0;i<4;i++){int j=i;b=Key(b,80,new[]{"Appearance","Browsing","Start","Buttons"}[i],()=>{tab=j;Invalidate();},"","",tab==i);}
-        int section=-1,y=119,step=Math.Min(38,(H-169)/(tab==1?12:10));
+        int section=-1,y=119,step=Math.Min(38,(H-169)/(tab==1?12:tab==0?11:10));
         string hoverTitle=null,hoverTip=null;
         int hoverY=0;
         foreach(var line in labels){
