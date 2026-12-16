@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/mark.png" alt="Still" width="76" />
+<img src="docs/wordmark.svg" alt="STILL" height="56" />
 
-# STILL
+<br/>
 
 **Lightweight, GPU-accelerated Windows image viewer, gallery, and copy editor.**
 

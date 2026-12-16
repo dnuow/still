@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 68" width="264" height="68" role="img" aria-label="STILL">
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#303238"/>
+      <stop offset="100%" stop-color="#17181b"/>
+    </linearGradient>
+    <linearGradient id="stripe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#eef0f3"/>
+      <stop offset="100%" stop-color="#bfc4cc"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.5" y="0.5" width="263" height="67" fill="url(#plate)" stroke="#51545a" stroke-width="1"/>
+  <g fill="url(#stripe)">
+    <polygon points="24,49 36,19 44,19 32,49"/>
+    <polygon points="39,49 51,19 59,19 47,49"/>
+    <polygon points="54,49 66,19 74,19 62,49"/>
+  </g>
+  <text x="92" y="47" fill="#eff0f3" font-family="'Arial Black', 'Segoe UI Black', Impact, sans-serif" font-size="34" font-weight="900" font-style="italic" letter-spacing="5">STILL</text>
+</svg>
