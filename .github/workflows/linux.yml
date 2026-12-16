@@ -25,16 +25,19 @@ jobs:
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
       - name: Install build and test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc libc6-dev libjpeg-turbo8-dev libpng-dev libexif-dev mono-mcs mono-runtime libmono-system-windows-forms4.0-cil libmono-system-web-extensions4.0-cil libmono-system-io-compression4.0-cil libgdiplus libwebp7 fonts-liberation2 xvfb xauth dpkg
+          sudo apt-get install -y --no-install-recommends gcc libc6-dev libjpeg-turbo8-dev libpng-dev libexif-dev mono-mcs mono-runtime libmono-system-windows-forms4.0-cil libmono-system-web-extensions4.0-cil libmono-system-io-compression4.0-cil libgdiplus libwebp7 fonts-liberation2 fontconfig xvfb xauth dpkg
       - name: Build and test under Xvfb
         run: |
+          # Match the installed fontconfig environment before running Mono.
+          install -Dm644 -t "$HOME/.local/share/fonts/still" vendor/fonts/*.ttf
+          fc-cache -f "$HOME/.local/share/fonts/still"
           sh linux/build.sh test
           deb=bin/linux/Still-Linux-amd64.deb
           version=$(dpkg-deb -f "$deb" Version)
