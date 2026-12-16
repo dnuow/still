@@ -265,11 +265,11 @@ partial class Still:Form {
         g=canvas;hits.Clear();
         if(backgroundOpen){if(gpuView!=null&&gpuView.Visible)gpuView.Visible=false;DrawBackdropPanel();g=null;return;}
         // The start page paints the full surface. Keep its hover redraws clipped.
-        if(gallery||photo!=null)g.Clear(dark);
+        if(gallery||photo!=null||openingArgs||busy)g.Clear(dark);
         bool gpuOn=UseGpu;
         if(!gpuOn&&gpuView!=null&&gpuView.Visible)gpuView.Visible=false;
         if(gallery)GridView();
-        else if(photo==null)Welcome();
+        else if(photo==null){if(openingArgs||busy)TitleBar();else Welcome();}
         else if(editing)PaintEdit();
         else{
             Arrange();

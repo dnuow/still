@@ -25,7 +25,7 @@ partial class Still:Form {
     void Sheet(string[] items,string title){
         FreeArt();DropAhead();ClearPicks();++serial;busy=false;requested=-1;StopSlide();if(gifTimer!=null)gifTimer.Stop();if(full)Fullscreen();
         if(!gallery){painted.Clear();ClearThumbs();}
-        DoubleBuffered=true;gallery=true;sheet=items;folder=title;filter="";reverse=false;Filter();
+        DoubleBuffered=true;gallery=true;openingArgs=false;sheet=items;folder=title;filter="";reverse=false;Filter();
         selectedIndex=Math.Max(0,Array.IndexOf(items,file));
         cols=Math.Max(1,(W-28)/Number("tiles"));rowOffset=selectedIndex/cols;
     }

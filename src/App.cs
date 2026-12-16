@@ -104,9 +104,9 @@ partial class Still:Form {
 #endif
     }
     protected override bool ShowWithoutActivation{get{return test;}}
-    bool launchedWithFile;
+    bool launchedWithFile,openingArgs;
     Still(string[] args,bool testing,IStorage storage=null){
-        test=testing;launchedWithFile=!testing&&args.Length>0;
+        test=testing;launchedWithFile=!testing&&args.Length>0;openingArgs=args.Length>0;
         if(test){data=Environment.CurrentDirectory;wallPath=Path.Combine(data,"TranscodedWallpaper");}
         store=storage??(testing?(IStorage)new MemoryStorage():new DiskStorage(data));
         Text="Still";FormBorderStyle=FormBorderStyle.None;
@@ -131,7 +131,7 @@ partial class Still:Form {
             StartPipeServer();
             if(!On("sync"))UpdateIcon();
             bool crop=args.Length==2&&args[0]=="--edit";
-            if(args.Length>0)Safe(()=>Open(crop?args.Skip(1).ToArray():args,crop));
+            if(args.Length>0){Safe(()=>Open(crop?args.Skip(1).ToArray():args,crop));if(!busy&&photo==null&&!gallery){openingArgs=false;Invalidate();}}
         };
         FormClosed+=delegate{
             if(!test)SaveWindowBounds();
@@ -389,7 +389,7 @@ partial class Still:Form {
             if(discover)Scan(Path.GetDirectoryName(path),false);
             if(!crop)PrefetchNext();
         }catch(Exception e){if(!IsDisposed&&id==serial)Say("Cannot open "+Path.GetFileName(path)+"   "+e.GetBaseException().Message);}
-        finally{if(id==serial){busy=false;requested=-1;if(!IsDisposed)Invalidate();}decoding.Release();}
+        finally{if(id==serial){busy=false;openingArgs=false;requested=-1;if(!IsDisposed)Invalidate();}decoding.Release();}
     }
     void Next(int d){
         if(names.Length<2)return;
@@ -410,7 +410,7 @@ partial class Still:Form {
         if(photo!=null&&photo!=reference)photo.Dispose();
         if(glow!=null)glow.Dispose();
         photo=b;photoVer++;native=b.Size;preview=false;glow=null;file=path;names=list;current=n;pasted=memory;requested=-1;
-        notice="";gallery=false;railFirst=-1;filter="";tileVersion++;
+        notice="";gallery=false;openingArgs=false;railFirst=-1;filter="";tileVersion++;
         Text="Still — "+Path.GetFileName(path);
         bytes=0;if(!memory)try{bytes=new FileInfo(path).Length;}catch(IOException){}
         if(!memory&&On("history"))AddRecent(path);

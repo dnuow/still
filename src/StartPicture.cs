@@ -29,7 +29,7 @@ partial class Still {
     int ArtBoxW {get{return ArtInnerW+2;}}
     int CardWidth {get{return ArtBoxW+338;}}
     Rectangle ArtBounds{get{return new Rectangle((W-CardWidth)/2+22,(H-7)/2-94,ArtBoxW,188);}}
-    bool HomeVisible{get{return !gallery&&photo==null&&!busy;}}
+    bool HomeVisible{get{return !gallery&&photo==null&&!busy&&!openingArgs;}}
     void ReadArt(){
         var a=Read("start-picture.txt");
         if(a.Length<5)return;
