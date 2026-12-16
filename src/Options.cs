@@ -190,7 +190,7 @@ partial class Still:Form {
                 Button(new Rectangle(u+53,y,51,27),"On",()=>{if(!On(k))Cycle(k);},enabled);
             }else if(a.Length==4&&k!="custom"&&k!="tiles"){
                 string c0=a[2],c1=a[3];
-                string l0=c0=="App background"?"App bg":c0,l1=c1=="App background"?"App bg":c1=="Actual size"?"1:1":c1;
+                string l0=c0=="App background"?"App BG":c0,l1=c1=="App background"?"App BG":c1=="Actual size"?"1:1":c1;
                 Button(new Rectangle(r.X,y,87,27),l0,()=>{if(cfg[k]!=c0){cfg[k]=c0;Apply();if(k=="syncsrc")Palette();}},v==c0,c0);
                 Button(new Rectangle(r.X+90,y,87,27),l1,()=>{if(cfg[k]!=c1){cfg[k]=c1;Apply();if(k=="syncsrc")Palette();}},v==c1,c1);
             }else{
