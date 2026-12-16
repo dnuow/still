@@ -36,7 +36,21 @@ partial class Still:Form {
         }finally{DragFinish(drop);}
         Open(files.ToArray());
     }
+    protected override CreateParams CreateParams{
+        get{
+            var cp=base.CreateParams;
+            if(!test)cp.Style|=0x00040000|0x00010000|0x00020000|0x00080000;
+            return cp;
+        }
+    }
     protected override void WndProc(ref Message m){
+        if(m.Msg==0x83&&m.WParam!=IntPtr.Zero&&!test){
+            if(WindowState==FormWindowState.Maximized&&!full){
+                var wa=Screen.FromHandle(Handle).WorkingArea;
+                Marshal.Copy(new[]{wa.Left,wa.Top,wa.Right,wa.Bottom},0,m.LParam,4);
+            }
+            m.Result=IntPtr.Zero;return;
+        }
         if(m.Msg==0x1a&&m.WParam.ToInt64()==0x14&&!test&&!Disposing&&!IsDisposed){
             artDirty=true;debounce.Stop();debounce.Start();
         }

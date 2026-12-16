@@ -412,6 +412,10 @@ partial class Still {
         else{TitleBar();PaintScenery(BackBounds);}
         Plate(new Rectangle(0,H-39,W,39));
         hits.Clear();
+        Button(new Rectangle(W-154,4,32,24),"",()=>{EndBackdrop(true);Options();},false,"Customise   F2","settings");
+        Button(new Rectangle(W-110,3,32,26),"",()=>WindowState=FormWindowState.Minimized,false,"Minimise","min");
+        Button(new Rectangle(W-76,3,32,26),"",Maximise,false,"Maximise","max");
+        Button(new Rectangle(W-42,3,36,26),"",Close,false,"Close","exit");
         int x=W-352;
         Hot(new Rectangle(0,32,x,H-32),StartBackDrag,ProceduralBack?"":"Drag to position   ·   Scroll to zoom");
         if(!ProceduralBack){
