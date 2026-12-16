@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Drawing;
 using System.Collections.Generic;
 using System.Threading;
@@ -19,7 +20,82 @@ partial class Still {
         List<string> entries=new List<string>();
         string current,result;
         int generation;
-        bool loading;
+        bool loading,updating,descending;
+        readonly bool images,multiple;
+        readonly PictureBox picture;
+        readonly Label details;
+        readonly MetalKey galleryKey,sortKey,deleteKey;
+        HashSet<string> files=new HashSet<string>(PathComparer);
+        string[] selection;
+        int previewId;
+        static readonly SemaphoreSlim previewGate=new SemaphoreSlim(1,1);
+        public static string[] Images(Still owner,string title,string initial,bool multi){
+            owner.StopSlide();
+            using(var picker=new FolderPicker(owner,title,true,multi)){
+                picker.Shown+=delegate{picker.Start(initial);};
+                return picker.ShowDialog(owner)==DialogResult.OK?picker.selection:null;
+            }
+        }
+        void ClearPreview(){
+            Interlocked.Increment(ref previewId);
+            if(picture==null)return;
+            var old=picture.Image;picture.Image=null;
+            if(old!=null)old.Dispose();
+            details.Text="";
+        }
+        async void PreviewFile(string path){
+            ClearPreview();
+            int id=previewId;
+            if(path==null)return;
+            Bitmap sample=null;Size size=Size.Empty;long bytes=0;
+            try{
+                await Task.Delay(75);
+                if(id!=previewId)return;
+                await previewGate.WaitAsync();
+                try{
+                    if(id!=previewId)return;
+                    sample=await Task.Run(()=>{
+                        bytes=new FileInfo(path).Length;
+                        return Decode(path,440,out size);
+                    });
+                }finally{previewGate.Release();}
+                if(id!=previewId||IsDisposed)return;
+                picture.Image=sample;sample=null;
+                details.Text=size.Width+" × "+size.Height+"   ·   "+(bytes<1048576?Math.Ceiling(bytes/1024d)+" KB":(bytes/1048576d).ToString("0.0")+" MB");
+            }catch(Exception){
+                if(id==previewId&&!IsDisposed)details.Text=app.Local("No preview","Sem prévia","プレビューなし");
+            }finally{if(sample!=null)sample.Dispose();}
+        }
+        void OpenImages(){
+            if(loading)return;
+            string[] chosen=folders.SelectedItems.Cast<string>().ToArray();
+            if(chosen.Length==0)return;
+            if(chosen.Length==1&&!files.Contains(chosen[0])){Navigate(Target());return;}
+            if(!chosen.All(files.Contains))return;
+            var pathsToOpen=chosen.Select(n=>Path.Combine(current,n)).ToArray();
+            if(pathsToOpen.Any(p=>!File.Exists(p))){Navigate(current);return;}
+            selection=pathsToOpen;DialogResult=DialogResult.OK;
+        }
+        void DeleteSelected(){
+            if(loading||deleteKey==null||!deleteKey.Enabled||address.Text!=current)return;
+            var names=folders.SelectedItems.Cast<string>().ToArray();
+            if(names.Length==0||!names.All(files.Contains))return;
+            var targets=names.Select(n=>Path.Combine(current,n)).ToArray();
+            if(!app.gallery&&targets.Contains(app.file,PathComparer)){
+                status.Text=app.Local("Delete the open image in the viewer","Exclua a imagem aberta no visualizador","表示中の画像はビューアーで削除してください");
+                return;
+            }
+            if(!app.ConfirmRecycle(targets,0,this)||app.busy||(!app.gallery&&targets.Contains(app.file,PathComparer)))return;
+            try{
+                if(!app.RecycleFiles(targets,this)){status.Text=app.T("Could not move to Recycle Bin");return;}
+                if(app.gallery)app.RemoveGalleryFiles(targets);
+                else app.ForgetNeighbours(targets);
+                Navigate(current);
+            }catch(Exception ex){status.Text=ex.GetBaseException().Message;}
+        }
+        void OpenGallery(){
+            if(!loading&&current!=null){selection=new[]{current};DialogResult=DialogResult.OK;}
+        }
 
         public static string Show(Still owner,string title,string initial){
             using(var picker=new FolderPicker(owner,title)){
@@ -27,34 +103,64 @@ partial class Still {
                 return picker.ShowDialog(owner)==DialogResult.OK?picker.result:null;
             }
         }
-        public FolderPicker(Still owner,string title):base(owner,title,708,470){
+        public FolderPicker(Still owner,string title,bool imageMode=false,bool multi=false):base(owner,title,imageMode?788:708,470){
+            images=imageMode;multiple=multi;
             app=owner;
             back=KeyAt(14,45,58,app.Local("Back","Voltar","戻る"),Back);
             up=KeyAt(76,45,48,app.Local("Up","Acima","上へ"),Up);
-            address=Field(130,46,505,app.Local("Folder path","Caminho","パス"));
-            KeyAt(641,45,53,app.Local("Go","Ir","移動"),Go);
+            address=Field(130,46,Width-203,app.Local("Folder path","Caminho","パス"));
+            KeyAt(Width-67,45,53,app.Local("Go","Ir","移動"),Go);
             Caption(16,84,147,app.Local("PLACES","LOCAIS","場所"));
             count=Caption(182,84,123,"");
-            Caption(310,84,88,app.Local("Filter","Filtrar","絞り込み"));
-            search=Field(400,84,294,app.Local("Filter folders","Filtrar pastas","フォルダーを絞り込む"));
+            Caption(310,84,54,app.Local("Filter","Filtrar","絞り込み"));
+            search=Field(364,84,images?166:330,images?app.Local("Search images","Buscar imagens","画像を検索"):app.Local("Filter folders","Filtrar pastas","フォルダーを絞り込む"));
             places=ListAt(14,156);
-            folders=ListAt(178,516);
+            folders=ListAt(178,images?352:516);
             places.AccessibleName=app.Local("Places","Locais","場所");
             folders.AccessibleName=app.Local("Folders","Pastas","フォルダー");
-            status=Caption(16,383,675,"");
+            status=Caption(16,383,Width-32,"");
+            if(images){
+                folders.AccessibleName=app.T("Pictures");
+                if(multiple)folders.SelectionMode=SelectionMode.MultiExtended;
+                Caption(544,84,112,app.Local("PREVIEW","PRÉVIA","プレビュー"));
+                sortKey=KeyAt(656,83,118,"A → Z",()=>{
+                    descending=!descending;sortKey.Text=descending?"Z → A":"A → Z";FilterList();
+                });
+                picture=new PictureBox{Bounds=new Rectangle(544,116,230,228),BackColor=app.ink,
+                    BorderStyle=BorderStyle.FixedSingle,SizeMode=PictureBoxSizeMode.Zoom};
+                Controls.Add(picture);
+                details=Caption(544,350,230,"");
+                details.TextAlign=ContentAlignment.MiddleCenter;
+                if(multiple){
+                    galleryKey=KeyAt(258,426,138,app.Local("Open gallery","Abrir galeria","ギャラリーで開く"),OpenGallery);
+                    deleteKey=KeyAt(402,426,91,app.DeleteLabel,DeleteSelected);
+                }
+            }
             KeyAt(14,426,112,app.Local("System…","Sistema…","システム…"),SystemPicker);
             createFolder=KeyAt(132,426,120,app.Local("New folder","Nova pasta","新規フォルダー"),NewFolder);
-            KeyAt(425,426,105,app.T("Cancel"),Close);
-            choose=KeyAt(536,426,158,app.Local("Select folder","Escolher pasta","フォルダーを選択"),Choose);
+            KeyAt(Width-283,426,105,app.T("Cancel"),Close);
+            choose=KeyAt(Width-172,426,158,app.Local("Select folder","Escolher pasta","フォルダーを選択"),Choose);
             choose.primary=true;
             search.TextChanged+=delegate{if(!loading)FilterList();};
             folders.SelectedIndexChanged+=delegate{
-                if(loading)return;
+                if(loading||updating)return;
                 if(folders.SelectedIndex>=0&&current!=null&&address.Text!=current)address.Text=current;
                 UpdateTarget();
             };
             folders.MouseDoubleClick+=delegate(object sender,MouseEventArgs e){
                 if(e.Button==MouseButtons.Left&&folders.IndexFromPoint(e.Location)>=0)EnterFolder();
+            };
+            if(multiple)folders.MouseDown+=delegate(object sender,MouseEventArgs e){
+                if(e.Button!=MouseButtons.Right||loading)return;
+                int index=folders.IndexFromPoint(e.Location);
+                if(index<0||!files.Contains((string)folders.Items[index]))return;
+                if(!folders.GetSelected(index)){folders.ClearSelected();folders.SetSelected(index,true);}
+                if(!deleteKey.Enabled)return;
+                var menu=app.ChoiceMenu();
+                menu.Items.Add(new ToolStripMenuItem(app.T("Open"),null,(o,args)=>OpenImages()){ForeColor=app.light});
+                menu.Items.Add(new ToolStripMenuItem(app.DeleteLabel+"…",null,(o,args)=>DeleteSelected()){ForeColor=app.light,ShortcutKeyDisplayString="Del"});
+                menu.Closed+=delegate{BeginInvoke(new Action(menu.Dispose));};
+                menu.Show(folders,e.Location);
             };
             places.MouseClick+=delegate(object sender,MouseEventArgs e){
                 if(e.Button==MouseButtons.Left&&places.IndexFromPoint(e.Location)>=0)VisitPlace();
@@ -97,8 +203,13 @@ partial class Still {
                 using(var brush=new SolidBrush(selected?app.signal:app.ink))e.Graphics.FillRectangle(brush,r);
                 int left=r.X+10,top=r.Y+7;
                 using(var pen=new Pen(selected?app.ink:app.signal)){
-                    e.Graphics.DrawRectangle(pen,left,top+2,14,9);
-                    e.Graphics.DrawLines(pen,new[]{new Point(left,top+2),new Point(left,top),new Point(left+5,top),new Point(left+7,top+2)});
+                    if(list==folders&&files.Contains((string)list.Items[e.Index])){
+                        e.Graphics.DrawRectangle(pen,left,top,14,11);
+                        e.Graphics.DrawLines(pen,new[]{new Point(left+1,top+9),new Point(left+5,top+4),new Point(left+9,top+8),new Point(left+11,top+6),new Point(left+14,top+9)});
+                    }else{
+                        e.Graphics.DrawRectangle(pen,left,top+2,14,9);
+                        e.Graphics.DrawLines(pen,new[]{new Point(left,top+2),new Point(left,top),new Point(left+5,top),new Point(left+7,top+2)});
+                    }
                 }
                 TextRenderer.DrawText(e.Graphics,list.Items[e.Index].ToString(),Font,new Rectangle(left+22,r.Y,r.Width-40,r.Height),fg,
                     TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
@@ -106,17 +217,20 @@ partial class Still {
             Controls.Add(list);return list;
         }
         void Start(string initial){
+            if(String.IsNullOrEmpty(initial))initial=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
             if(String.IsNullOrEmpty(initial))initial=paths.Count>0?paths[0]:Environment.CurrentDirectory;
             Navigate(initial);
         }
         async void Navigate(string path,bool goingBack=false){
             int id=Interlocked.Increment(ref generation);
+            ClearPreview();if(galleryKey!=null)galleryKey.Enabled=deleteKey.Enabled=false;
             loading=true;choose.Enabled=back.Enabled=up.Enabled=folders.Enabled=createFolder.Enabled=false;
             address.ReadOnly=search.ReadOnly=true;
             address.Text=path;
             status.Text=app.Local("Loading…","Carregando…","読み込み中…");
             try{
                 string full=Path.GetFullPath(path);
+                var found=new HashSet<string>(PathComparer);
                 var items=await Task.Run(()=>{
                     var names=new List<string>();
                     foreach(string dir in Directory.EnumerateDirectories(full)){
@@ -124,12 +238,23 @@ partial class Still {
                         names.Add(Path.GetFileName(dir));
                     }
                     names.Sort(StringComparer.CurrentCultureIgnoreCase);
+                    if(images){
+                        var pictures=new List<string>();
+                        foreach(string file in Directory.EnumerateFiles(full)){
+                            if(Volatile.Read(ref generation)!=id)return null;
+                            if(!supportedExtensions.Contains(Path.GetExtension(file)))continue;
+                            string name=Path.GetFileName(file);
+                            found.Add(name);pictures.Add(name);
+                        }
+                        pictures.Sort(StringComparer.CurrentCultureIgnoreCase);
+                        names.AddRange(pictures);
+                    }
                     return names;
                 });
                 if(IsDisposed||generation!=id||items==null)return;
                 if(goingBack)history.Pop();
                 else if(current!=null&&!PathComparer.Equals(current,full))history.Push(current);
-                current=full;entries=items;address.Text=current;address.Select(current.Length,0);address.ScrollToCaret();search.Clear();
+                current=full;files=found;entries=items;address.Text=current;address.Select(current.Length,0);address.ScrollToCaret();search.Clear();
                 places.SelectedIndex=paths.FindIndex(p=>PathComparer.Equals(p,current));
                 loading=false;FilterList();
             }catch(Exception ex){
@@ -137,7 +262,7 @@ partial class Still {
                 loading=false;address.Text=current??path;
                 if(goingBack)history.Pop();
                 places.SelectedIndex=paths.FindIndex(p=>PathComparer.Equals(p,current));
-                choose.Enabled=current!=null;
+                UpdateTarget();
                 status.Text=ex.GetBaseException().Message;
             }finally{
                 if(!IsDisposed&&generation==id){
@@ -148,14 +273,14 @@ partial class Still {
             }
         }
         void FilterList(){
-            folders.BeginUpdate();
+            updating=true;folders.BeginUpdate();
             try{
                 folders.Items.Clear();
                 string query=search.Text;
-                foreach(string name in entries)
+                foreach(string name in descending?entries.AsEnumerable().Reverse():entries)
                     if(query.Length==0||name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0)folders.Items.Add(name);
-            }finally{folders.EndUpdate();}
-            count.Text=app.Local("FOLDERS","PASTAS","フォルダー")+"   "+folders.Items.Count;
+            }finally{folders.EndUpdate();updating=false;}
+            count.Text=(images?app.Local("ITEMS","ITENS","項目"):app.Local("FOLDERS","PASTAS","フォルダー"))+"   "+folders.Items.Count;
             UpdateTarget();
         }
         string Target(){
@@ -167,19 +292,37 @@ partial class Still {
             status.Text=target??"";
             createFolder.Enabled=!typed&&current!=null;
             choose.Enabled=!loading&&(typed?address.Text.Length>0:current!=null);
+            if(galleryKey!=null)galleryKey.Enabled=!loading&&!typed&&current!=null;
+            if(!images)return;
+            int total=folders.SelectedItems.Count;
+            bool file=total>0&&files.Contains((string)folders.SelectedItem);
+            bool mixed=total>1&&!folders.SelectedItems.Cast<string>().All(files.Contains);
+            if(deleteKey!=null)deleteKey.Enabled=!loading&&!typed&&file&&!mixed;
+            choose.Text=app.T("Open")+(total>1?" ("+total+")":"");
+            choose.Enabled=!loading&&(typed?address.Text.Length>0:total>0&&!mixed);
+            if(!typed&&mixed)status.Text=app.Local("Select only images","Selecione apenas imagens","画像のみ選択してください");
+            else if(!typed&&total>1)status.Text=total+app.T(" selected");
+            else if(!typed&&total==0)status.Text=folders.Items.Count==0?app.T("No matching filenames"):
+                multiple?app.Local("Ctrl / Shift to select multiple images","Ctrl / Shift para selecionar várias imagens","Ctrl / Shift で複数選択"):current;
+            PreviewFile(!typed&&file?target:null);
         }
         void VisitPlace(){if(places.SelectedIndex>=0)Navigate(paths[places.SelectedIndex]);}
         void Back(){if(!loading&&history.Count>0)Navigate(history.Peek(),true);}
         void Up(){if(!loading&&current!=null){var parent=Directory.GetParent(current);if(parent!=null)Navigate(parent.FullName);}}
-        void EnterFolder(){if(!loading&&folders.SelectedIndex>=0)Navigate(Target());}
+        void EnterFolder(){if(!loading&&folders.SelectedIndex>=0){if(images)OpenImages();else Navigate(Target());}}
         string TypedPath(){
             string path=address.Text.Trim('"');
             if(path.Length==0)return null;
             return current==null?path:Path.Combine(current,path);
         }
-        void Go(){try{var path=TypedPath();if(path!=null)Navigate(path);}catch(ArgumentException ex){status.Text=ex.Message;}}
+        void Go(){try{var path=TypedPath();if(path!=null){
+                if(images&&supportedExtensions.Contains(Path.GetExtension(path))&&File.Exists(path)){
+                    selection=new[]{Path.GetFullPath(path)};DialogResult=DialogResult.OK;
+                }else Navigate(path);
+            }}catch(ArgumentException ex){status.Text=ex.Message;}}
         void Choose(){
             if(loading)return;
+            if(images){if(address.Text!=current)Go();else OpenImages();return;}
             try{
                 string path=address.Text==current?Target():TypedPath();
                 if(!Directory.Exists(path)){status.Text=app.Local("Folder unavailable","Pasta indisponível","フォルダーが見つかりません");return;}
@@ -187,6 +330,13 @@ partial class Still {
             }catch(ArgumentException ex){status.Text=ex.Message;}
         }
         void SystemPicker(){
+            if(images){
+                using(var dlg=new OpenFileDialog{Title=Text,InitialDirectory=current??"",Multiselect=multiple,
+                    Filter=app.T("Pictures")+"|"+Types+"|"+app.T("All files")+"|*.*"}){
+                    if(dlg.ShowDialog(this)==DialogResult.OK){selection=dlg.FileNames;DialogResult=DialogResult.OK;}
+                }
+                return;
+            }
             var path=SystemFolderPicker.Show(this,Text,current);
             if(path!=null){result=path;DialogResult=DialogResult.OK;}
         }
@@ -211,6 +361,7 @@ partial class Still {
             }
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key){
+            if(key==Keys.Delete&&folders.Focused&&multiple){DeleteSelected();return true;}
             if(key==Keys.Escape){Close();return true;}
             if(key==(Keys.Control|Keys.L)){address.Focus();address.SelectAll();return true;}
             if(key==(Keys.Control|Keys.F)){search.Focus();search.SelectAll();return true;}
@@ -218,9 +369,13 @@ partial class Still {
             if(key==(Keys.Alt|Keys.Up)||(key==Keys.Back&&folders.Focused)){Up();return true;}
             if(key==Keys.F5&&current!=null){Navigate(current);return true;}
             if(key==(Keys.Control|Keys.Enter)){Choose();return true;}
+            if(key==Keys.Down&&search.Focused&&folders.Items.Count>0){
+                folders.Focus();folders.SelectedIndex=0;return true;
+            }
             if(key==Keys.Enter){
                 if(address.Focused){Go();return true;}
                 if(places.Focused){VisitPlace();return true;}
+                if(search.Focused&&folders.Items.Count==0)return true;
                 if(search.Focused||folders.Focused){
                     if(search.Focused&&folders.Items.Count>0)folders.SelectedIndex=0;
                     if(folders.SelectedIndex>=0)EnterFolder();else if(folders.Focused)Choose();
@@ -230,7 +385,7 @@ partial class Still {
             return base.ProcessCmdKey(ref msg,key);
         }
         protected override void OnFormClosed(FormClosedEventArgs e){
-            Interlocked.Increment(ref generation);base.OnFormClosed(e);
+            ClearPreview();Interlocked.Increment(ref generation);base.OnFormClosed(e);
         }
     }
 }

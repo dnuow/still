@@ -329,15 +329,17 @@ partial class Still:Form {
         }
     }
     void RecycleCurrent(){
-        if(photo==null||pasted||editing||String.IsNullOrEmpty(file)||!File.Exists(file))return;
+        if(photo==null||pasted||busy||String.IsNullOrEmpty(file)||!File.Exists(file))return;
+        StopSlide();
         string victim=file;
-        var op=new SHFILEOPSTRUCT{hwnd=Handle,wFunc=3,pFrom=victim+"\0\0",fFlags=0x40|0x10|0x04};
-        if(SHFileOperation(ref op)!=0||op.fAnyOperationsAborted){Say("Could not move to Recycle Bin");return;}
+        var targets=new[]{victim};
+        if(!ConfirmRecycle(targets)||file!=victim||busy)return;
+        if(!RecycleFiles(targets)){Say("Could not move to Recycle Bin");return;}
+        if(editing)LeaveEdit(true);
         ForgetPaths(new[]{victim});
         var remaining=names.Where(n=>!String.Equals(n,victim,PathComparison)).ToArray();
         if(remaining.Length==0){
-            StopSlide();ReleasePictures();photo=glow=reference=edit=null;file="";names=new string[0];current=0;
-            Text="Still";ReleaseStartBuffer();Invalidate();
+            LeavePhoto();if(IsDisposed||Disposing)return;
         }else{
             Request(remaining,Math.Min(current,remaining.Length-1));
         }

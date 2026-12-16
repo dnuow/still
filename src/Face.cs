@@ -258,6 +258,7 @@ partial class Still:Form {
             if(tool=="Copy"&&On("copy"))x=Key(x,W<950?34:63,W<950?"":"Copy",CopyPhoto,"copy","Copy image   Ctrl+C");
             if(tool=="Star")x=Key(x,32,"",Favourite,"star","Favourite   F",favourites.Contains(file));
         }
+        if(!pasted)x=Key(x,73,DeleteLabel,RecycleCurrent,"",T("Move to Recycle Bin"));
         y=W-381;
         int infoEnd=y-14;
         if(gif!=null){

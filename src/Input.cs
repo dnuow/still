@@ -310,7 +310,7 @@ partial class Still:Form {
             else if(k==Keys.PageUp)MoveSelection(selectedIndex-cols*rows);
             else if(k==Keys.Home)MoveSelection(0);
             else if(k==Keys.End)MoveSelection(filtered.Length-1);
-            else if(k==Keys.Delete&&filter=="")RecycleGallery();
+            else if(k==Keys.Delete)RecycleGallery();
             return;
         }
         if(photo==null){if(k==Keys.Escape)Close();else if(k==Keys.Enter)Pick(false);else if(k==Keys.T)TogglePin();return;}
@@ -382,16 +382,39 @@ partial class Still:Form {
         protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){e.Graphics.DrawLine(Pens.DimGray,6,3,e.Item.Width-6,3);}
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e){e.Graphics.DrawRectangle(Pens.DimGray,0,0,e.ToolStrip.Width-1,e.ToolStrip.Height-1);}
     }
+    string TilePathAt(Point p){
+        foreach(var hit in hits)
+            if(hit.rect.Contains(p)&&hit.tip!=null&&painted.Contains(hit.tip))return hit.tip;
+        return null;
+    }
+    void SelectMenuTile(Point p){
+        string path=TilePathAt(p);
+        if(path==null)return;
+        int n=Array.IndexOf(filtered,path);
+        if(n<0)return;
+        if(!picks.Contains(path)){ClearPicks();Mark(n,false);}
+        selectedIndex=n;Invalidate();
+    }
     void MenuAt(Point p){
         var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=signal}};
         Action<string,string,Action> add=(label,key,click)=>{
             var item=new ToolStripMenuItem(T(label)){ShortcutKeyDisplayString=Shortcut(key),ForeColor=light,Padding=new Padding(10,4,12,4)};
             item.Click+=delegate{Safe(click);};menu.Items.Add(item);
         };
+        string tile=!gallery&&!editing&&ShowStrip&&rail.Contains(p)?TilePathAt(p):null;
+        if(tile!=null&&!PathComparer.Equals(tile,file)){
+            StopSlide();
+            add("Open","",()=>Open(new[]{tile}));
+            add("Copy path","",()=>Clipboard.SetText(tile));
+            menu.Items.Add(new ToolStripSeparator());
+            add(DeleteLabel+"…","",()=>RecycleNeighbour(tile));
+            menu.Closed+=delegate{BeginInvoke(new Action(menu.Dispose));};menu.Show(this,p);return;
+        }
         add("Open images…","Ctrl+O",()=>Pick(false));add("Open folder…","Ctrl+Shift+O",()=>Pick(true));add("Paste","Ctrl+V",Paste);
         if(!editing){add("Favourites","Ctrl+L",Faves);add("Recent pictures","Ctrl+H",Recent);}
         if(HomeVisible)add("Edit background…","",()=>BeginBackdrop());
-        if(gallery&&picks.Count>0){
+        if(gallery&&batch==null)SelectMenuTile(p);
+        if(gallery&&picks.Count>0&&batch==null){
             menu.Items.Add(new ToolStripSeparator());
             add("Open selection","Enter",OpenPicks);
             if(picks.Count==2)add("Compare A/B","A",ComparePicks);
@@ -400,12 +423,17 @@ partial class Still:Form {
             add("Copy to folder…","",()=>TransferPicks(false));
             add("Add to favourites","",StarPicks);
             add("Export copies…","Ctrl+S",()=>{exportPanel=true;Invalidate();});
+            menu.Items.Add(new ToolStripSeparator());
+            int hidden=filter.Length==0?0:picks.Count-filtered.Count(picks.Contains);
+            add(DeleteLabel+" ("+picks.Count+(hidden>0?", "+hidden+T(" hidden"):"")+")…","Del",RecycleGallery);
             add("Clear selection","Esc",ClearPicks);
         }
         if(photo!=null&&!gallery){
             menu.Items.Add(new ToolStripSeparator());
             add(editing?"Copy result":"Copy image","Ctrl+C",CopyPhoto);if(!pasted)add("Copy path","",()=>Clipboard.SetText(file));
             add(editing&&wallMode?"Apply wallpaper":"Save a copy…","Ctrl+S",SaveCopy);
+            if(!editing)StopSlide();
+            if(!pasted)add(editing?Local("Delete original…","Excluir original…","元画像を削除…"):DeleteLabel+"…",editing?"":"Del",RecycleCurrent);
             if(!editing){
                 string ext=pasted?"":Path.GetExtension(file).ToLowerInvariant();
                 bool isJpg=ext==".jpg"||ext==".jpeg";
@@ -429,7 +457,6 @@ partial class Still:Form {
                 if(!pasted)add("Move to folder…","",()=>TransferCurrent(true));
                 if(!pasted)add("Copy to folder…","",()=>TransferCurrent(false));
                 if(!pasted)add("Use as background…","",()=>BeginBackdrop(file));
-                if(!pasted)add("Move to Recycle Bin","Del",RecycleCurrent);
                 if(!pasted)add("Use as start picture","",()=>{artSource=file;artX=artY=500;SaveArt();Say("Start picture saved");});
                 add("Full screen","F11",Fullscreen);
             }else add("Back to viewer","Esc",()=>LeaveEdit(true));

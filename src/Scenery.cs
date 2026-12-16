@@ -375,8 +375,8 @@ partial class Still {
         Invalidate();
     }
     void ChooseBackPicture(){
-        using(var dlg=new OpenFileDialog{Title=T("Choose a background"),Filter=T("Pictures")+"|"+Types+"|"+T("All files")+"|*.*"})
-            if(dlg.ShowDialog(this)==DialogResult.OK)PickBackdropPath(dlg.FileName);
+        var chosen=FolderPicker.Images(this,T("Choose a background"),CurrentFolder(),false);
+        if(chosen!=null)PickBackdropPath(chosen[0]);
     }
     void ChooseBackFolder(){
         string chosen=FolderPicker.Show(this,T("Choose a folder to shuffle through"),back.folder);

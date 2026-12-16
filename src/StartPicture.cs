@@ -116,9 +116,8 @@ partial class Still {
         if(HomeVisible)Invalidate();
     }
     void ChooseArt(){
-        using(var dlg=new OpenFileDialog{Title=T("Choose a start picture"),Filter=T("Pictures")+"|"+Types+"|"+T("All files")+"|*.*"}){
-            if(dlg.ShowDialog(this)==DialogResult.OK)LoadArt(dlg.FileName,true);
-        }
+        var chosen=FolderPicker.Images(this,T("Choose a start picture"),CurrentFolder(),false);
+        if(chosen!=null)LoadArt(chosen[0],true);
     }
     void ArtMenu(Point at){
         var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=signal}};

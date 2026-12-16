@@ -386,8 +386,9 @@ partial class Still:Form {
         if(directory){
             string chosen=FolderPicker.Show(this,T("Open folder"),start);
             if(!String.IsNullOrEmpty(chosen))Open(new[]{chosen});
-        }else using(var d=new OpenFileDialog{Filter=T("Pictures")+"|"+Types+"|"+T("All files")+"|*.*",Multiselect=true,InitialDirectory=start??""}){
-            if(d.ShowDialog(this)==DialogResult.OK)Open(d.FileNames);
+        }else{
+            var chosen=FolderPicker.Images(this,T("Open images…"),start,true);
+            if(chosen!=null)Open(chosen);
         }
     }
     void Paste(){

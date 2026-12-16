@@ -87,20 +87,56 @@ partial class Still {
         }
         Say((move?T("Moved "):T("Copied "))+count+(count==1?T(" file to "):T(" files to "))+Path.GetFileName(dir));
     }
+    string DeleteLabel{get{return Local("Delete","Excluir","削除");}}
+    bool ConfirmRecycle(string[] targets,int hidden=0,Form owner=null){
+        if(targets.Length==0||batch!=null||busy)return false;
+        string message=T("Move to Recycle Bin")+"?  ("+targets.Length+")";
+        if(hidden>0)message+="  ·  "+hidden+T(" hidden");
+        if(editing&&owner==null)message+="\n"+Local("Unsaved edits will be lost.","Edições não salvas serão perdidas.","未保存の編集は失われます。");
+        foreach(string path in targets.Take(4))message+="\n"+path;
+        if(targets.Length>4)message+="\n…";
+        return MessageBox.Show(owner??this,message,DeleteLabel,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
+            MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+    }
+    bool RecycleFiles(string[] targets,Form owner=null){
+        if(targets.Any(p=>!Path.IsPathRooted(p)||!File.Exists(p)))return false;
+        // Allow undo and retain the shell warning if a volume cannot recycle.
+        var op=new SHFILEOPSTRUCT{hwnd=(owner??this).Handle,wFunc=3,pFrom=String.Join("\0",targets)+"\0\0",fFlags=0x40|0x4000};
+        if(SHFileOperation(ref op)!=0||op.fAnyOperationsAborted)return false;
+        var gone=new HashSet<string>(targets,PathComparer);
+        if(favourites.RemoveAll(gone.Contains)>0)Store("favourites",favourites);
+        if(recent.RemoveAll(gone.Contains)>0)Store("recent",recent);
+        return true;
+    }
+    void ForgetNeighbours(string[] targets){
+        var gone=new HashSet<string>(targets,PathComparer);
+        ForgetPaths(gone);
+        names=names.Where(n=>!gone.Contains(n)).ToArray();
+        current=Math.Max(0,Array.FindIndex(names,n=>PathComparer.Equals(n,file)));
+        railFirst=-1;Invalidate();
+    }
+    void RecycleNeighbour(string path){
+        var targets=new[]{path};
+        if(!ConfirmRecycle(targets)||busy||PathComparer.Equals(path,file))return;
+        if(!RecycleFiles(targets)){Say("Could not move to Recycle Bin");return;}
+        ForgetNeighbours(targets);Say("Moved to Recycle Bin");
+    }
     void RecycleGallery(){
-        string[] targets=picks.Count>0?Picked():(selectedIndex>=0&&selectedIndex<filtered.Length?new[]{filtered[selectedIndex]}:new string[0]);
-        if(targets.Length==0)return;
-        string list=String.Join("\0",targets)+"\0\0";
-        var op=new SHFILEOPSTRUCT{hwnd=Handle,wFunc=3,pFrom=list,fFlags=0x40|0x10|0x04};
-        if(SHFileOperation(ref op)!=0||op.fAnyOperationsAborted){Say("Could not move to Recycle Bin");return;}
+        string[] targets=picks.Count>0?Picked():(GalleryFocus==null?new string[0]:new[]{GalleryFocus});
+        if(!ConfirmRecycle(targets,filter==""?0:Math.Max(0,picks.Count-filtered.Count(picks.Contains))))return;
+        if(!RecycleFiles(targets)){Say("Could not move to Recycle Bin");ScanMissing(sheet);return;}
+        RemoveGalleryFiles(targets);
+        Say(targets.Length==1?"Moved to Recycle Bin":targets.Length+T(" files moved to Recycle Bin"));
+    }
+    void RemoveGalleryFiles(string[] targets){
         var gone=new HashSet<string>(targets,PathComparer);
         ForgetPaths(gone);
         sheet=sheet.Where(f=>!gone.Contains(f)).ToArray();
-        picks.ExceptWith(gone);
-        int keep=selectedIndex;
+        picks.ExceptWith(gone);exportPanel=false;
+        int keep=selectedIndex,row=rowOffset;
         Filter();
         selectedIndex=filtered.Length==0?0:Limit(keep,0,filtered.Length-1);
-        Say(targets.Length==1?"Moved to Recycle Bin":targets.Length+T(" files moved to Recycle Bin"));
+        rowOffset=Math.Min(row,selectedIndex/Math.Max(1,cols));
     }
     void StarPicks(){
         var added=Picked().Except(favourites,PathComparer).ToArray();
@@ -131,15 +167,17 @@ partial class Still {
                 x=Key(x,68,"Open",OpenPicks,"","Browse only selected images   Enter");
                 if(picks.Count==2)x=Key(x,96,"Compare A/B",ComparePicks,"","Compare selected pair   A");
                 x=Key(x,78,"Copy files",CopyPicks,"","Copy files to clipboard   Ctrl+C");
-                x=Key(x,100,"Favourite",StarPicks,"star");
+                x=Key(x,W<950?32:100,W<950?"":"Favourite",StarPicks,"star","Favourite");
                 Primary(new Rectangle(x,barY,80,27),"Export…",()=>exportPanel=true,"Resize and convert copies   Ctrl+S");x+=83;
             }
+            if(picks.Count>0||GalleryFocus!=null)x=Key(x,73,DeleteLabel,RecycleGallery,"",T("Move to Recycle Bin"));
             x=Key(x,62,"Clear",ClearPicks);
             int hidden=filter==""?0:picks.Count-filtered.Count(picks.Contains);
             string status=hidden>0?picks.Count+T(" total / ")+hidden+T(" hidden"):picks.Count+T(" selected");
             var count=new Rectangle(x+4,barY,W-x-14,27);
             Display(count);DisplayText(count,count.Width<116&&hidden>0?hidden+T(" hidden"):status,micro);
         }else{
+            if(GalleryFocus!=null)x=Key(x,73,DeleteLabel,RecycleGallery,"",T("Move to Recycle Bin"));
             int shown=hoveredTile>=0&&hoveredTile<filtered.Length?hoveredTile:selectedIndex;
             if(filtered.Length>0)Label(Path.GetFileName(filtered[shown]),new Rectangle(x+9,H-37,W-x-215,37),light);
             Label(filtered.Length+T(" images"),new Rectangle(W-196,H-37,180,37),accent,mono,2);

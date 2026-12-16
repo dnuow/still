@@ -276,12 +276,12 @@ partial class Still:Form {
     static readonly int[] filterSteps={2,4,8,12,16,24,32,48,64,96,128};
     static readonly int[] blurSteps={2,3,4,6,8,10,12,16,20,24,32};
     int pixelLevel=DefaultFilterLevel,blurLevel=DefaultFilterLevel;
-    void FilterSlider(){
+    void FilterSlider(int y){
         bool blur=editTool==EditTool.Blur;
         int level=blur?blurLevel:pixelLevel;
         string label=blur?Local("Blur strength","Força do desfoque","ぼかしの強さ")
             :Local("Pixelate strength","Força da pixelização","モザイクの強さ");
-        Adjust(34,label,level,n=>{if(blur)blurLevel=n;else pixelLevel=n;},0,filterSteps.Length-1,"",true);
+        Adjust(y,label,level,n=>{if(blur)blurLevel=n;else pixelLevel=n;},0,filterSteps.Length-1,"",true);
     }
     static bool IsFilter(EditTool tool){return tool==EditTool.Pixelate||tool==EditTool.Blur;}
     void FilterSelection(Graphics target,Rectangle rect,Rectangle area,Rectangle dest,ImageAttributes tone,EditTool tool){
@@ -609,17 +609,16 @@ partial class Still:Form {
         EnsureWorkPreview();
         Bitmap live=beforeTone?editWork:(editSharp??editWork);
         TitleBar();Plate(new Rectangle(0,32,W,42));barY=39;
-        bool slim=IsFilter(editTool)&&W<880;
-        int x=Key(10,slim?61:77,"Viewer",()=>LeaveEdit(true),slim?"":"prev");
-        x=Key(x,slim?49:63,"Undo",undoStack.Count>0?(Action)UndoEdit:null,"","Undo   Ctrl+Z");
-        x=Key(x,slim?49:63,"Redo",redoStack.Count>0?(Action)RedoEdit:null,"","Redo   Ctrl+Y");
-        x=Key(x,slim?51:64,"Reset",()=>{PushUndo();wallFill=ink;editFlipX=editFlipY=contain=false;
+        int x=Key(10,77,"Viewer",()=>LeaveEdit(true),"prev");
+        x=Key(x,63,"Undo",undoStack.Count>0?(Action)UndoEdit:null,"","Undo   Ctrl+Z");
+        x=Key(x,63,"Redo",redoStack.Count>0?(Action)RedoEdit:null,"","Redo   Ctrl+Y");
+        x=Key(x,64,"Reset",()=>{PushUndo();wallFill=ink;editFlipX=editFlipY=contain=false;
             editTurns=bright=contrast=saturation=temp=sharpen=vignette=straighten=ratio=0;
             pixelLevel=blurLevel=DefaultFilterLevel;marks.Clear();activeLook="";RebuildEditBitmap();ResetCrop();
             beforeWall=new Rectangle(Point.Empty,edit.Size);restoreWidth="";});
         bool compactClear=marks.Count>0&&W<950;
         bool strength=IsFilter(editTool);
-        int modeX=strength?W-493:W-248;
+        int modeX=W-248;
         int clearX=modeX-86;
         int titleEnd=(compactClear?clearX:modeX)-6;
         if(titleEnd-x>=54)Label(Path.GetFileName(file),new Rectangle(x+8,39,titleEnd-x-8,27),light);
@@ -629,7 +628,6 @@ partial class Still:Form {
         }
         Key(modeX,109,"Crop",()=>Editor(false),"crop","",!wallMode);
         Key(modeX+112,122,"Wallpaper",()=>Editor(true),"desk","",wallMode);
-        if(strength)FilterSlider();
         Box(new Rectangle(0,74,W-256,H-74),ink);
         var stage=new Rectangle(26,98,W-308,H-167);
         if(wallMode&&contain){
@@ -718,13 +716,14 @@ partial class Still:Form {
             var dims=OutputSize();
             Display(new Rectangle(x,226,228,25));
             DisplayText(new Rectangle(x+8,226,211,25),dims.IsEmpty?"Invalid size":T("OUTPUT     ")+dims.Width+" × "+dims.Height,dial);
-            bool showHist=H>=675,showTemp=H>=615;
+            bool tight=strength&&H<600;
+            bool showHist=H>=(strength?680:675),showTemp=H>=(strength?630:615);
             if(showHist)DrawHistogram(new Rectangle(x,257,228,44));
             y=showHist?318:Math.Min(284,H-278);
-            Section("02   TONE",x,y-14,227);
+            if(!tight)Section("02   TONE",x,strength&&!showHist?254:y-14,227);
             int count=showTemp?4:3;
-            int step=Math.Min(showTemp?47:54,(H-y-143)/count);
-            y+=10;
+            y=tight?255:strength&&!showHist?278:y+10;
+            int step=Math.Min(showTemp?47:54,(H-y-(strength?(tight?168:182):133))/count);
             Adjust(y,"Brightness",bright,n=>bright=n);Adjust(y+step,"Contrast",contrast,n=>contrast=n);Adjust(y+2*step,"Saturation",saturation,n=>saturation=n);
             if(showTemp)Adjust(y+3*step,"Temperature",temp,n=>temp=n);
             y+=step*count+2;
@@ -740,7 +739,7 @@ partial class Still:Form {
             }
             y=214;
             Section("02   EFFECTS",x,y,227);
-            int step=Math.Min(54,(H-y-168)/3);
+            int step=Math.Min(54,(H-y-(strength?212:168))/3);
             y+=26;
             Adjust(y,"Sharpen",sharpen,n=>sharpen=n,0,100);
             Adjust(y+step,"Vignette",vignette,n=>vignette=n,0,100);
@@ -749,8 +748,13 @@ partial class Still:Form {
             Button(new Rectangle(x,y,112,26),"Reset FX",()=>{PushUndo();sharpen=vignette=straighten=0;Invalidate();});
             Button(new Rectangle(x+115,y,112,26),"Before",()=>{beforeTone=true;Capture=true;Invalidate();},beforeTone,"Hold to bypass adjustments");
         }
+        if(strength){
+            int sliderY=y+(H<600?30:36);
+            FilterSlider(sliderY);
+            y=sliderY+14;
+        }
         if(H-135>y+28)Section("03   OUTPUT",x,H-126,227);
-        else Rule(x,H-103,227);
+        else if(!strength||y+27<H-103)Rule(x,H-103,227);
         if(wallMode){
             Button(new Rectangle(x,H-94,228,31),"Copy result",CopyPhoto);
             Primary(new Rectangle(x,H-57,228,40),wallTarget==0?"Set as wallpaper":wallTarget==1?"Set lock screen":"Set desktop & lock",SaveCopy,"Ctrl+S");
