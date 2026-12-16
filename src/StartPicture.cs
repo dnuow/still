@@ -10,7 +10,7 @@ using Timer=System.Windows.Forms.Timer;
 partial class Still {
     // "-" shows the Still stripes card by default. Empty follows the desktop; a local path is saved by choice.
     string artSource="-",lastCustomArt="";
-    int artPixel=0,artX=500,artY=500,artSerial;
+    int artZoom=100,artPixel=0,artX=500,artY=500,artSerial;
     bool artFit,artTried,artPressed,artMoved,artHasAlpha;
     int oldX,oldY;
     Point artAnchor;
@@ -41,11 +41,13 @@ partial class Still {
         artSource=a[0];artPixel=Limit(size,0,6);artFit=a[2]=="fit";
         artX=Limit(x,0,1000);artY=Limit(y,0,1000);
         if(a.Length>=7)lastCustomArt=a[6];
+        int percent;
+        artZoom=a.Length>=8&&int.TryParse(a[7],out percent)?Limit(percent,100,400):100;
         if(artSource!=""&&artSource!="-")lastCustomArt=artSource;
     }
     void SaveArt(){
         if(artSource!=""&&artSource!="-")lastCustomArt=artSource;
-        Store("start-picture.txt",new[]{artSource,artPixel.ToString(),artFit?"fit":"fill",artX.ToString(),artY.ToString(),skyMode,lastCustomArt});
+        Store("start-picture.txt",new[]{artSource,artPixel.ToString(),artFit?"fit":"fill",artX.ToString(),artY.ToString(),skyMode,lastCustomArt,artZoom.ToString()});
         RedrawArt();
     }
     void RedrawArt(){
@@ -95,7 +97,7 @@ partial class Still {
                 return WindowsImage.Load(path,540,out original,false);
             });
             if(id!=artSerial||IsDisposed||Disposing){if(anim!=null)anim.Dispose();return;}
-            if(choosing){artSource=source;artX=artY=500;SaveArt();}
+            if(choosing){artSource=source;artZoom=100;artX=artY=500;SaveArt();}
             if(art!=null)art.Dispose();
             art=null;
             if(HomeVisible){art=next;next=null;artHasAlpha=HasAlpha(art);StartArtGif(anim);anim=null;RedrawArt();Invalidate();}
@@ -143,7 +145,8 @@ partial class Still {
         }
         menu.Items.Add(new ToolStripSeparator());
         add("Fill and drag",!artFit,()=>{artFit=false;SaveArt();});
-        add("Fit whole picture",artFit,()=>{artFit=true;SaveArt();});
+        add("Fit whole picture",artFit,()=>{artFit=true;artZoom=100;SaveArt();});
+        if(art!=null)add(Local("Reset zoom","Redefinir zoom","ズームをリセット")+"   "+artZoom+"%",false,()=>{artZoom=100;artX=artY=500;SaveArt();});
         add("Centre picture",false,()=>{artX=artY=500;SaveArt();});
         menu.Items.Add(new ToolStripSeparator());
         add("Edit background…",false,()=>BeginBackdrop());
@@ -167,11 +170,29 @@ partial class Still {
     Rectangle Placement(){
         int pw=ArtInnerW;
         double scale=artFit?Math.Min((double)pw/art.Width,(double)ArtInnerH/art.Height):Math.Max((double)pw/art.Width,(double)ArtInnerH/art.Height);
+        scale*=artZoom/100.0;
         int w=Math.Max(1,(int)Math.Round(art.Width*scale)),h=Math.Max(1,(int)Math.Round(art.Height*scale));
-        return new Rectangle((pw-w)*(artFit?500:artX)/1000,(ArtInnerH-h)*(artFit?500:artY)/1000,w,h);
+        return new Rectangle((int)((long)(pw-w)*(w<=pw?500:artX)/1000),
+            (int)((long)(ArtInnerH-h)*(h<=ArtInnerH?500:artY)/1000),w,h);
+    }
+    static int ZoomOffset(int cursor,int origin,int prior,int size,int viewport){
+        if(size<=viewport)return 500;
+        double offset=(cursor-origin)*(double)size/prior-cursor;
+        return Limit((int)Math.Round(1000*offset/(size-viewport)),0,1000);
+    }
+    void ZoomArt(Point point,int delta){
+        if(art==null||artPressed||LogoOnly||delta==0)return;
+        int next=Limit(artZoom+10*Math.Sign(delta),100,400);
+        if(next==artZoom)return;
+        var before=Placement();
+        artZoom=next;
+        var after=Placement();
+        artX=ZoomOffset(point.X-ArtBounds.X-1,before.X,before.Width,after.Width,ArtInnerW);
+        artY=ZoomOffset(point.Y-ArtBounds.Y-1,before.Y,before.Height,after.Height,ArtInnerH);
+        SaveArt();
     }
     void StartDragArt(){
-        if(art==null||artFit){ArtMenu(mouse);return;}
+        if(art==null||artFit&&artZoom==100){ArtMenu(mouse);return;}
         artAnchor=mouse;oldX=artX;oldY=artY;
         artMoved=false;artPressed=true;Capture=true;
     }
@@ -234,7 +255,8 @@ partial class Still {
         int intensity=cfg["ditherint"]=="Subtle"?0:cfg["ditherint"]=="Strong"?2:1;
         int cell=cfg["dithergrid"]=="Fine"?1:cfg["dithergrid"]=="Large"?3:cfg["dithergrid"]=="Coarse"?4:2;
         int density=cell<=1?0:cell>=3?2:1;
-        return new Backdrop{pixel=fx!="Smooth",effect=effect,intensity=intensity,cell=cell,density=density,light=cfg["ditherpaper"]=="Light",fade=On("ditherfade")};
+        return new Backdrop{pixel=fx!="Smooth",effect=effect,intensity=intensity,cell=cell,density=density,light=cfg["ditherpaper"]=="Light",fade=On("ditherfade"),
+            fadeHeight=Number("fadeheight"),fadeStrength=Number("fadestrength")};
     }
     static void Halftone(Bitmap frame){
         // Fancy 8x8 linear-light Bayer ordered dither (SwiftDL spec) for the start card.
@@ -385,7 +407,7 @@ partial class Still {
             if(artHasAlpha)PaintPngStudio(panel);
             // Punch out the actual image layer so the dark recessed panel shows through.
             Rectangle area=artFit?Placement():new Rectangle(0,0,panel.Width,panel.Height);
-            area.Offset(panel.Location);
+            area.Offset(panel.Location);area.Intersect(panel);
             int unit=area.Width>=78&&area.Height>=44?2:1;
             var pos=new Rectangle(area.Right-20*unit-10,area.Bottom-12*unit-10,20*unit,12*unit);
             artDarkCorner=artHasAlpha||CornerIsDark(artFrame,panel,pos,step);

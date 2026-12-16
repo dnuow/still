@@ -33,6 +33,25 @@ partial class Still {
             image.Save(a,System.Drawing.Imaging.ImageFormat.Png);
             using(var small=new Bitmap(20,20))small.Save(b,System.Drawing.Imaging.ImageFormat.Png);
         }
+        LoadArt(a,true);
+        for(int i=0;i<200&&art==null;i++)await Task.Delay(10);
+        Assert(art!=null,"Card load");
+        var anchor=new Point(ArtBounds.Left+51,ArtBounds.Top+51);
+        var wheel=new MouseEventArgs(MouseButtons.None,0,anchor.X,anchor.Y,120);
+        Wheel(wheel,false);Assert(artZoom==100,"Plain scroll");
+        Wheel(wheel,true);
+        Assert(artZoom==110&&Math.Abs(Placement().X+5)<=1,"Card zoom anchor");
+        artZoom=100;ReadArt();Assert(artZoom==110,"Saved zoom");
+        artFit=true;Wheel(wheel,true);Assert(artZoom==120,"Zoom in Fit");
+        Size=MinimumSize;tab=2;Options();
+        cfg["ditherfade"]="On";cfg["fadeheight"]="60";cfg["fadestrength"]="75";Apply();
+        using(var shot=new Bitmap(W,H))using(var painter=Graphics.FromImage(shot)){
+            RenderStill(painter);shot.Save("Fade.png",System.Drawing.Imaging.ImageFormat.Png);
+        }
+        var theme=ThemeLines();EndOptions(false);
+        Assert(cfg["fadeheight"]=="100","Cancel fade");
+        ImportTheme(theme);
+        Assert(CardFxConfig().fadeHeight==60&&CardFxConfig().fadeStrength==75,"Preset fade");
         var pair=new[]{b,a};
         Request(pair,1);await Settle();
         Editor(false);straighten=15;crop=new Rectangle(30,20,100,100);

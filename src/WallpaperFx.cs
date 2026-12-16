@@ -58,9 +58,10 @@ sealed class WallpaperFx {
     IntPtr Line(int y){return IntPtr.Add(bits.Scan0,y*bits.Stride);}
     void Read(int y,int[] target){Marshal.Copy(Line(Math.Max(0,Math.Min(h-1,y))),target,0,w);}
     void Write(int y){
-        if(opt.fade){
+        if(opt.fade&&opt.fadeStrength>0){
             float v=(y+.5f)/h;
-            int f=(int)(256*v*v*(3-2*v));
+            if(opt.fadeHeight<100)v=Math.Max(0,1-(1-v)*100/Math.Max(1,opt.fadeHeight));
+            int f=(int)(256*v*v*(3-2*v)*(opt.fadeStrength/100f));
             for(int i=0;i<w;i++){
                 int c=row[i];
                 row[i]=Pack((((c>>16)&255)*(256-f)+(paper>>16)*f)>>8,

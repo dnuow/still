@@ -17,6 +17,7 @@ class Backdrop {
     public bool pixel;
     public int cell=2,effect=1,intensity=1,density=1;
     public bool light,fade=false;
+    public int fadeHeight=100,fadeStrength=100;
     public static readonly string[] Effects={"None","Dither","ASCII","Halftone","Scanlines"};
     public Backdrop Copy(){return (Backdrop)MemberwiseClone();}
     public static Backdrop Preset(string mode){

@@ -19,7 +19,7 @@ partial class Still:Form {
     string[] labels={
         "Appearance","language|Language|English|Português (Brasil)|日本語","sync|Auto accent|On|Off","syncsrc|Sync source|Desktop|App background","custom|Custom accent|#A2CBEE","font|Interface font|IBM Plex Sans|Tahoma|Segoe UI|Arial|Consolas|D-DIN|Zen Kaku Gothic New|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size",
         "Browsing","eco|Lightweight previews|On|Off","strip|Filmstrip|Top|Bottom|Off","rail|Filmstrip size|99|128|78","tiles|Gallery size|176","thumbq|Gallery quality|Sharp|Full|Fast","wheel|Wheel action|Zoom|Browse","step|Zoom step %|20|25|30|5|10|15","dblclick|Double-click|Zoom 100%|Fullscreen|Off","esc|Esc behaviour|Back|Close","loop|Loop at end|On|Off","history|Remember recent|Off|On",
-        "Start","cardfx|Card effect|Dither|ASCII|Halftone|Scanlines|Smooth","ditherint|Effect intensity|Medium|Subtle|Strong","dithergrid|Dither grid|Fine|Normal|Large|Coarse","ditherpaper|Dither paper|Dark|Light","ditherfade|Fade bottom|Off|On","cardcut|Card slashes|On|Off","cardshape|Card aspect|Auto|Square|Wide","bgtint|Start backdrop|Accent|Neutral|Deep",
+        "Start","cardfx|Card effect|Dither|ASCII|Halftone|Scanlines|Smooth","ditherint|Effect intensity|Medium|Subtle|Strong","dithergrid|Dither grid|Fine|Normal|Large|Coarse","ditherpaper|Dither paper|Dark|Light","ditherfade|Fade bottom|Off|On","fadeheight|Fade height|100","fadestrength|Fade strength|100","cardcut|Card slashes|On|Off","cardshape|Card aspect|Auto|Square|Wide","bgtint|Start backdrop|Accent|Neutral|Deep",
         "Buttons","rotate|Rotate|On|Off","wall|Wallpaper|On|Off","crop|Edit|On|Off","compare|A/B|On|Off","folder|Show in folder|On|Off","copy|Copy|On|Off",
         "System","gpu|GPU acceleration|On|Off","delay|Slide interval (s)|4|6|8|12|20|1|2|3","jpeg|JPEG quality|95|98|100|75|85|90","single|Single window|Off|On"
     };
@@ -38,7 +38,7 @@ partial class Still:Form {
         foreach(string s in Read("still.ini")){
             var p=s.Split('=');if(p.Length!=2||!cfg.ContainsKey(p[0]))continue;
             var a=Choices(p[0]);int n;
-            if(p[0]=="custom"?ValidHex(p[1]):p[0]=="tiles"?Int32.TryParse(p[1],out n)&&n>=112&&n<=304:(a.Contains(p[1])||p[0]=="mat"&&ValidHex(p[1])))cfg[p[0]]=p[1];
+            if(IsFadeValue(p[0])?ValidFade(p[0],p[1]):p[0]=="custom"?ValidHex(p[1]):p[0]=="tiles"?Int32.TryParse(p[1],out n)&&n>=112&&n<=304:(a.Contains(p[1])||p[0]=="mat"&&ValidHex(p[1])))cfg[p[0]]=p[1];
         }
         if(!store.Exists("still.ini")){
             var old=Read("view.ini");
@@ -88,6 +88,7 @@ partial class Still:Form {
         clearRecentPending=false;DoubleBuffered=true;StopSlide();BeginPreferences();snapshot=new Dictionary<string,string>(cfg);settings=true;Invalidate();
     }
     void EndOptions(bool keep){
+        backDrag=null;Capture=false;
         about=false;supportInfo=null;
         if(keep&&clearRecentPending){recent.Clear();Store("recent",recent);}
         clearRecentPending=false;
@@ -162,6 +163,8 @@ partial class Still:Form {
         {"ditherint","Strength of the selected start-card effect."},
         {"dithergrid","Dot/pixel cell size used by the start-card dither filter."},
         {"ditherpaper","Dark or light base tone for start-card dithering and ASCII shading."},
+        {"fadeheight","How far the fade extends up from the bottom. Click the percentage to reset."},
+        {"fadestrength","How much of the paper tone shows at the bottom. Click the percentage to reset."},
         {"ditherfade","Softly fade the bottom edge of the start-card effect into the paper tone."},
         {"cardcut","Show the subtle three-stripe cutout mark in the corner of the start card."},
         {"cardshape","Resize the start card to match the picture's aspect ratio (Auto), Square, or Wide."},
@@ -186,6 +189,30 @@ partial class Still:Form {
     void SystemRow(int x,int y,string title,bool value,Action<bool> change){
         Label(title,new Rectangle(x,y,215,27),light);
         TogglePair(x+218,y,value,change);
+    }
+    static bool IsFadeValue(string key){return key=="fadeheight"||key=="fadestrength";}
+    static bool ValidFade(string key,string value){
+        int n;
+        return int.TryParse(value,out n)&&n>=(key=="fadeheight"?1:0)&&n<=100;
+    }
+    void FadeSlider(string key,Rectangle r){
+        int min=key=="fadeheight"?1:0,value=Number(key);
+        int left=r.X+5,length=r.Width-68,y=r.Y+13;
+        int knob=left+(int)Math.Round((value-min)*length/(100.0-min));
+        Well(new Rectangle(left-3,y-3,length+6,7));
+        Box(new Rectangle(left,y-1,knob-left,3),signal);
+        var handle=new Rectangle(knob-5,y-9,11,19);
+        Shade(handle,Rgb(0x777b82),Rgb(0x33353a));Edge(handle,ink);
+        Line(knob,y-4,knob,y+4,signal);
+        Action<int> set=n=>{
+            if(n==Number(key))return;
+            cfg[key]=n.ToString();RedrawArt();Invalidate();
+        };
+        Hot(new Rectangle(r.X,r.Y,r.Width-55,27),()=>{
+            backDrag=p=>set(min+(int)Math.Round((100-min)*Limit(p.X-left,0,length)/(double)length));
+            Capture=true;backDrag(mouse);
+        });
+        Button(new Rectangle(r.Right-52,r.Y,52,27),value+"%",()=>set(100),false,"Reset");
     }
     void DrawOptions(){
         hits.Clear();int x=W-352;
@@ -215,7 +242,7 @@ partial class Still:Form {
             int j=i;
             Button(new Rectangle(x+12+i%3*110,80+i/3*31,107,27),tabs[i],()=>{tab=j;Invalidate();},tab==i);
         }
-        int section=-1,y=148,step=Math.Min(38,(H-196)/(tab<2?12:10));
+        int section=-1,y=148,step=Math.Min(38,(H-196)/(tab<2?12:tab==2&&On("ditherfade")?11:10));
         if(tab==3)DrawTools(x+15,y);
         if(tab==4)DrawShortcuts(x+15,y);
         string hoverTitle=null,hoverTip=null;
@@ -224,6 +251,7 @@ partial class Still:Form {
             var a=line.Split('|');if(a.Length==1){section++;continue;}
             if(tab==3||tab==4||section!=(tab==5?4:tab))continue;
             string k=a[0];string v=cfg[k];
+            if(IsFadeValue(k)&&!On("ditherfade"))continue;
 #if LINUX
             if(k=="gpu")continue;
 #endif
@@ -248,7 +276,8 @@ partial class Still:Form {
                 if(overInfo||new Rectangle(x+12,y,144,27).Contains(mouse)){hoverTitle=T(a[1]);hoverTip=tip;hoverY=y;}
             }
             var r=new Rectangle(x+160,y,177,27);
-            if(a.Length==4&&a.Contains("On")&&a.Contains("Off")){
+            if(IsFadeValue(k))FadeSlider(k,r);
+            else if(a.Length==4&&a.Contains("On")&&a.Contains("Off")){
                 bool enabled=On(k);
                 int u=r.Right-104;
                 if(k=="sync"){var sw=new Rectangle(r.X+19,y+6,27,15);Box(sw,accent);Edge(sw,ink);}

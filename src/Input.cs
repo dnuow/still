@@ -236,7 +236,10 @@ partial class Still:Form {
         if(guide||settings||batch!=null)return;
         int dir=e.Delta>0?-1:1;
         if(gallery){if(ctrl)ResizeTiles(-32*dir);else ScrollSheet(dir);return;}
-        if(photo==null)return;
+        if(photo==null){
+            if(ctrl&&HomeVisible&&ArtBounds.Contains(e.Location))ZoomArt(e.Location,e.Delta);
+            return;
+        }
         if(editing){if(e.X<W-256)ScaleCrop(e.Delta);return;}
         if(rail.Contains(e.Location))ScrollRail(dir*3);
         else if(cfg["wheel"]=="Browse"&&!ctrl)Next(dir);

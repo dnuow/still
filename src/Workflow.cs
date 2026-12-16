@@ -84,7 +84,7 @@ partial class Still {
             }
         return Math.Min(max,detail*10>count?94:detail*40>count?89:84);
     }
-    static readonly string[] styleKeys="sync syncsrc custom font tint compact mat glow cardfx ditherint dithergrid ditherpaper ditherfade cardcut cardshape bgtint".Split(' ');
+    static readonly string[] styleKeys="sync syncsrc custom font tint compact mat glow cardfx ditherint dithergrid ditherpaper ditherfade fadeheight fadestrength cardcut cardshape bgtint".Split(' ');
     string[] ThemeLines(){
         return new[]{"Still.Theme.1"}.Concat(styleKeys.Select(k=>k+"="+cfg[k])).Concat(back.Lines()
             .Where(l=>!l.StartsWith("path=")&&!l.StartsWith("folder=")&&!l.StartsWith("source="))
@@ -96,7 +96,7 @@ partial class Still {
         foreach(string line in lines.Skip(1)){
             var pair=line.Split('=');
             if(pair.Length!=2||!styleKeys.Contains(pair[0]))continue;
-            if(pair[0]=="custom"?ValidHex(pair[1]):Choices(pair[0]).Contains(pair[1])||pair[0]=="mat"&&ValidHex(pair[1]))next[pair[0]]=pair[1];
+            if(IsFadeValue(pair[0])?ValidFade(pair[0],pair[1]):pair[0]=="custom"?ValidHex(pair[1]):Choices(pair[0]).Contains(pair[1])||pair[0]=="mat"&&ValidHex(pair[1]))next[pair[0]]=pair[1];
         }
         var bg=Backdrop.Parse(lines.Where(l=>l.StartsWith("bg.")).Select(l=>l.Substring(3)).ToArray());
         bg.source=back.source;bg.path=back.path;bg.folder=back.folder;bg.every=back.every;
