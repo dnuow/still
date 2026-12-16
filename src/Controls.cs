@@ -133,161 +133,146 @@ partial class Still {
             case "Compare":return "compare";case "Folder":return "folder";case "Copy":return "copy";default:return null;
         }
     }
-    void Workflow(){
-        using(var form=new WorkflowDialog(this,T("Customise"),690,512))
-        using(var scopeMenu=ChoiceMenu()){
-            var panels=new List<Panel>();
-            var buttons=new List<MetalKey>();
-            Action<int> show=index=>{
-                for(int i=0;i<panels.Count;i++){
-                    panels[i].Visible=i==index;
-                    buttons[i].selected=i==index;
-                    buttons[i].Invalidate();
-                }
-            };
-            Func<string,Panel> page=name=>{
-                int i=panels.Count;
-                var p=new Panel{Bounds=new Rectangle(15,76,660,380),BackColor=Rgb(0x292b30)};
-                var b=new MetalKey(this){Bounds=new Rectangle(15+i*221,44,218,27),FlatStyle=FlatStyle.Flat,Text=name,UseMnemonic=false};
-                b.FlatAppearance.BorderColor=ink;b.Click+=delegate{show(i);};
-                panels.Add(p);buttons.Add(b);form.Controls.Add(p);form.Controls.Add(b);show(0);return p;
-            };
-            Action<Control,string,int,int,int,Action> btn=(parent,title,x,y,w,act)=>{
-                var b=new MetalKey(this){Text=title,Bounds=new Rectangle(x,y,w,27),primary=title==T("Save")};
-                b.FlatAppearance.BorderColor=Rgb(0x575a60);b.Click+=delegate{try{act();}catch(Exception ex){MessageBox.Show(form,ex.Message);}};parent.Controls.Add(b);
-            };
-            var keys=page(Local("Keys & mouse","Teclas e mouse","キーとマウス"));
-            int scope=0;
-            string[] screens={Local("Viewer","Visualizador","ビューアー"),T("Gallery"),Local("Editor","Editor","編集"),T("Start"),T("Background"),Local("Settings","Ajustes","設定"),Local("Help","Ajuda","ヘルプ")};
-            var picker=new MetalKey(this){Text=screens[0],Bounds=new Rectangle(14,10,182,27),arrow=true,ForeColor=light};
-            keys.Controls.Add(picker);
-            var list=new BindingGrid(this){Bounds=new Rectangle(14,72,630,253)};
-            int left=24;
-            foreach(var text in new[]{T("Defaults"),Local("Action","Ação","操作"),Local("Binding","Atalho","割り当て")}){
-                keys.Controls.Add(new Label{Bounds=new Rectangle(left,49,174,22),Text=text,ForeColor=signal});
-                left+=left==24?182:215;
-            }
-            keys.Controls.Add(list);
-            Action refresh=()=>{
-                list.rows.Clear();string m=modes[scope];
-                foreach(string a in Actions(m)){
-                    var pair=bindings.FirstOrDefault(k=>k.Key.StartsWith(m+"/")&&k.Value==a);
-                    string assigned=pair.Key!=null?pair.Key.Split('/')[1]:Mapped(m,a)==a?a:"—";
-                    list.rows.Add(new[]{a,BindingName(a,m),assigned});
-                }
-                list.SelectRow(0);
-            };
-            Action<int> selectScope=index=>{
-                scope=index;
-                picker.Text=screens[index];
-                for(int i=0;i<scopeMenu.Items.Count;i++)
-                    StyleChoice((ToolStripMenuItem)scopeMenu.Items[i],i==scope);
-                refresh();
-            };
-            for(int i=0;i<screens.Length;i++){
-                int index=i;
-                scopeMenu.Items.Add(new ToolStripMenuItem(screens[i],null,delegate{selectScope(index);}));
-            }
-            scopeMenu.MinimumSize=new Size(picker.Width,0);
-            picker.Click+=delegate{scopeMenu.Show(picker,new Point(0,picker.Height));};
-            selectScope(0);
-            Action<string> assign=code=>{
-                if(list.selected<0)return;
-                var row=list.rows[list.selected];string prefix=modes[scope]+"/",a=row[0],prior=row[2];
-                if(prior==code)return;
-                if(a=="Delete"&&gestures.Contains(code)&&MessageBox.Show(form,T("Move to Recycle Bin")+" · "+code+"?",T("Customise"),MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-                if(code!="-"&&Mapped(modes[scope],code)!="-"&&Actions(modes[scope]).Contains(Mapped(modes[scope],code))&&
-                    MessageBox.Show(form,code+" → "+a+"?",T("Customise"),MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-                if(prior!="—")bindings[prefix+prior]="-";
-                if(code!="-")bindings[prefix+code]=a;
-                int index=list.selected;refresh();list.SelectRow(index);
-            };
-            Action capture=()=>{
-                if(list.selected<0)return;
-                using(var f=new WorkflowDialog(this,Local("Press a shortcut","Pressione um atalho","キーを押してください"),380,108){recording=true,KeyPreview=true}){
-                    f.Controls.Add(new Label{Bounds=new Rectangle(1,32,378,74),TextAlign=ContentAlignment.MiddleCenter,Text=list.rows[list.selected][1],ForeColor=signal});
-                    string code=null;
-                    f.KeyDown+=(s,e)=>{e.SuppressKeyPress=true;if(e.KeyCode!=Keys.ControlKey&&e.KeyCode!=Keys.ShiftKey&&e.KeyCode!=Keys.Menu){code=Chord(e.KeyData);f.Close();}};
-                    f.ShowDialog(form);if(code!=null)assign(code);
-                }
-            };
-            list.DoubleClick+=delegate{capture();};
-            btn(keys,Local("Set key","Tecla","キー設定"),14,338,114,capture);
-            var mouseMenu=new ContextMenuStrip{Renderer=new MenuPaint{accent=signal},ForeColor=light};
-            foreach(string gesture in gestures){string name=gesture;mouseMenu.Items.Add(name,null,delegate{assign(name);});}
-            btn(keys,Local("Mouse","Mouse","マウス"),136,338,110,()=>mouseMenu.Show(Cursor.Position));
-            btn(keys,T("Clear"),254,338,110,()=>assign("-"));
-            btn(keys,T("Defaults"),520,338,124,()=>{foreach(var k in bindings.Keys.Where(k=>k.StartsWith(modes[scope]+"/")).ToArray())bindings.Remove(k);refresh();});
-            var tools=page(T("Buttons"));
-            var boxes=new ToolList[3];
-            for(int i=0;i<3;i++){
-                int j=i,x=14+i*213;
-                tools.Controls.Add(new Label{Text=new[]{Local("Top left","Topo esquerdo","左上"),Local("Top right","Topo direito","右上"),Local("Bottom","Base","下部")}[i],Bounds=new Rectangle(x,17,187,24)});
-                var box=boxes[i]=new ToolList(this){BorderStyle=BorderStyle.None,Bounds=new Rectangle(x,48,198,210),BackColor=dark,ForeColor=light};
-                tools.Controls.Add(box);
-                foreach(string name in order[i]){
-                    string title=T(name=="Wall"?"Wallpaper":name=="Star"?"Favourite":name=="Full"?"Fullscreen":name);
-                    box.Items.Add(title);
-                    if(!hiddenTools.Contains(name)&&(OptionKey(name)==null||On(OptionKey(name))))box.shown.Add(title);
-                }
-                Action<int> move=d=>{
-                    int a=box.SelectedIndex,b=a+d;if(a<0||b<0||b>=box.Items.Count)return;
-                    var item=box.Items[a];
-                    box.Items.RemoveAt(a);box.Items.Insert(b,item);box.SelectedIndex=b;
-                    string tmp=order[j][a];order[j][a]=order[j][b];order[j][b]=tmp;
-                };
-                btn(tools,"↑",x,284,95,()=>move(-1));btn(tools,"↓",x+103,284,95,()=>move(1));
-            }
-            var extra=page(Local("Workflow","Preferências","動作設定"));
-            Func<int,string,bool,CheckBox> option=(y,label,on)=>{
-                var c=new MetalToggle(this){Bounds=new Rectangle(18,y,618,32),Text=label,Checked=on};extra.Controls.Add(c);return c;};
-            var updates=option(16,Local("Check GitHub daily for new versions","Buscar novas versões no GitHub diariamente","毎日GitHubで新しいバージョンを確認"),autoCheck);
-            var scaleOpt=option(58,Local("Windows display scaling (restart required)","Escala do Windows (reinicie)","Windowsの表示倍率を使用（要再起動）"),scaled);
-            var quality=option(100,Local("Adaptive JPEG quality up to the configured limit","Qualidade JPEG adaptável até o limite escolhido","JPEG画質を設定値の範囲で自動調整"),smart);
-            btn(extra,Local("Check now","Verificar agora","今すぐ確認"),18,150,180,()=>CheckRelease(true));
-            btn(extra,Local("Import appearance","Importar aparência","外観を読み込む"),18,238,210,()=>Preset(false));
-            btn(extra,Local("Export appearance","Exportar aparência","外観を書き出す"),242,238,210,()=>Preset(true));
-            btn(form,T("Cancel"),514,476,81,()=>form.Close());
-            btn(form,T("Save"),598,476,81,()=>{
-                hiddenTools.Clear();
-                for(int i=0;i<3;i++)for(int a=0;a<order[i].Length;a++){
-                    string name=order[i][a],k=OptionKey(name);
-                    if(k!=null)cfg[k]=boxes[i].shown.Contains(boxes[i].Items[a].ToString())?"On":"Off";
-                    else if(!boxes[i].shown.Contains(boxes[i].Items[a].ToString()))hiddenTools.Add(name);
-                }
-                SaveConfig();
-                autoCheck=updates.Checked;scaled=scaleOpt.Checked;smart=quality.Checked;SaveWorkflow();form.DialogResult=DialogResult.OK;
-            });
-#if TEST
-            if(test){
-                list.SelectRow(list.rows.Count-1);
-                if(list.selected!=list.rows.Count-1)throw new InvalidOperationException();
-                list.SelectRow(0);
-                form.preview=true;form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;
-                form.Location=new Point(-16000,-16000);form.Show();
-                scopeMenu.Items[1].PerformClick();
-                if(scope!=1||list.rows.Count!=Actions("Gallery").Length)throw new InvalidOperationException("Scope picker");
-                for(int i=0;i<scopeMenu.Items.Count;i++){
-                    var menuOption=(ToolStripMenuItem)scopeMenu.Items[i];
-                    if(menuOption.ShortcutKeyDisplayString!=(i==1?"●":"")||menuOption.ForeColor!=(i==1?accent:light))
-                        throw new InvalidOperationException("Stale dropdown selection");
-                }
-                scopeMenu.Items[0].PerformClick();
-                list.Exercise();
-                for(int i=0;i<panels.Count;i++){
-                    show(i);
-                    using(var image=new Bitmap(form.Width,form.Height)){
-                        form.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));
-                        image.Save("workflow"+i+".png");
-                    }
-                }
-                mouseMenu.Dispose();return;
-            }
-#endif
-            if(form.ShowDialog(this)!=DialogResult.OK){
-                bindings.Clear();hiddenTools.Clear();order=defaults.Select(s=>s.Split(' ')).ToArray();ReadWorkflow();
-            }
-            mouseMenu.Dispose();Invalidate();
+    Dictionary<string,string> oldBindings;
+    string[][] oldOrder;
+    HashSet<string> oldHidden;
+    bool oldAuto,oldScale,oldSmart;
+    Backdrop oldBackdrop;
+    int toolBar,scope,firstAction,selectedAction;
+    string[] scopeActions=Actions("Viewer");
+    void BeginPreferences(){
+        oldBindings=new Dictionary<string,string>(bindings);
+        oldOrder=order.Select(row=>row.ToArray()).ToArray();
+        oldHidden=new HashSet<string>(hiddenTools);
+        oldAuto=autoCheck;oldScale=scaled;oldSmart=smart;
+        oldBackdrop=back;
+    }
+    void FinishPreferences(bool keep){
+        if(keep){
+            SaveWorkflow();
+            if(back!=oldBackdrop)SaveBackdrop();
+        }else{
+            bindings.Clear();foreach(var pair in oldBindings)bindings.Add(pair.Key,pair.Value);
+            order=oldOrder;hiddenTools=oldHidden;
+            autoCheck=oldAuto;scaled=oldScale;smart=oldSmart;
+            if(back!=oldBackdrop){back=oldBackdrop;DropScenery();}
         }
+        oldBindings=null;oldOrder=null;oldHidden=null;oldBackdrop=null;
+    }
+    bool ToolVisible(string name){
+        string k=OptionKey(name);
+        return !hiddenTools.Contains(name)&&(k==null||On(k));
+    }
+    void SetTool(string name,bool visible){
+        string k=OptionKey(name);
+        if(k!=null)cfg[k]=visible?"On":"Off";
+        if(visible||k!=null)hiddenTools.Remove(name);else hiddenTools.Add(name);
+        Invalidate();
+    }
+    void MoveTool(int i,int delta){
+        var row=order[toolBar];int j=i+delta;
+        if(j<0||j>=row.Length)return;
+        string tmp=row[i];row[i]=row[j];row[j]=tmp;Invalidate();
+    }
+    void DrawTools(int x,int y){
+        var titles=new[]{Local("Top left","Topo esq.","左上"),Local("Top right","Topo dir.","右上"),Local("Bottom","Base","下部")};
+        for(int i=0;i<3;i++){
+            int n=i;
+            Button(new Rectangle(x+i*108,y,106,27),titles[i],()=>{toolBar=n;Invalidate();},toolBar==i);
+        }
+        y+=43;
+        var row=order[toolBar];
+        for(int i=0;i<row.Length;i++,y+=39){
+            int n=i;string name=row[i];
+            string title=name=="Wall"?"Wallpaper":name=="Star"?"Favourite":name=="Full"?"Fullscreen":name;
+            Label(title,new Rectangle(x,y,129,27),light);
+            TogglePair(x+132,y,ToolVisible(name),v=>SetTool(name,v));
+            Button(new Rectangle(x+247,y,36,27),"↑",i==0?null:(Action)(()=>MoveTool(n,-1)));
+            Button(new Rectangle(x+286,y,36,27),"↓",i==row.Length-1?null:(Action)(()=>MoveTool(n,1)));
+        }
+        Rule(x,y,322);
+        Button(new Rectangle(x,y+14,322,27),Local("Reset this toolbar","Restaurar esta barra","このツールバーをリセット"),()=>{
+            order[toolBar]=defaults[toolBar].Split(' ');
+            foreach(string name in order[toolBar])SetTool(name,true);
+        });
+    }
+    void PickScope(int index){
+        scope=index;selectedAction=firstAction=0;scopeActions=Actions(modes[index]);Invalidate();
+    }
+    string Assigned(string action){
+        string prefix=modes[scope]+"/";
+        foreach(var p in bindings)if(p.Key.StartsWith(prefix)&&p.Value==action)return p.Key.Substring(prefix.Length);
+        return Mapped(modes[scope],action)==action?action:"—";
+    }
+    void AssignShortcut(string code){
+        string a=scopeActions[selectedAction],prior=Assigned(a),prefix=modes[scope]+"/";
+        if(prior==code)return;
+        if(a=="Delete"&&gestures.Contains(code)&&MessageBox.Show(this,T("Move to Recycle Bin")+" · "+code+"?",T("Customise"),MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+        if(code!="-"&&scopeActions.Contains(Mapped(modes[scope],code))&&
+            MessageBox.Show(this,code+" → "+a+"?",T("Customise"),MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
+        if(prior!="—")bindings[prefix+prior]="-";
+        if(code!="-")bindings[prefix+code]=a;
+        Invalidate();
+    }
+    void CaptureShortcut(){
+        using(var f=new WorkflowDialog(this,Local("Press a shortcut","Pressione um atalho","キーを押してください"),380,108){recording=true,KeyPreview=true}){
+            f.Controls.Add(new Label{Bounds=new Rectangle(1,32,378,74),TextAlign=ContentAlignment.MiddleCenter,Text=BindingName(scopeActions[selectedAction],modes[scope]),ForeColor=signal});
+            string code=null;
+            f.KeyDown+=(s,e)=>{e.SuppressKeyPress=true;if(e.KeyCode!=Keys.ControlKey&&e.KeyCode!=Keys.ShiftKey&&e.KeyCode!=Keys.Menu){code=Chord(e.KeyData);f.Close();}};
+            f.ShowDialog(this);if(code!=null)AssignShortcut(code);
+        }
+    }
+
+    void ChoiceList(Rectangle r,string[] values,int selected,Action<int> choose){
+        var menu=ChoiceMenu();
+        for(int i=0;i<values.Length;i++){
+            int index=i;
+            var item=new ToolStripMenuItem(values[i],null,delegate{choose(index);});
+            StyleChoice(item,i==selected);menu.Items.Add(item);
+        }
+        menu.MinimumSize=new Size(r.Width,0);
+        menu.Closed+=delegate{BeginInvoke((Action)menu.Dispose);};
+        menu.Show(this,new Point(r.X,r.Bottom));
+    }
+    int ActionCount{get{return Math.Max(1,(H-333)/26);}}
+    void SelectAction(int index){
+        selectedAction=Limit(index,0,scopeActions.Length-1);
+        firstAction=Limit(firstAction,Math.Max(0,selectedAction-ActionCount+1),Math.Min(selectedAction,Math.Max(0,scopeActions.Length-ActionCount)));
+        Invalidate();
+    }
+    void DrawShortcuts(int x,int y){
+        string[] screens={Local("Viewer","Visualizador","ビューアー"),T("Gallery"),Local("Editor","Editor","編集"),T("Start"),T("Background"),Local("Settings","Ajustes","設定"),Local("Help","Ajuda","ヘルプ")};
+        var picker=new Rectangle(x,y,180,27);
+        Button(picker,screens[scope],()=>ChoiceList(picker,screens,scope,PickScope));
+        Glyph("next",picker.Right-22,y+5,signal);
+        Button(new Rectangle(x+188,y,134,27),Local("Reset shortcuts","Repor atalhos","キーをリセット"),()=>{
+            foreach(var k in bindings.Keys.Where(k=>k.StartsWith(modes[scope]+"/")).ToArray())bindings.Remove(k);
+            Invalidate();
+        });
+        y+=32;
+        Label(Local("Action","Ação","操作"),new Rectangle(x+7,y,156,22),muted);
+        Label(Local("Binding","Atalho","割り当て"),new Rectangle(x+168,y,147,22),muted,font,2);
+        y+=24;
+        firstAction=Limit(firstAction,Math.Max(0,selectedAction-ActionCount+1),Math.Min(selectedAction,Math.Max(0,scopeActions.Length-ActionCount)));
+        int end=Math.Min(scopeActions.Length,firstAction+ActionCount);
+        for(int i=firstAction;i<end;i++,y+=26){
+            int n=i;var r=new Rectangle(x,y,322,26);
+            bool active=i==selectedAction;
+            Box(r,active?Mix(dark,signal,24):r.Contains(mouse)?Rgb(0x34363b):i%2==0?Rgb(0x1d1f23):dark);
+            if(active)Box(new Rectangle(x,y,3,26),signal);
+            string a=scopeActions[i],title=BindingName(a,modes[scope]),value=Pretty(Assigned(a));
+            Label(title,new Rectangle(x+7,y,166,26),light,font,0,true);
+            Label(value,new Rectangle(x+175,y,140,26),active?signal:light,font,2,true);
+            Hot(r,()=>SelectAction(n),title+" · "+Pretty(a));
+        }
+        y=H-123;
+        Button(new Rectangle(x,y,43,27),"↑",firstAction==0?null:(Action)(()=>SelectAction(firstAction-ActionCount)));
+        Label((firstAction+1)+"–"+end+" / "+scopeActions.Length,new Rectangle(x+44,y,234,27),muted,font,1);
+        Button(new Rectangle(x+279,y,43,27),"↓",end==scopeActions.Length?null:(Action)(()=>SelectAction(end)));
+        y+=36;
+        Button(new Rectangle(x,y,106,27),Local("Set key","Tecla","キー設定"),CaptureShortcut);
+        var m=new Rectangle(x+109,y,105,27);
+        Button(m,Local("Mouse","Mouse","マウス"),()=>ChoiceList(m,gestures,Array.IndexOf(gestures,Assigned(scopeActions[selectedAction])),i=>AssignShortcut(gestures[i])));
+        Button(new Rectangle(x+217,y,105,27),"Clear",()=>AssignShortcut("-"));
     }
 }

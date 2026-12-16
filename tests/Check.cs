@@ -327,7 +327,22 @@ partial class Still {
     }
     async Task Stress(){
         foreach(var monitor in Screen.AllScreens)Log("Display "+PhysicalBounds(monitor));
-        Workflow();
+        var originalSize=Size;var originalTab=tab;
+        Size=MinimumSize;Options();
+        for(tab=0;tab<6;tab++)Shot("Settings"+tab);
+        Assert(204+ActionCount*26<H-123,"No shortcut paging overlap");
+        tab=4;PickScope(1);Assert(scopeActions.Length==Actions("Gallery").Length,"Gallery shortcuts");
+        SelectAction(scopeActions.Length-1);Assert(firstAction+ActionCount>=scopeActions.Length,"Last action visible");
+        PickScope(0);var firstTool=order[0][0];bool wasVisible=ToolVisible(firstTool),wasSmart=smart;
+        string prior=Assigned(scopeActions[0]);
+        AssignShortcut("F9");MoveTool(0,1);SetTool(firstTool,!wasVisible);smart=!smart;
+        Assert(order[0][1]==firstTool&&Assigned(scopeActions[0])=="F9","Settings preview");
+        EndOptions(false);
+        Assert(order[0][0]==firstTool&&ToolVisible(firstTool)==wasVisible&&smart==wasSmart&&Assigned(scopeActions[0])==prior,"Cancel across tabs");
+        Options();smart=!wasSmart;MoveTool(0,1);EndOptions(true);
+        ReadWorkflow();Assert(smart!=wasSmart&&order[0][1]==firstTool,"Save preferences across tabs");
+        Options();smart=wasSmart;MoveTool(1,-1);EndOptions(true);
+        Size=originalSize;tab=originalTab;
         Assert(FitWindow(new Rectangle(-500,200,1000,740),new Rectangle(-1080,0,1080,800))==new Rectangle(-1000,60,1000,740),"Negative monitor restore");
         var rng=new Random(326);
         using(var b=new Bitmap(96,64)){

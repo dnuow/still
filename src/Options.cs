@@ -17,10 +17,11 @@ partial class Still:Form {
     List<string> favourites=new List<string>(),recent=new List<string>();
     Dictionary<string,string> cfg=new Dictionary<string,string>(),snapshot;
     string[] labels={
-        "Appearance","language|Language|English|Português (Brasil)|日本語","sync|Auto accent|On|Off","syncsrc|Sync source|Desktop|App background","custom|Custom accent|#A2CBEE","font|Interface font|IBM Plex Sans|Tahoma|Segoe UI|Arial|Consolas|D-DIN|Zen Kaku Gothic New|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size","gpu|GPU acceleration|On|Off",
+        "Appearance","language|Language|English|Português (Brasil)|日本語","sync|Auto accent|On|Off","syncsrc|Sync source|Desktop|App background","custom|Custom accent|#A2CBEE","font|Interface font|IBM Plex Sans|Tahoma|Segoe UI|Arial|Consolas|D-DIN|Zen Kaku Gothic New|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size",
         "Browsing","eco|Lightweight previews|On|Off","strip|Filmstrip|Top|Bottom|Off","rail|Filmstrip size|99|128|78","tiles|Gallery size|176","thumbq|Gallery quality|Sharp|Full|Fast","wheel|Wheel action|Zoom|Browse","step|Zoom step %|20|25|30|5|10|15","dblclick|Double-click|Zoom 100%|Fullscreen|Off","esc|Esc behaviour|Back|Close","loop|Loop at end|On|Off","history|Remember recent|Off|On",
         "Start","cardfx|Card effect|Dither|ASCII|Halftone|Scanlines|Smooth","ditherint|Effect intensity|Medium|Subtle|Strong","dithergrid|Dither grid|Fine|Normal|Large|Coarse","ditherpaper|Dither paper|Dark|Light","ditherfade|Fade bottom|Off|On","cardcut|Card slashes|On|Off","cardshape|Card aspect|Auto|Square|Wide","bgtint|Start backdrop|Accent|Neutral|Deep",
-        "Buttons","rotate|Rotate|On|Off","wall|Wallpaper|On|Off","crop|Edit|On|Off","compare|A/B|On|Off","folder|Show in folder|On|Off","copy|Copy|On|Off","delay|Slide interval (s)|4|6|8|12|20|1|2|3","jpeg|JPEG quality|95|98|100|75|85|90","single|Single window|Off|On"
+        "Buttons","rotate|Rotate|On|Off","wall|Wallpaper|On|Off","crop|Edit|On|Off","compare|A/B|On|Off","folder|Show in folder|On|Off","copy|Copy|On|Off",
+        "System","gpu|GPU acceleration|On|Off","delay|Slide interval (s)|4|6|8|12|20|1|2|3","jpeg|JPEG quality|95|98|100|75|85|90","single|Single window|Off|On"
     };
     bool On(string k){return cfg[k]=="On";}
     int Number(string k){return Int32.Parse(cfg[k]);}
@@ -74,11 +75,11 @@ partial class Still:Form {
     int tab;
     void Options(){
         if(settings){EndOptions(true);return;}
-        DoubleBuffered=true;StopSlide();snapshot=new Dictionary<string,string>(cfg);settings=true;Invalidate();
+        DoubleBuffered=true;StopSlide();BeginPreferences();snapshot=new Dictionary<string,string>(cfg);settings=true;Invalidate();
     }
     void EndOptions(bool keep){
         if(!keep)cfg=snapshot;
-        settings=false;ReleaseStartBuffer();Apply();if(keep){SaveConfig();if(!test&&On("single"))StartPipeServer();}UpdateIcon();Palette();
+        settings=false;FinishPreferences(keep);ReleaseStartBuffer();Apply();if(keep){SaveConfig();if(!test&&On("single"))StartPipeServer();}UpdateIcon();Palette();
     }
     ContextMenuStrip ChoiceMenu(){
         return new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=signal}};
@@ -150,6 +151,14 @@ partial class Still:Form {
     static string SettingTip(string key){
         string s;return tips.TryGetValue(key,out s)?s:"";
     }
+    void TogglePair(int x,int y,bool value,Action<bool> change){
+        Button(new Rectangle(x,y,51,27),"Off",()=>change(false),!value);
+        Button(new Rectangle(x+53,y,51,27),"On",()=>change(true),value);
+    }
+    void SystemRow(int x,int y,string title,bool value,Action<bool> change){
+        Label(title,new Rectangle(x,y,215,27),light);
+        TogglePair(x+218,y,value,change);
+    }
     void DrawOptions(){
         hits.Clear();int x=W-352;
         Box(new Rectangle(0,32,x,H-32),Color.FromArgb(132,0,0,0));
@@ -163,18 +172,30 @@ partial class Still:Form {
         Box(frame,Rgb(0x232528));Edge(frame,ink);
         Plate(new Rectangle(x,33,352,40));Label("Customise",new Rectangle(x+15,33,204,40),light,heading);
         int changed=cfg.Count(pair=>snapshot[pair.Key]!=pair.Value);
+        if(autoCheck!=oldAuto)changed++;
+        if(scaled!=oldScale)changed++;
+        if(smart!=oldSmart)changed++;
+        if(!hiddenTools.SetEquals(oldHidden))changed++;
+        if(!order.SelectMany(row=>row).SequenceEqual(oldOrder.SelectMany(row=>row)))changed++;
+        if(bindings.Count!=oldBindings.Count||bindings.Except(oldBindings).Any())changed++;
+        if(back!=oldBackdrop)changed++;
         Label(changed==0?"LIVE PREVIEW":changed+T(" CHANGED"),new Rectangle(x+205,33,129,40),signal,micro,2);
-        barY=82;int b=x+12;
-        for(int i=0;i<4;i++){int j=i;b=Key(b,80,new[]{"Appearance","Browsing","Start","Buttons"}[i],()=>{tab=j;Invalidate();},"","",tab==i);}
-        int section=-1,y=119,step=Math.Min(38,(H-169)/(tab<2?12:10));
+        string[] tabs={"Appearance","Browsing","Start","Buttons",Local("Keys & mouse","Teclas e mouse","キーとマウス"),Local("System","Sistema","システム")};
+        for(int i=0;i<tabs.Length;i++){
+            int j=i;
+            Button(new Rectangle(x+12+i%3*110,80+i/3*31,107,27),tabs[i],()=>{tab=j;Invalidate();},tab==i);
+        }
+        int section=-1,y=148,step=Math.Min(38,(H-196)/(tab<2?12:10));
+        if(tab==3)DrawTools(x+15,y);
+        if(tab==4)DrawShortcuts(x+15,y);
         string hoverTitle=null,hoverTip=null;
         int hoverY=0;
         foreach(var line in labels){
             var a=line.Split('|');if(a.Length==1){section++;continue;}
-            if(section!=tab)continue;
+            if(tab==3||tab==4||section!=(tab==5?4:tab))continue;
             string k=a[0];string v=cfg[k];
             if(snapshot[k]!=v)Box(new Rectangle(x+6,y+5,3,17),signal);
-            if(y>119)Rule(x+15,y-(step-27)/2-1,322);
+            if(y>148&&step>=30)Rule(x+15,y-(step-27)/2-1,322);
             int lw=Math.Min(122,TextRenderer.MeasureText(g,T(a[1]),font,new Size(124,27),TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width);
             Label(a[1],new Rectangle(x+15,y,lw+2,27),light);
             string tip=T(SettingTip(k));
@@ -212,11 +233,23 @@ partial class Still:Form {
             }
             y+=step;
         }
-        if(tab==1)Button(new Rectangle(x+160,y,177,27),"Clear recent list",()=>{recent.Clear();Store("recent",recent);});
+        if(tab==0){
+            Button(new Rectangle(x+15,y,159,27),Local("Import appearance","Importar aparência","外観を読み込む"),()=>Preset(false));
+            Button(new Rectangle(x+178,y,159,27),Local("Export appearance","Exportar aparência","外観を書き出す"),()=>Preset(true));
+        }
+        else if(tab==1)Button(new Rectangle(x+160,y,177,27),"Clear recent list",()=>{recent.Clear();Store("recent",recent);});
         else if(tab==2)Button(new Rectangle(x+160,y,177,27),"Edit background…",()=>{EndOptions(true);BeginBackdrop();});
-        else if(tab==3)Button(new Rectangle(x+160,y,177,27),"Set as default app…",()=>{Process.Start("ms-settings:defaultapps");});
+        else if(tab==5){
+            int u=x+15;
+            SystemRow(u,y,Local("Adaptive JPEG quality","JPEG adaptável","JPEG画質の自動調整"),smart,v=>smart=v);y+=step;
+            SystemRow(u,y,Local("DPI scaling (restart)","Escala DPI (reinicie)","DPI倍率（要再起動）"),scaled,v=>scaled=v);y+=step;
+            SystemRow(u,y,Local("Daily update check","Verificar atualizações","毎日更新を確認"),autoCheck,v=>autoCheck=v);y+=step;
+            Button(new Rectangle(x+160,y,177,27),Local("Check now","Verificar agora","今すぐ確認"),()=>CheckRelease(true));y+=step;
+            Button(new Rectangle(x+160,y,177,27),"Set as default app…",()=>Process.Start("ms-settings:defaultapps"));
+        }
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;
-        Key(x+10,86,"Defaults",()=>{Defaults();Apply();Palette();});Key(x+99,72,Local("More…","Mais…","詳細…"),()=>{EndOptions(true);Workflow();});Key(W-176,81,"Cancel",()=>EndOptions(false));Primary(new Rectangle(W-92,barY,81,27),"Save",()=>EndOptions(true));
+        Key(x+10,110,Local("Reset all","Restaurar tudo","全てリセット"),()=>{Defaults();autoCheck=scaled=smart=false;hiddenTools.Clear();order=defaults.Select(s=>s.Split(' ')).ToArray();bindings.Clear();Apply();Palette();});
+        Key(W-176,81,"Cancel",()=>EndOptions(false));Primary(new Rectangle(W-92,barY,81,27),"Save",()=>EndOptions(true));
         if(hoverTip!=null){
             int cw=Math.Min(264,x-24);
             var flags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding;

@@ -133,6 +133,10 @@ partial class Still:Form {
         if(!Capture){pendingClick=null;dragFiles=null;artPressed=false;ReleaseDrag();}
     }
     protected override void OnMouseDoubleClick(MouseEventArgs e){
+        if(settings&&tab==4&&e.Button==MouseButtons.Left&&
+            new Rectangle(W-337,204,322,26*Math.Min(ActionCount,scopeActions.Length-firstAction)).Contains(e.Location)){
+            Safe(CaptureShortcut);return;
+        }
         if(e.Button!=MouseButtons.Left||settings||guide||backgroundOpen||e.Y<32)return;
         if(Remap("DoubleClick")||photo==null||gallery||editing||!screen.Contains(e.Location)||cfg["dblclick"]=="Off")return;
         if(cfg["dblclick"]=="Fullscreen")Fullscreen();
@@ -188,6 +192,7 @@ partial class Still:Form {
     }
     void Wheel(MouseEventArgs e,bool ctrl){
         if(backgroundOpen){back.zoom=Limit(back.zoom+Math.Sign(e.Delta)*10,100,400);Invalidate();return;}
+        if(settings&&tab==4&&e.X>=W-352){SelectAction(selectedAction-3*Math.Sign(e.Delta));return;}
         if(guide||settings||batch!=null)return;
         int dir=e.Delta>0?-1:1;
         if(gallery){if(ctrl)ResizeTiles(-32*dir);else ScrollSheet(dir);return;}
@@ -216,7 +221,16 @@ partial class Still:Form {
         if(batch!=null){e.SuppressKeyPress=true;if(k==Keys.Escape)batch.Cancel();return;}
         if(guide){e.SuppressKeyPress=true;if(k==Keys.F1||k==Keys.Escape)HelpKeys();return;}
         if(k==Keys.F1){HelpKeys();return;}
-        if(settings){if(k==Keys.Escape)EndOptions(false);else if(k==Keys.Enter||k==Keys.F2)EndOptions(true);return;}
+        if(settings){
+            if(k==Keys.Escape)EndOptions(false);
+            else if(k==Keys.Enter||k==Keys.F2)EndOptions(true);
+            else if(tab==4){
+                if(k==Keys.Up||k==Keys.Down)SelectAction(selectedAction+(k==Keys.Up?-1:1));
+                if(k==Keys.PageUp||k==Keys.PageDown)SelectAction(selectedAction+(k==Keys.PageUp?-ActionCount:ActionCount));
+                if(k==Keys.Home||k==Keys.End)SelectAction(k==Keys.Home?0:scopeActions.Length-1);
+            }
+            return;
+        }
         if(k==Keys.F2||(e.Control&&k==Keys.Oemcomma)){Options();return;}
         if(e.Control){
             e.SuppressKeyPress=true;

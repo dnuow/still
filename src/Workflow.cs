@@ -120,7 +120,7 @@ partial class Still {
         }
         var bg=Backdrop.Parse(lines.Where(l=>l.StartsWith("bg.")).Select(l=>l.Substring(3)).ToArray());
         bg.source=back.source;bg.path=back.path;bg.folder=back.folder;bg.every=back.every;
-        cfg=next;back=bg;SaveBackdrop();Apply();SaveConfig();Palette();UpdateIcon();Invalidate();
+        cfg=next;back=bg;if(!settings)SaveBackdrop();else DropScenery();Apply();SaveConfig();Palette();UpdateIcon();Invalidate();
     }
     void Preset(bool save){
         using(FileDialog d=save?(FileDialog)new SaveFileDialog():new OpenFileDialog()){
