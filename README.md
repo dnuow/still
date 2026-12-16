@@ -87,12 +87,14 @@
 
 ## Customising Still
 
+Use the colour picker for accents, backgrounds, sky tint, drawing ink and **Appearance → Surround → Custom…**. In the wallpaper editor, choose **Fit** and click the swatch beside it to colour the margins. Click **Original** in the picker to restore the starting colour.
+
 Press **F2** to open Customise. Save and Cancel apply across all six tabs. The F1 guide shows the factory shortcuts.
 
 - **Keys & mouse** — select a screen and an action, then choose Set key or Mouse. Reset shortcuts restores the selected screen. Text entry and standard interface controls retain their normal behaviour.
 - **Buttons** — choose which controls to show and use the arrows to move them. The top right group starts at the right edge.
 - **Appearance** — import or export a .stilltheme file. Themes carry colours, typography, control styling and effects. Image paths, favourites, history and bindings stay local.
-- **System → Daily update check** — opt in to a GitHub version check at startup, at most once per UTC day. Both builds open the release page on request. Installing updates stays manual. Replacing assets under the same version does not trigger a notification.
+- **System → Check now** downloads the correct package directly. Turn on **Auto update on exit** to check for newer releases at startup and apply verified downloads after closing Still. [Update instructions](SUPPORT.md#install-or-update).
 - **System → DPI scaling** — Windows display scaling takes effect after restart. Leave this off for native pixel coordinates. The wallpaper editor uses physical monitor sizes.
 - **Opening files** — F2 → System → Single window lets Explorer reuse an existing window. A folder already in memory can be reused without another scan.
 - **Drag out** — drag a gallery thumbnail, the viewer filename, or Alt-drag the picture to copy the original file to another app. Dragging a selected thumbnail includes all selected files.

@@ -151,8 +151,15 @@ partial class Still {
             add("Wallpaper effects…",false,()=>BeginBackdrop(null,true));
             add(T(Backdrop.Effects[back.effect])+T(" (background)"),back.pixel,TogglePixel);
         }
-        add("Sky · Match desktop",skyMode=="sync",()=>SetSky("sync"));
+        add("Sky · Match desktop",skyMode=="sync"&&back.tintMode!="custom",()=>SetSky("sync"));
         add("Sky · Blue",skyMode=="blue",()=>SetSky("blue"));
+        add(Local("Sky · Custom…","Céu · Outra cor…","空 · 指定色…"),back.source=="sky"&&back.tintMode=="custom",()=>{
+            var colour=PickColour(BackTint.ToArgb()&0xffffff);
+            if(!colour.HasValue)return;
+            if(back.source!="sky")back=Backdrop.Preset("sync");
+            back.hue=colour.Value;back.tintMode="custom";skyMode="sync";
+            DropScenery();SaveBackdrop();SaveArt();if(cfg["syncsrc"]=="App background")Palette();Invalidate();
+        });
         add("Plain background",skyMode=="plain",()=>SetSky("plain"));
         menu.Closed+=delegate{if(!IsDisposed)BeginInvoke(new Action(menu.Dispose));};
         menu.Show(this,at);

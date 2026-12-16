@@ -42,32 +42,6 @@ partial class Still {
         return new Rectangle(Math.Max(area.Left,Math.Min(area.Right-w,r.Left)),Math.Max(area.Top,Math.Min(area.Bottom-h,r.Top)),w,h);
     }
     bool autoCheck,scaled,smart,checking;
-    const string releasePage="https://github.com/dnuow/still/releases/latest";
-    async void CheckRelease(bool manual){
-        if(checking||test)return;
-        checking=true;
-        try{
-            string date=DateTime.UtcNow.ToString("yyyyMMdd");
-            if(!manual){
-                if(!autoCheck||Read("update-day").Contains(date))return;
-                await Task.Delay(5000);
-                if(IsDisposed||!autoCheck)return;
-            }
-            using(var web=new WebClient()){
-                web.Headers["User-Agent"]="Still/"+Application.ProductVersion;
-                string json=await web.DownloadStringTaskAsync("https://api.github.com/repos/dnuow/still/releases/latest");
-                if(IsDisposed||(!manual&&!autoCheck))return;
-                var tag=Regex.Match(json,"\"tag_name\"\\s*:\\s*\"v?([0-9.]+)\"");
-                Version remote;
-                if(!Version.TryParse(tag.Groups[1].Value,out remote))throw new InvalidDataException();
-                Store("update-day",new[]{date});
-                if(remote>new Version(Application.ProductVersion)){
-                    if(MessageBox.Show(this,"Still "+remote+"\n"+Local("Open release page?","Abrir página da versão?","リリースページを開きますか？"),"Still",MessageBoxButtons.YesNo)==DialogResult.Yes)Process.Start(releasePage);
-                }else if(manual)MessageBox.Show(this,"Still "+remote+" · "+Local("Up to date","Atualizado","最新版です"));
-            }
-        }catch(Exception){if(manual&&!IsDisposed)MessageBox.Show(this,Local("Could not check GitHub.","Falha ao consultar o GitHub.","GitHubに接続できません。"));}
-        finally{checking=false;}
-    }
     // GDI+ can rotate JPEG coefficients directly for full, aligned MCU blocks.
     static void RotateJpeg(string source,string dest,bool left){
         using(var img=Image.FromFile(source)){
@@ -116,7 +90,7 @@ partial class Still {
         foreach(string line in lines.Skip(1)){
             var pair=line.Split('=');
             if(pair.Length!=2||!styleKeys.Contains(pair[0]))continue;
-            if(pair[0]=="custom"?ValidHex(pair[1]):Choices(pair[0]).Contains(pair[1]))next[pair[0]]=pair[1];
+            if(pair[0]=="custom"?ValidHex(pair[1]):Choices(pair[0]).Contains(pair[1])||pair[0]=="mat"&&ValidHex(pair[1]))next[pair[0]]=pair[1];
         }
         var bg=Backdrop.Parse(lines.Where(l=>l.StartsWith("bg.")).Select(l=>l.Substring(3)).ToArray());
         bg.source=back.source;bg.path=back.path;bg.folder=back.folder;bg.every=back.every;

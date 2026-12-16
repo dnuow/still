@@ -14,7 +14,9 @@ using System.Threading;
 using Timer=System.Windows.Forms.Timer;
 
 partial class Still:Form {
+    Color wallFill=Rgb(0x0d0e10);
     struct EditSnap {
+        public Color fill;
         public Rectangle crop;
         public int ratio,bright,contrast,saturation,temp,sharpen,vignette,straighten,turns;
         public bool flipX,flipY,contain,wall;
@@ -55,7 +57,7 @@ partial class Still:Form {
             crop=crop,ratio=ratio,bright=bright,contrast=contrast,saturation=saturation,temp=temp,
             sharpen=sharpen,vignette=vignette,straighten=straighten,
             turns=editTurns,flipX=editFlipX,flipY=editFlipY,widthText=widthText,
-            marks=marks.ToArray(),contain=contain,wall=wallMode,beforeWall=beforeWall,restoreWidth=restoreWidth,look=activeLook
+            marks=marks.ToArray(),fill=wallFill,contain=contain,wall=wallMode,beforeWall=beforeWall,restoreWidth=restoreWidth,look=activeLook
         };
     }
     void PushUndo(EditSnap? snap=null){
@@ -100,7 +102,7 @@ partial class Still:Form {
         crop=s.crop;ratio=s.ratio;bright=s.bright;contrast=s.contrast;saturation=s.saturation;temp=s.temp;
         sharpen=s.sharpen;vignette=s.vignette;straighten=s.straighten;
         widthText=s.widthText??"";activeLook=s.look??"";
-        contain=s.contain;wallMode=s.wall;beforeWall=s.beforeWall;restoreWidth=s.restoreWidth;
+        wallFill=s.fill;contain=s.contain;wallMode=s.wall;beforeWall=s.beforeWall;restoreWidth=s.restoreWidth;
         marks.Clear();if(s.marks!=null)marks.AddRange(s.marks);
         histKey=null;
         Invalidate();
@@ -137,7 +139,7 @@ partial class Still:Form {
         if(!editing){
             FullPixels();edit=(Bitmap)photo.Clone();editing=true;
             bright=contrast=saturation=temp=sharpen=vignette=straighten=ratio=editTurns=editTab=0;
-            contain=editFlipX=editFlipY=false;wallMonitor=-1;editTool=EditTool.Crop;activeLook="";
+            wallFill=ink;contain=editFlipX=editFlipY=false;wallMonitor=-1;editTool=EditTool.Crop;activeLook="";
             string ext=pasted||String.IsNullOrEmpty(file)?"":Path.GetExtension(file).ToLowerInvariant();
             saveJpg=ext==".jpg"||ext==".jpeg";
             marks.Clear();strokeDraft.Clear();markRect=Rectangle.Empty;undoStack.Clear();redoStack.Clear();pendingSnap=null;
@@ -248,7 +250,7 @@ partial class Still:Form {
         var dest=new Bitmap(size.Width,size.Height,PixelFormat.Format32bppPArgb);
         var r=new Rectangle(Point.Empty,size);
         using(var p=Graphics.FromImage(dest))using(var a=Tone()){
-            if(wallMode){p.Clear(ink);if(contain)r=Inside(edit,r);}
+            if(wallMode){p.Clear(contain?wallFill:ink);if(contain)r=Inside(edit,r);}
             p.InterpolationMode=InterpolationMode.HighQualityBicubic;p.PixelOffsetMode=PixelOffsetMode.Half;
             DrawStraightened(p,edit,r,crop,a);
             if(vignette>0)EditorFx.ApplyVignette(p,r,vignette);
@@ -509,7 +511,7 @@ partial class Still:Form {
         int x=Key(10,77,"Viewer",()=>LeaveEdit(true),"prev");
         x=Key(x,63,"Undo",undoStack.Count>0?(Action)UndoEdit:null,"","Undo   Ctrl+Z");
         x=Key(x,63,"Redo",redoStack.Count>0?(Action)RedoEdit:null,"","Redo   Ctrl+Y");
-        x=Key(x,64,"Reset",()=>{PushUndo();editFlipX=editFlipY=contain=false;
+        x=Key(x,64,"Reset",()=>{PushUndo();wallFill=ink;editFlipX=editFlipY=contain=false;
             editTurns=bright=contrast=saturation=temp=sharpen=vignette=straighten=ratio=0;
             marks.Clear();activeLook="";RebuildEditBitmap();ResetCrop();
             beforeWall=new Rectangle(Point.Empty,edit.Size);restoreWidth="";});
@@ -521,7 +523,7 @@ partial class Still:Form {
             var s=DesktopSize;double z=Math.Min((double)stage.Width/s.Width,(double)stage.Height/s.Height);
             int w=(int)(s.Width*z),h=(int)(s.Height*z);
             stage=new Rectangle(stage.X+(stage.Width-w)/2,stage.Y+(stage.Height-h)/2,w,h);
-            Edge(stage,accent);
+            Box(stage,wallFill);Edge(stage,accent);
         }
         page=Inside(edit,stage);
         g.InterpolationMode=dragging||adjusting!=null?InterpolationMode.Bilinear:InterpolationMode.HighQualityBilinear;
@@ -570,7 +572,16 @@ partial class Still:Form {
             Section(wallMode?"01   WALLPAPER":"01   CROP  /  RESIZE",x,111,227);
             if(wallMode){
                 Button(new Rectangle(x,136,112,26),"Fill",()=>{PushUndo();contain=false;ResetCrop();},!contain);
-                Button(new Rectangle(x+115,136,112,26),"Fit",()=>{PushUndo();contain=true;ResetCrop();},contain);
+                Button(new Rectangle(x+115,136,contain?83:112,26),"Fit",()=>{PushUndo();contain=true;ResetCrop();},contain);
+                if(contain){
+                    var fillKey=new Rectangle(x+201,136,26,26);
+                    Button(fillKey,"",()=>{
+                        var c=PickColour(wallFill.ToArgb()&0xffffff);
+                        if(c.HasValue){PushUndo();wallFill=Rgb(c.Value);Invalidate();}
+                    },false,Local("Margin colour","Cor da margem","余白の色"));
+                    Box(Rectangle.Inflate(fillKey,-5,-5),wallFill);
+                    Edge(Rectangle.Inflate(fillKey,-5,-5),Color.Black);
+                }
                 Label("Apply to",new Rectangle(x,167,108,20),muted);
                 int displays=Screen.AllScreens.Length;
                 if(displays>1&&wallTarget!=1){

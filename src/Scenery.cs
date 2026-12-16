@@ -69,7 +69,7 @@ partial class Still {
     Timer backTimer;
     static readonly Random shuffle=new Random();
     bool LogoOnly {get{return artSource=="-"||(artSource==""&&stockDesktop);}}
-    Color SkyColour {get{return skyMode=="blue"||(stockDesktop&&On("sync"))?Rgb(0x82bfff):signal;}}
+    Color SkyColour {get{return back.source=="sky"&&back.tintMode=="custom"?Rgb(back.hue):skyMode=="blue"||(stockDesktop&&On("sync"))?Rgb(0x82bfff):signal;}}
     Rectangle BackBounds {get{return new Rectangle(0,32,W,H-71);}}
 
     static bool WindowsDefault(string path){
@@ -374,6 +374,16 @@ partial class Still {
         string chosen=FolderPicker.Show(this,T("Choose a folder to shuffle through"),back.folder);
         if(!String.IsNullOrEmpty(chosen))PickBackdropPath(chosen);
     }
+    void PickSolid(){
+        var c=PickColour(back.colour);
+        if(!c.HasValue)return;
+        back.colour=back.hue=c.Value;back.source="colour";back.tintMode="custom";Invalidate();
+    }
+    void PickTint(){
+        if(back.source=="colour"){PickSolid();return;}
+        var c=PickColour(BackTint.ToArgb()&0xffffff);
+        if(c.HasValue){back.hue=c.Value;back.tintMode="custom";Invalidate();}
+    }
     void StartBackDrag(){
         if(ProceduralBack)return;
         var anchor=mouse;int ox=back.x,oy=back.y;
@@ -431,7 +441,7 @@ partial class Still {
         Section("SOURCE",u,y,322);y+=22;barY=y;
         Key(u,106,"Sky",()=>back.source="sky","","Painted sky",back.source=="sky");
         Key(u+108,106,"Desktop",()=>{back.source="desktop";back.tintMode="none";},"desk","Windows wallpaper",back.source=="desktop");
-        Key(u+216,106,"Colour…",()=>{var c=PickColour(back.colour);if(c!=null){back.colour=c.Value;back.source="colour";back.tintMode="custom";}},"","Solid colour",back.source=="colour");
+        Key(u+216,106,"Colour…",PickSolid,"","Solid colour",back.source=="colour");
         y+=29;barY=y;
         Key(u,106,"Picture…",ChooseBackPicture,"open","One picture",back.source=="picture");
         Key(u+108,106,"Folder…",ChooseBackFolder,"grid","Shuffle a folder",back.source=="folder");
@@ -448,7 +458,7 @@ partial class Still {
             back.source=="colour"?"#"+back.colour.ToString("X6"):back.source=="gradient"?"Accent studio gradient":back.source=="grid"?"Drafting grid":back.source=="dots"?"Dot matrix":
             back.source=="faves"?(String.IsNullOrEmpty(back.path)?"Favourites":Path.GetFileName(back.path)):
             back.source=="folder"?Path.GetFileName(back.folder.TrimEnd('\\'))+"   ·   "+Path.GetFileName(back.path):Path.GetFileName(back.path);
-        if(back.source=="colour")Box(new Rectangle(name.Right-20,name.Y+5,14,14),Rgb(back.colour));
+        if(back.source=="colour"){Box(new Rectangle(name.Right-20,name.Y+5,14,14),Rgb(back.colour));Hot(name,PickSolid,"Solid colour");}
         Label(what,new Rectangle(u+8,y,nameW-26,24),muted,small);
         if(shuffleMode){
             barY=y-1;
@@ -463,9 +473,9 @@ partial class Still {
         Section("TINT",u,y,322);y+=22;barY=y;
         Key(u,79,"Desktop",()=>back.tintMode="sync","","Follow the wallpaper accent",back.tintMode=="sync");
         Key(u+81,79,"Blue",()=>back.tintMode="blue","","",back.tintMode=="blue");
-        Key(u+162,79,"Custom…",()=>{var c=PickColour(back.hue);if(c!=null){back.hue=c.Value;back.tintMode="custom";}},"","",back.tintMode=="custom");
+        Key(u+162,79,"Custom…",PickTint,"","",back.tintMode=="custom");
         Key(u+243,79,"None",()=>back.tintMode="none","","Original colours",back.tintMode=="none");
-        if(back.tintMode=="custom")Box(new Rectangle(u+162+66,y+10,7,7),Rgb(back.hue));
+        if(back.tintMode=="custom")Box(new Rectangle(u+162+66,y+10,7,7),Rgb(back.source=="colour"?back.colour:back.hue));
         y+=30;
         if(back.tintMode!="none"&&back.source!="colour"){BackSlider(u,y,"Strength",back.tint,0,100,100,"%",v=>back.tint=v);}
         else{

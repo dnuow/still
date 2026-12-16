@@ -36,7 +36,7 @@ partial class Still {
     string Mapped(string mode,string code){string v;return bindings.TryGetValue(mode+"/"+code,out v)?v:code;}
     void ReadWorkflow(){
         var lines=Read("workflow.ini");
-        autoCheck=lines.Contains("updates");scaled=lines.Contains("scale");smart=lines.Contains("smart");
+        autoCheck=lines.Contains("updates");autoInstall=autoCheck&&lines.Contains("install");scaled=lines.Contains("scale");smart=lines.Contains("smart");
         foreach(var line in lines){
             var p=line.Split('=');
             if(p.Length!=2)continue;
@@ -48,7 +48,7 @@ partial class Still {
     }
     void SaveWorkflow(){
         var lines=bindings.Select(k=>k.Key+"="+k.Value).ToList();
-        if(autoCheck)lines.Add("updates");if(scaled)lines.Add("scale");if(smart)lines.Add("smart");
+        if(autoCheck)lines.Add("updates");if(autoCheck&&autoInstall)lines.Add("install");if(scaled)lines.Add("scale");if(smart)lines.Add("smart");
         lines.Add("hidden="+String.Join(" ",hiddenTools.Where(s=>s.Length>0)));
         for(int i=0;i<3;i++)lines.Add("bar"+i+"="+String.Join(" ",order[i]));
         Store("workflow.ini",lines);
@@ -144,17 +144,22 @@ partial class Still {
         oldBindings=new Dictionary<string,string>(bindings);
         oldOrder=order.Select(row=>row.ToArray()).ToArray();
         oldHidden=new HashSet<string>(hiddenTools);
-        oldAuto=autoCheck;oldScale=scaled;oldSmart=smart;
+        oldInstall=autoInstall;oldAuto=autoCheck;oldScale=scaled;oldSmart=smart;
         oldBackdrop=back;
     }
     void FinishPreferences(bool keep){
         if(keep){
             SaveWorkflow();
+            if(!autoInstall&&!manualInstall)DiscardPending();
+            if(autoCheck&&(!oldAuto||autoInstall&&!oldInstall)&&!test){
+                Store("update-day",new string[0]);
+                CheckRelease(false);
+            }
             if(back!=oldBackdrop)SaveBackdrop();
         }else{
             bindings.Clear();foreach(var pair in oldBindings)bindings.Add(pair.Key,pair.Value);
             order=oldOrder;hiddenTools=oldHidden;
-            autoCheck=oldAuto;scaled=oldScale;smart=oldSmart;
+            autoInstall=oldInstall;autoCheck=oldAuto;scaled=oldScale;smart=oldSmart;
             if(back!=oldBackdrop){back=oldBackdrop;DropScenery();}
         }
         oldBindings=null;oldOrder=null;oldHidden=null;oldBackdrop=null;

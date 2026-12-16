@@ -97,8 +97,41 @@ partial class Still {
             Assert(actual==new Size(2,2)&&c.R==0xf0&&c.G==0x90&&c.B==0x10,"TGA decode");
         }
     }
+    static void TestDownload(){
+        using(var client=ReleaseClient()){
+            string json=client.DownloadString(LatestUrl);
+            foreach(bool zip in new[]{false,true}){
+                var pkg=Package.Parse(json,zip);
+                byte[] bytes=client.DownloadData(pkg.url);
+                using(var stream=new MemoryStream(bytes)){
+                    pkg.Verify(stream);
+                    if(zip){
+                        var root=Directory.CreateDirectory("portable-test").FullName;
+                        var marker=Path.Combine(Directory.CreateDirectory(Path.Combine(root,"Data")).FullName,"still.ini");
+                        File.WriteAllText(marker,"keep");
+                        File.WriteAllText(Path.Combine(root,"Still.exe"),"previous");
+                        var blocked=Path.Combine(root,"Still.ico");
+                        using(var handle=new FileStream(blocked,FileMode.Create,FileAccess.Write,FileShare.None)){
+                            bool rolledBack=false;
+                            try{ReplacePortable(stream,root);}catch(IOException){rolledBack=true;}
+                            Assert(rolledBack&&!File.Exists(Path.Combine(root,"libwebpdecoder.dll"))&&File.ReadAllText(Path.Combine(root,"Still.exe"))=="previous","Rollback");
+                        }
+                        stream.Position=0;
+                        ReplacePortable(stream,root);
+                        Assert(File.ReadAllText(marker)=="keep"&&new FileInfo(Path.Combine(root,"Still.exe")).Length>10000,"Portable upgrade");
+                    }
+                    bytes[0]^=1;stream.Position=0;
+                    bool rejected=false;
+                    try{pkg.Verify(stream);}catch(InvalidDataException){rejected=true;}
+                    Assert(rejected,"Tampered file accepted");
+                }
+                Log("Verified "+pkg.name+" "+pkg.version+" and rejected modified bytes");
+            }
+        }
+    }
     static int Check(string[] args){
         try{
+            if(args.Contains("--check-download")){TestDownload();return 0;}
             saveShots=args.Contains("--shots");
             var cleanArgs=args.Where(a=>a!="--shots"&&a!="--stress").ToArray();
             StorageChecks();
@@ -132,6 +165,27 @@ partial class Still {
         await Task.Delay(1350);p.Refresh();
         Log("Working set "+p.WorkingSet64+" bytes. Private "+p.PrivateMemorySize64+" bytes. Idle CPU ms "+(p.TotalProcessorTime-cpu).TotalMilliseconds);
         Assert(photo.Width>1&&picture.Height>10,"Load");
+        var savedSize=Size;
+        var stripMode=cfg["strip"];cfg["strip"]="Off";
+        hint=new ToolTip();hint.SetToolTip(this,"Image info");
+        gpuView=new GpuCanvas{OnRender=PaintGpu};
+        Controls.Add(gpuView);
+        ResizeFrame(true);
+        Assert(!UseGpu&&String.IsNullOrEmpty(hint.GetToolTip(this)),"Resize clears the old tooltip");
+        foreach(int height in new[]{710,687,804,601,722,540,672}){
+            Size=new Size(1108,height);
+            using(var frame=new Bitmap(W,H))using(var canvas=Graphics.FromImage(frame)){
+                OnPaint(new PaintEventArgs(canvas,ClientRectangle));
+                Assert(!gpuView.Visible&&screen.Top==top&&screen.Bottom==H-bottom,"Resize layout");
+                Assert(hits.Any(h=>h.tip=="Close")&&hits.Any(h=>h.rect.Y>H-bottom),"Resize controls");
+                Assert(frame.GetPixel(5,10).A==255&&frame.GetPixel(5,H-15).A==255,"Opaque bars");
+            }
+        }
+        Size=savedSize;cfg["strip"]=stripMode;
+        ResizeFrame(false);
+        Assert(!liveResize,"Exit native size loop");
+        gpuView.Dispose();gpuView=null;
+        Log("Interactive resize and tooltip reset OK");
         cfg["strip"]="Off";Shot("Photo");Options();Shot("Options");EndOptions(false);cfg["strip"]="Top";
         cfg["step"]="25";SaveConfig();cfg["step"]="20";ReadConfig();Assert(Number("step")==25,"Save settings");
         FullPixels();Assert(photo.Size==native,"Original dimensions");InspectTest();
@@ -156,7 +210,13 @@ partial class Still {
             Assert(result.Width==960&&result.Height==540,"Resize");Write(result,"result.png");
             bool rejected=false;try{Write(result,"result.png");}catch(IOException){rejected=true;}Assert(rejected,"Overwrite");
         }
-        Editor(true);wallTarget=1;Shot("Wallpaper");SaveCopy();Assert(notice=="Lock screen applied","Lock screen target");wallTarget=0;using(var wallOutput=Output())Assert(wallOutput.Size==DesktopSize,"Wallpaper dimensions");LeaveEdit(true);
+        Editor(true);PushUndo();contain=true;wallFill=Rgb(0x537ac1);ResetCrop();Shot("FitColour");
+        using(var fitOutput=Output()){
+            var inner=Inside(edit,new Rectangle(Point.Empty,fitOutput.Size));
+            if(inner.X>1||inner.Y>1)Assert(fitOutput.GetPixel(0,0).ToArgb()==wallFill.ToArgb(),"Wallpaper margins");
+        }
+        UndoEdit();Assert(!contain&&wallFill==ink,"Margin colour undo");
+        wallTarget=1;Shot("Wallpaper");SaveCopy();Assert(notice=="Lock screen applied","Lock screen target");wallTarget=0;using(var wallOutput=Output())Assert(wallOutput.Size==DesktopSize,"Wallpaper dimensions");LeaveEdit(true);
         Compare();Rotate(false);Shot("Comparison");Assert(photo.Width==reference.Height,"Comparison");Compare();Rotate(true);
         using(var thumb=Raster(photo,140)){
             for(int i=2;i<=1000;i++)Write(thumb,@"Set\Field "+i+".jpg");
@@ -370,7 +430,7 @@ partial class Still {
         Size=MinimumSize;Options();
         for(tab=0;tab<6;tab++)Shot("Settings"+tab);
         using(var picker=new ColourPicker(this,Rgb(0xbdc59b)))picker.Exercise();
-        tab=5;OpenSupport();Shot("Support");
+        tab=5;autoCheck=autoInstall=true;Shot("UpdateOptions");OpenSupport();Shot("Support");
         Assert(DiagnosticsText().Contains(Application.ProductVersion)&&!DiagnosticsText().Contains(home),"Support metadata");
         KeyAction(new KeyEventArgs(Keys.Escape));Assert(settings&&!about,"About returns to settings");
         LogCrash(Environment.CurrentDirectory,new IOException("PRIVATE_FILE_NAME.png"));
@@ -384,8 +444,14 @@ partial class Still {
         AssignShortcut("F9");MoveTool(0,1);SetTool(firstTool,!wasVisible);smart=!smart;
         Assert(order[0][1]==firstTool&&Assigned(scopeActions[0])=="F9","Settings preview");
         EndOptions(false);
+        Assert(!autoInstall&&!autoCheck,"Cancel update preferences");
         Assert(order[0][0]==firstTool&&ToolVisible(firstTool)==wasVisible&&smart==wasSmart&&Assigned(scopeActions[0])==prior,"Cancel across tabs");
-        Options();smart=!wasSmart;MoveTool(0,1);EndOptions(true);
+        Options();autoCheck=autoInstall=true;smart=!wasSmart;MoveTool(0,1);EndOptions(true);
+        autoCheck=autoInstall=false;ReadWorkflow();
+        Assert(autoInstall&&autoCheck,"Automatic updates saved");
+        pendingUpdate=new Package();manualInstall=false;
+        Options();autoInstall=autoCheck=false;EndOptions(true);
+        Assert(pendingUpdate==null,"Opting out cancels background update");
         ReadWorkflow();Assert(smart!=wasSmart&&order[0][1]==firstTool,"Save preferences across tabs");
         Options();smart=wasSmart;MoveTool(1,-1);EndOptions(true);
         Size=originalSize;tab=originalTab;
@@ -400,9 +466,12 @@ partial class Still {
         using(var a=new Bitmap("aligned.jpg"))using(var b=new Bitmap("back.jpg"))
             for(int y=0;y<a.Height;y++)for(int x=0;x<a.Width;x++)Assert(a.GetPixel(x,y)==b.GetPixel(x,y),"JPEG round trip");
         Log("JPEG rotation round trip exact");
-        var preset=ThemeLines();
+        string oldMat=cfg["mat"];cfg["mat"]="#5273AB";
+        var preset=ThemeLines();cfg["mat"]=oldMat;
         Assert(!preset.Any(x=>x.Contains("path=")||x.Contains("folder=")),"Preset path leak");
         string face=cfg["font"];cfg["font"]="Arial";ImportTheme(preset);Assert(cfg["font"]==face,"Theme restore");
+        Assert(SurroundColour.ToArgb()==Rgb(0x5273ab).ToArgb(),"Custom surround preset");
+        cfg["mat"]=oldMat;
         bindings["Viewer/F8"]="F";SaveWorkflow();bindings.Clear();ReadWorkflow();Assert(Mapped("Viewer","F8")=="F","Shortcut restore");bindings.Clear();
         foreach(var m in modes)foreach(var a in Actions(m))if(!gestures.Contains(a))Assert(Chord(ParseKey(a))==a,"Invalid key "+a);
         var damaged=new System.Collections.Generic.List<string>();

@@ -43,7 +43,32 @@ partial class Still:Form {
             return cp;
         }
     }
+    bool liveResize;
+    void ClearHoverHint(){
+        if(hint==null||String.IsNullOrEmpty(hint.GetToolTip(this)))return;
+        hint.Hide(this);
+        hint.SetToolTip(this,"");
+    }
+    void ResizeFrame(bool sizingWindow){
+        if(liveResize==sizingWindow)return;
+        liveResize=sizingWindow;
+        ClearHoverHint();
+        // Present chrome and picture in one buffered frame while the native size
+        // loop owns the window. Resume Direct2D once the final bounds settle.
+        if(photo!=null&&!gallery&&!editing&&!IsDisposed){
+            if(liveResize&&gpuView!=null)gpuView.Visible=false;
+            Invalidate();
+            if(IsHandleCreated&&!Disposing)Update();
+        }
+    }
     protected override void WndProc(ref Message m){
+        if(m.Msg==0xA0||m.Msg==0xA1||m.Msg==0x231)ClearHoverHint(); // Nonclient hover, press or move loop
+        if(m.Msg==0x214)ResizeFrame(true); // WM_SIZING
+        if(m.Msg==0x232){ // WM_EXITSIZEMOVE
+            base.WndProc(ref m);
+            ResizeFrame(false);
+            return;
+        }
         if(!test){
             if(m.Msg==0x7e&&IsHandleCreated&&!Disposing)BeginInvoke(new Action(()=>{
                 if(IsDisposed)return;
@@ -145,6 +170,7 @@ partial class Still:Form {
     protected override void OnMouseUp(MouseEventArgs e){if(dragFiles!=null){var click=pendingClick;pendingClick=null;dragFiles=null;Capture=false;if(click!=null)Safe(click);Invalidate();return;}if(artPressed){FinishArt(e.Location);return;}Capture=false;ReleaseDrag();}
     protected override void OnMouseLeave(EventArgs e){
         base.OnMouseLeave(e);
+        ClearHoverHint();
         if(!Capture){
             var old=Over(mouse);mouse=new Point(-1,-1);
             if(old!=null)HoverDamage(old);

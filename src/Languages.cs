@@ -361,7 +361,7 @@ partial class Still {
             {"Typeface used for labels, menus, and buttons across Still.", "Fonte dos textos, menus e botões do Still.", "ラベル、メニュー、ボタンに使うフォントです。"},
             {"Subtly tint the graphite plates and button surfaces with the active accent colour.", "Aplica um toque de cor aos painéis e botões.", "パネルとボタンにアクセント色を薄く重ねます。"},
             {"Use slimmer top and bottom toolbars in the viewer for more image space.", "Barras menores deixam mais espaço para a imagem.", "上下のバーを細くして画像の表示領域を広げます。"},
-            {"Background behind images: soft Image glow, matte Graphite, or pure Black.", "Escolha entre brilho da imagem, grafite ou preto.", "背景を画像の光彩、グラファイト、黒から選びます。"},
+            {"Choose Image glow, Graphite, Black or a custom surround colour.", "Escolha brilho, grafite, preto ou uma cor personalizada.", "背景を光彩、グラファイト、黒、指定色から選びます。"},
             {"Brightness of the blurred Image glow backdrop around smaller pictures.", "Ajusta o brilho difuso ao redor da imagem.", "画像周囲の光彩の明るさを調整します。"},
             {"Use crisp nearest-neighbour pixels when zoomed in past 100%, with a pixel grid at 800%+.", "Preserva pixels acima de 100% e mostra a grade a partir de 800%.", "100%を超えるとピクセルを鮮明にし、800%以上でグリッドを表示します。"},
             {"Scale small pictures up to fill the window (Fit) or keep them at 1:1 (Actual size).", "Amplia imagens pequenas ou mantém o tamanho original.", "小さい画像を拡大するか、原寸で表示します。"},

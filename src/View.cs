@@ -62,15 +62,15 @@ partial class Still:Form {
     void DrawPhoto(){
         if(!g.IsVisible(screen))return;
         var saved=g.Save();g.SetClip(screen,System.Drawing.Drawing2D.CombineMode.Intersect);
-        Box(screen,cfg["mat"]=="Graphite"?Rgb(0x27282c):Color.Black);
+        Box(screen,SurroundColour);
         if(cfg["mat"]=="Image glow"&&!picture.Contains(screen)){
             if(glow==null)glow=Raster(photo,12);
-            g.InterpolationMode=InterpolationMode.HighQualityBilinear;
+            g.InterpolationMode=liveResize?InterpolationMode.Bilinear:InterpolationMode.HighQualityBilinear;
             g.DrawImage(glow,screen);
             Box(screen,Color.FromArgb(255-Number("glow")*255/100,7,9,13));
         }
         g.PixelOffsetMode=PixelOffsetMode.Half;
-        g.InterpolationMode=scale>=1&&On("sharp")?InterpolationMode.NearestNeighbor:scale<1&&!dragging?InterpolationMode.HighQualityBilinear:InterpolationMode.Bilinear;
+        g.InterpolationMode=scale>=1&&On("sharp")?InterpolationMode.NearestNeighbor:scale<1&&!dragging&&!liveResize?InterpolationMode.HighQualityBilinear:InterpolationMode.Bilinear;
         g.DrawImage(photo,picture);
         if(scale>=8&&On("sharp")&&reference==null){
             g.PixelOffsetMode=PixelOffsetMode.Default;

@@ -1,6 +1,6 @@
 # Still support
 
-Start with **F2 → System → About Still**. The build ID next to the version distinguishes different downloads of 2.4.5. **Copy diagnostics** copies just the rows you can see. **Report bug** opens a [GitHub form](https://github.com/dnuow/still/issues/new?template=bug_report.yml). Review anything you paste before submitting a public issue.
+Start with **F2 → System → About Still**. The build ID next to the version distinguishes builds with the same version number. **Copy diagnostics** copies just the rows you can see. **Report bug** opens a [GitHub form](https://github.com/dnuow/still/issues/new?template=bug_report.yml). Review anything you paste before submitting a public issue.
 
 ## Install or update
 
@@ -8,7 +8,11 @@ Use [the latest Windows x64 release](https://github.com/dnuow/still/releases/lat
 
 - **Installer** — run Still-Setup-x64.exe again for the same Windows account. Preferences live in `%LOCALAPPDATA%\Still`.
 - **Portable** — extract the entire ZIP into a writable folder. Keep `portable.txt` beside Still.exe. For an update, back up the existing `Data` folder, replace the program files and keep Data in place.
-- **Update checks** — F2 → System → Check now checks for a higher version. To pick up a refreshed build with the same version number, download it manually.
+- **Coming from 2.4.5 or earlier?** Download [the latest release](https://github.com/dnuow/still/releases/latest) once in your browser. If the older checker fails to connect, use that link directly.
+- **In-app downloads** — from 2.4.6, press F2 → System → Check now. Still selects the installer or portable ZIP for your edition. Confirm a new version to download and apply it on exit. If up to date, you can save a copy of the current package.
+- **Automatic updates** — enable Auto update on exit and choose Save. This also enables daily startup checks. Still downloads newer releases from GitHub, checks the file against the SHA-256 digest from GitHub, then verifies it again on exit. Close all Still windows and give the installer time to finish before reopening. Portable upgrades replace only shipped files and keep Data.
+- **Cancel** — use the progress button while downloading or click Ready on exit to discard a queued update. Turning off Auto update on exit and saving also cancels an automatically queued update. Daily update check by itself asks before downloading.
+- **Trouble updating?** Check your connection and folder write access. If the check fails or the update is interrupted, use Check now to retry. The manual downloads above remain available.
 - **Missing Open with entry** — rerun the current installer, then use F2 → System → Set as default app. Portable copies skip Windows registration. A file association alone cannot supply a missing decoder.
 
 ## When an image will not open

@@ -38,7 +38,7 @@ partial class Still:Form {
         foreach(string s in Read("still.ini")){
             var p=s.Split('=');if(p.Length!=2||!cfg.ContainsKey(p[0]))continue;
             var a=Choices(p[0]);int n;
-            if(p[0]=="custom"?ValidHex(p[1]):p[0]=="tiles"?Int32.TryParse(p[1],out n)&&n>=112&&n<=304:a.Contains(p[1]))cfg[p[0]]=p[1];
+            if(p[0]=="custom"?ValidHex(p[1]):p[0]=="tiles"?Int32.TryParse(p[1],out n)&&n>=112&&n<=304:(a.Contains(p[1])||p[0]=="mat"&&ValidHex(p[1])))cfg[p[0]]=p[1];
         }
         if(!store.Exists("still.ini")){
             var old=Read("view.ini");
@@ -59,6 +59,12 @@ partial class Still:Form {
         slide.Interval=Number("delay")*1000;
         if(lastThumbQ!=cfg["thumbq"]){lastThumbQ=cfg["thumbq"];ClearThumbs();tileVersion++;}
         RedrawArt();Invalidate();
+    }
+    Color SurroundColour{
+        get{
+            string mat=cfg["mat"];
+            return ValidHex(mat)?Rgb(Convert.ToInt32(mat.Substring(1),16)):mat=="Graphite"?Rgb(0x27282c):Color.Black;
+        }
     }
     void Cycle(string k){
         if(k=="custom"){
@@ -101,14 +107,19 @@ partial class Still:Form {
     }
     void ChooseSetting(string key,Rectangle bounds){
         string[] values=key=="tiles"?new[]{"112","144","176","208","240","272","304"}:Choices(key);
+        if(key=="mat")values=values.Concat(new[]{"Custom…"}).ToArray();
         if(values.Length<=2){Cycle(key);return;}
         var menu=ChoiceMenu();
         foreach(string val in values){
             string choice=val;
             var item=new ToolStripMenuItem(T(choice));
-            StyleChoice(item,choice==cfg[key]);
+            StyleChoice(item,choice==cfg[key]||(key=="mat"&&choice=="Custom…"&&ValidHex(cfg[key])));
             item.Click+=delegate{
-                if(key=="tiles")ResizeTiles(Int32.Parse(choice)-Number(key));
+                if(key=="mat"&&choice=="Custom…"){
+                    var picked=PickColour(SurroundColour.ToArgb()&0xffffff);
+                    if(picked.HasValue){cfg[key]="#"+picked.Value.ToString("X6");Invalidate();}
+                }
+                else if(key=="tiles")ResizeTiles(Int32.Parse(choice)-Number(key));
                 else{cfg[key]=choice;Apply();}
             };
             menu.Items.Add(item);
@@ -125,7 +136,7 @@ partial class Still:Form {
         {"font","Typeface used for labels, menus, and buttons across Still."},
         {"tint","Subtly tint the graphite plates and button surfaces with the active accent colour."},
         {"compact","Use slimmer top and bottom toolbars in the viewer for more image space."},
-        {"mat","Background behind images: soft Image glow, matte Graphite, or pure Black."},
+        {"mat","Choose Image glow, Graphite, Black or a custom surround colour."},
         {"glow","Brightness of the blurred Image glow backdrop around smaller pictures."},
         {"sharp","Use crisp nearest-neighbour pixels when zoomed in past 100%, with a pixel grid at 800%+."},
         {"shrink","Scale small pictures up to fill the window (Fit) or keep them at 1:1 (Actual size)."},
@@ -185,6 +196,7 @@ partial class Still:Form {
         if(about){DrawSupport(x+15);return;}
         int changed=cfg.Count(pair=>snapshot[pair.Key]!=pair.Value);
         if(autoCheck!=oldAuto)changed++;
+        if(autoInstall!=oldInstall)changed++;
         if(scaled!=oldScale)changed++;
         if(smart!=oldSmart)changed++;
         if(!hiddenTools.SetEquals(oldHidden))changed++;
@@ -240,7 +252,7 @@ partial class Still:Form {
                 Button(new Rectangle(r.X+90,y,87,27),l1,()=>{if(cfg[k]!=c1){cfg[k]=c1;Apply();if(k=="syncsrc")Palette();}},v==c1,c1);
             }else{
                 Button(r,v,()=>ChooseSetting(k,r),false,a[1]);
-                if(k=="custom"){var sw=new Rectangle(r.X+8,y+6,15,15);Box(sw,Rgb(Convert.ToInt32(v.Substring(1),16)));Edge(sw,ink);}
+                if(k=="custom"||k=="mat"&&ValidHex(v)){var sw=new Rectangle(r.X+8,y+6,15,15);Box(sw,Rgb(Convert.ToInt32(v.Substring(1),16)));Edge(sw,ink);}
                 else if(a.Length>4||k=="tiles")Glyph("next",r.Right-22,y+5,signal);
             }
             y+=step;
@@ -255,13 +267,14 @@ partial class Still:Form {
             int u=x+15;
             SystemRow(u,y,Local("Adaptive JPEG quality","JPEG adaptável","JPEG画質の自動調整"),smart,v=>smart=v);y+=step;
             SystemRow(u,y,Local("DPI scaling (restart)","Escala DPI (reinicie)","DPI倍率（要再起動）"),scaled,v=>scaled=v);y+=step;
-            SystemRow(u,y,Local("Daily update check","Verificar atualizações","毎日更新を確認"),autoCheck,v=>autoCheck=v);y+=step;
-            Button(new Rectangle(x+160,y,177,27),Local("Check now","Verificar agora","今すぐ確認"),()=>CheckRelease(true));y+=step;
+            SystemRow(u,y,Local("Daily update check","Verificar atualizações","毎日更新を確認"),autoCheck,v=>{autoCheck=v;if(!v)autoInstall=false;});y+=step;
+            SystemRow(u,y,Local("Auto update on exit","Atualizar ao sair","終了時に自動更新"),autoInstall,v=>{autoInstall=v;if(v)autoCheck=true;});y+=step;
+            Button(new Rectangle(x+160,y,177,27),UpdateLabel(),UpdateClick);y+=step;
             Button(new Rectangle(u,y,141,27),Local("About Still","Sobre o Still","Still について"),OpenSupport);
             Button(new Rectangle(x+160,y,177,27),"Set as default app…",()=>Process.Start("ms-settings:defaultapps"));
         }
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;
-        Key(x+10,110,Local("Reset all","Restaurar tudo","全てリセット"),()=>{Defaults();autoCheck=scaled=smart=false;hiddenTools.Clear();order=defaults.Select(s=>s.Split(' ')).ToArray();bindings.Clear();Apply();Palette();});
+        Key(x+10,110,Local("Reset all","Restaurar tudo","全てリセット"),()=>{Defaults();autoInstall=autoCheck=scaled=smart=false;hiddenTools.Clear();order=defaults.Select(s=>s.Split(' ')).ToArray();bindings.Clear();Apply();Palette();});
         Key(W-176,81,"Cancel",()=>EndOptions(false));Primary(new Rectangle(W-92,barY,81,27),"Save",()=>EndOptions(true));
         if(hoverTip!=null){
             int cw=Math.Min(264,x-24);

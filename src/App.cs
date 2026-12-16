@@ -120,7 +120,7 @@ partial class Still:Form {
 #if TEST
         return Check(args);
 #else
-        using(var s=new Still(args,false))Application.Run(s);
+        using(var s=new Still(args,false)){Application.Run(s);s.ApplyPending();}
         return 0;
 #endif
     }

@@ -276,13 +276,13 @@ partial class Still:Form {
     }
     bool UseGpu{
         get{
-            return gpuView!=null&&gpuView.Active&&On("gpu")&&photo!=null&&!gallery&&!editing&&!settings&&!guide&&!backgroundOpen
+            return !liveResize&&gpuView!=null&&gpuView.Active&&On("gpu")&&photo!=null&&!gallery&&!editing&&!settings&&!guide&&!backgroundOpen
                 &&reference==null&&!showInfo&&!inspect&&notice.Length==0&&!(scale>=8&&On("sharp"));
         }
     }
     void PaintGpu(GpuCanvas gpu){
         if(photo==null||!UseGpu)return;
-        Color bg=cfg["mat"]=="Graphite"?Rgb(0x27282c):Color.Black;
+        Color bg=SurroundColour;
         Bitmap useGlow=null;
         if(cfg["mat"]=="Image glow"&&!picture.Contains(screen)){
             if(glow==null)glow=Raster(photo,12);
