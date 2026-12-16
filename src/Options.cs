@@ -78,6 +78,7 @@ partial class Still:Form {
         DoubleBuffered=true;StopSlide();BeginPreferences();snapshot=new Dictionary<string,string>(cfg);settings=true;Invalidate();
     }
     void EndOptions(bool keep){
+        about=false;supportInfo=null;
         if(!keep)cfg=snapshot;
         settings=false;FinishPreferences(keep);ReleaseStartBuffer();Apply();if(keep){SaveConfig();if(!test&&On("single"))StartPipeServer();}UpdateIcon();Palette();
     }
@@ -181,6 +182,7 @@ partial class Still:Form {
         var frame=new Rectangle(x,32,352,H-32);
         Box(frame,Rgb(0x232528));Edge(frame,ink);
         Plate(new Rectangle(x,33,352,40));Label("Customise",new Rectangle(x+15,33,204,40),light,heading);
+        if(about){DrawSupport(x+15);return;}
         int changed=cfg.Count(pair=>snapshot[pair.Key]!=pair.Value);
         if(autoCheck!=oldAuto)changed++;
         if(scaled!=oldScale)changed++;
@@ -255,6 +257,7 @@ partial class Still:Form {
             SystemRow(u,y,Local("DPI scaling (restart)","Escala DPI (reinicie)","DPI倍率（要再起動）"),scaled,v=>scaled=v);y+=step;
             SystemRow(u,y,Local("Daily update check","Verificar atualizações","毎日更新を確認"),autoCheck,v=>autoCheck=v);y+=step;
             Button(new Rectangle(x+160,y,177,27),Local("Check now","Verificar agora","今すぐ確認"),()=>CheckRelease(true));y+=step;
+            Button(new Rectangle(u,y,141,27),Local("About Still","Sobre o Still","Still について"),OpenSupport);
             Button(new Rectangle(x+160,y,177,27),"Set as default app…",()=>Process.Start("ms-settings:defaultapps"));
         }
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;

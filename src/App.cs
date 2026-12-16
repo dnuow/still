@@ -103,6 +103,15 @@ partial class Still:Form {
     }
     [STAThread]static int Main(string[] args){
 #if !TEST
+        AppDomain.CurrentDomain.UnhandledException+=delegate(object sender,UnhandledExceptionEventArgs e){
+            LogCrash(home,e.ExceptionObject as Exception);
+        };
+        Application.ThreadException+=delegate(object sender,ThreadExceptionEventArgs e){
+            LogCrash(home,e.Exception);
+            using(var dialog=new ThreadExceptionDialog(e.Exception)){
+                if(dialog.ShowDialog()==DialogResult.Abort)Application.Exit();
+            }
+        };
         if(SingleWindowEnabled()&&TryForwardInstance(args))return 0;
 #endif
         DisplayMode();

@@ -345,6 +345,12 @@ partial class Still {
         var originalSize=Size;var originalTab=tab;
         Size=MinimumSize;Options();
         for(tab=0;tab<6;tab++)Shot("Settings"+tab);
+        tab=5;OpenSupport();Shot("Support");
+        Assert(DiagnosticsText().Contains(Application.ProductVersion)&&!DiagnosticsText().Contains(home),"Support metadata");
+        KeyAction(new KeyEventArgs(Keys.Escape));Assert(settings&&!about,"About returns to settings");
+        LogCrash(Environment.CurrentDirectory,new IOException("PRIVATE_FILE_NAME.png"));
+        string report=File.ReadAllText(Path.Combine("Diagnostics","crash.log"));
+        Assert(report.Contains("IOException")&&!report.Contains("PRIVATE_FILE_NAME")&&!report.Contains(home),"Private crash log");
         Assert(204+ActionCount*26<H-123,"No shortcut paging overlap");
         tab=4;PickScope(1);Assert(scopeActions.Length==Actions("Gallery").Length,"Gallery shortcuts");
         SelectAction(scopeActions.Length-1);Assert(firstAction+ActionCount>=scopeActions.Length,"Last action visible");

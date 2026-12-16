@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a problem with Still on Windows
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [troubleshooting guide](https://github.com/dnuow/still/blob/main/SUPPORT.md) first.
+        Reports are public. Remove private paths, photos and thumbnails before sharing.
+  - type: textarea
+    id: build
+    attributes:
+      label: Version and environment
+      description: Paste F2 → System → About Still → Copy diagnostics, or type your version, Windows build and installer or portable mode.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the file type, approximate size and how often the problem happens.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional evidence
+      description: Optionally paste one relevant line from About Still → Local logs or add a cropped screenshot.

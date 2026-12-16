@@ -4,6 +4,15 @@ $ErrorActionPreference='Stop'
 $fx=Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319'
 Push-Location $PSScriptRoot
 try {
+    if($Test -or $Stress){
+        $pattern=(Select-String -Path src\App.cs -Pattern 'const string Types="([^"]+)"').Matches[0].Groups[1].Value
+        $extensions=$pattern.Replace('*','').Split(';')
+        foreach($key in 'SupportedTypes','FileAssociations'){
+            $registered=Select-String -Path Still.iss -Pattern ("\\$key" + '"; ValueType: string; ValueName: "([^"]+)"') |
+                ForEach-Object { $_.Matches[0].Groups[1].Value }
+            if(Compare-Object $extensions $registered){throw "Installer $key differs from Still's supported extensions"}
+        }
+    }
     $out=New-Item -ItemType Directory -Path bin -Force
     & "$fx\csc.exe" /nologo /target:exe /out:bin\Icon.exe /r:System.Drawing.dll tools\Icon.cs src\StripeIcon.cs
     if($LASTEXITCODE){throw 'Icon compile failed'}

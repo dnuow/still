@@ -222,6 +222,7 @@ partial class Still:Form {
         if(guide){e.SuppressKeyPress=true;if(k==Keys.F1||k==Keys.Escape)HelpKeys();return;}
         if(k==Keys.F1){HelpKeys();return;}
         if(settings){
+            if(about&&k==Keys.Escape){about=false;Invalidate();return;}
             if(k==Keys.Escape)EndOptions(false);
             else if(k==Keys.Enter||k==Keys.F2)EndOptions(true);
             else if(tab==4){

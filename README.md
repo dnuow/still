@@ -98,6 +98,14 @@ Press **F2** to open Customise. Save and Cancel apply across all six tabs. The F
 - **Drag out** — drag a gallery thumbnail, the viewer filename, or Alt-drag the picture to copy the original file to another app. Dragging a selected thumbnail includes all selected files.
 - **JPEG** — right-click for a rotated copy of the original using the Windows JPEG transform. Both pixel dimensions must be multiples of 16 and orientation must be normal. This operation ignores editor adjustments and can preserve metadata. For edited images use Save a copy. Adaptive JPEG quality under System is optional and respects the selected quality ceiling.
 
+## Support
+
+Open **F2 → System → About Still** to check your build, copy diagnostics or open local crash logs. [Troubleshooting and codec support](SUPPORT.md) · [Report a bug](https://github.com/dnuow/still/issues/new?template=bug_report.yml)
+
+## Licence
+
+Still's original code is available under the [MIT licence](LICENSE). The [WebP decoder](vendor/libwebp-LICENSE.txt) has its own licence. Third-party images, screenshots and artwork are excluded from the code licence.
+
 ## Build & Test
 
 Requires Windows 10/11 with the built-in .NET Framework 4.8 compiler (`csc.exe`). No external SDKs or NuGet packages required.
