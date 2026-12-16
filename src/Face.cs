@@ -81,6 +81,10 @@ partial class Still:Form {
         text=T(text);
         bool over=r.Contains(mouse)&&action!=null;
         bool pressed=over&&(MouseButtons&MouseButtons.Left)!=0;
+        DrawKeyFace(r,text,on,icon,over,pressed,action!=null);
+        if(action!=null)Hot(r,action,tip);
+    }
+    void DrawKeyFace(Rectangle r,string text,bool on,string icon,bool over,bool pressed,bool enabled){
         if(on||pressed){
             Shade(r,Mix(ink,accent,8),Mix(ink,accent,23));
             Line(r.Left+r.Width/4,r.Bottom-3,r.Right-1-r.Width/4,r.Bottom-3,signal);
@@ -89,7 +93,7 @@ partial class Still:Form {
             if(over)Box(Rectangle.Inflate(r,-1,-1),Color.FromArgb(48,icon=="exit"?Color.IndianRed:accent));
         }
         Edge(r,over?accent:Rgb(0x08090b));
-        Color c=action==null?Rgb(0x989ba1):on?signal:light;
+        Color c=!enabled?Rgb(0x989ba1):on?signal:light;
         int shift=0;
         if(icon.Length>0){
             int tw=text.Length==0?0:TextRenderer.MeasureText(g,text,font,new Size(512,40),TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width;
@@ -99,7 +103,6 @@ partial class Still:Form {
             if(tw>0)shift=left+16+pad;
         }
         if(text.Length>0)Label(text,new Rectangle(r.X+shift,r.Y+(pressed?1:0),r.Width-shift-2,r.Height),c,null,shift==0?1:0);
-        if(action!=null)Hot(r,action,tip);
     }
     void Glyph(string name,int x,int y,Color c){
         var state=g.Save();g.TranslateTransform(x,y);g.SmoothingMode=SmoothingMode.AntiAlias;

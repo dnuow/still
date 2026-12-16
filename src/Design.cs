@@ -36,12 +36,15 @@ partial class Still {
         if(lit)Line(x+2,y+1,x+6,y+1,Mix(signal,Color.White,60));
     }
     void Primary(Rectangle r,string label,Action action,string tip=""){
-        bool hover=r.Contains(mouse);
+        DrawPrimaryFace(r,label,r.Contains(mouse));
+        Hot(r,action,tip);
+    }
+    void DrawPrimaryFace(Rectangle r,string label,bool hover){
         Box(r,ink);var a=Rectangle.Inflate(r,-1,-1);
         Shade(a,Mix(signal,Color.White,hover?56:31),Mix(signal,ink,hover?6:18));
         Line(a.X,a.Y,a.Right-1,a.Y,Mix(signal,Color.White,70));
         Line(a.X,a.Bottom-1,a.Right-1,a.Bottom-1,Mix(signal,ink,52));
-        DisplayText(r,label,dial);Hot(r,action,tip);
+        DisplayText(r,label,dial);
     }
     void Section(string title,int x,int y,int width){
         int len=TextRenderer.MeasureText(T(title),micro).Width+9;

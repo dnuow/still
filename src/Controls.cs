@@ -137,29 +137,29 @@ partial class Still {
         using(var form=new WorkflowDialog(this,T("Customise"),690,512))
         using(var scopeMenu=new ContextMenuStrip{ShowImageMargin=false,Renderer=new MenuPaint{accent=signal}}){
             var panels=new List<Panel>();
-            var buttons=new List<Button>();
+            var buttons=new List<MetalKey>();
             Action<int> show=index=>{
                 for(int i=0;i<panels.Count;i++){
                     panels[i].Visible=i==index;
-                    buttons[i].ForeColor=i==index?ink:light;
-                    buttons[i].BackColor=i==index?signal:Rgb(0x34373d);
+                    buttons[i].selected=i==index;
+                    buttons[i].Invalidate();
                 }
             };
             Func<string,Panel> page=name=>{
                 int i=panels.Count;
                 var p=new Panel{Bounds=new Rectangle(15,76,660,380),BackColor=Rgb(0x292b30)};
-                var b=new MetalKey(this){Bounds=new Rectangle(15+i*221,44,218,29),FlatStyle=FlatStyle.Flat,Text=name,UseMnemonic=false};
+                var b=new MetalKey(this){Bounds=new Rectangle(15+i*221,44,218,27),FlatStyle=FlatStyle.Flat,Text=name,UseMnemonic=false};
                 b.FlatAppearance.BorderColor=ink;b.Click+=delegate{show(i);};
                 panels.Add(p);buttons.Add(b);form.Controls.Add(p);form.Controls.Add(b);show(0);return p;
             };
             Action<Control,string,int,int,int,Action> btn=(parent,title,x,y,w,act)=>{
-                var b=new MetalKey(this){Text=title,Bounds=new Rectangle(x,y,w,30),ForeColor=title==T("Save")?ink:light};
+                var b=new MetalKey(this){Text=title,Bounds=new Rectangle(x,y,w,27),primary=title==T("Save")};
                 b.FlatAppearance.BorderColor=Rgb(0x575a60);b.Click+=delegate{try{act();}catch(Exception ex){MessageBox.Show(form,ex.Message);}};parent.Controls.Add(b);
             };
             var keys=page(Local("Keys & mouse","Teclas e mouse","キーとマウス"));
             int scope=0;
             string[] screens={T("VIEWER"),T("GALLERY"),T("EDITOR"),T("Start"),T("Background"),T("SETTINGS"),Local("Help","Ajuda","ヘルプ")};
-            var picker=new MetalKey(this){Text=screens[0],Bounds=new Rectangle(14,10,182,28),arrow=true,ForeColor=light};
+            var picker=new MetalKey(this){Text=screens[0],Bounds=new Rectangle(14,10,182,27),arrow=true,ForeColor=light};
             keys.Controls.Add(picker);
             var list=new BindingGrid(this){Bounds=new Rectangle(14,72,630,253)};
             int left=24;
@@ -245,8 +245,8 @@ partial class Still {
             btn(extra,Local("Check now","Verificar agora","今すぐ確認"),18,150,180,()=>CheckRelease(true));
             btn(extra,Local("Import appearance","Importar aparência","外観を読み込む"),18,238,210,()=>Preset(false));
             btn(extra,Local("Export appearance","Exportar aparência","外観を書き出す"),242,238,210,()=>Preset(true));
-            btn(form,T("Cancel"),462,467,100,()=>form.Close());
-            btn(form,T("Save"),574,467,100,()=>{
+            btn(form,T("Cancel"),514,476,81,()=>form.Close());
+            btn(form,T("Save"),598,476,81,()=>{
                 hiddenTools.Clear();
                 for(int i=0;i<3;i++)for(int a=0;a<order[i].Length;a++){
                     string name=order[i][a],k=OptionKey(name);

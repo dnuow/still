@@ -12,7 +12,7 @@ partial class Still {
             app=owner;Text=title;Font=app.font;ForeColor=app.light;BackColor=Rgb(0x202226);
             FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.CenterParent;
             ClientSize=new Size(w,h);DoubleBuffered=true;ShowInTaskbar=false;
-            var close=new MetalKey(owner){Text="×",AccessibleName=app.T("Close"),Bounds=new Rectangle(w-41,3,36,26),TabStop=false};
+            var close=new MetalKey(owner){icon="exit",AccessibleName=app.T("Close"),Bounds=new Rectangle(w-42,3,36,26),TabStop=false};
             close.Click+=delegate{Close();};Controls.Add(close);
         }
         protected override bool ShowWithoutActivation{get{return preview;}}
@@ -41,24 +41,24 @@ partial class Still {
     sealed class MetalKey:Button {
         readonly Still app;
         bool hot,down;
-        public bool arrow;
+        public bool arrow,primary,selected;
+        public string icon="";
         public MetalKey(Still app){this.app=app;DoubleBuffered=true;FlatStyle=FlatStyle.Flat;UseMnemonic=false;}
         protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);hot=true;Invalidate();}
         protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);hot=down=false;Invalidate();}
         protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);down=true;Invalidate();}
         protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);down=false;Invalidate();}
         protected override void OnPaint(PaintEventArgs e){
-            var p=e.Graphics;
-            bool active=ForeColor==app.ink;
-            Color top=active?Mix(app.signal,Color.White,26):Rgb(0x505359);
-            Color bottom=active?Mix(app.signal,app.ink,12):Rgb(0x26282d);
-            if(hot)top=Mix(top,app.signal,20);
-            using(var b=new LinearGradientBrush(ClientRectangle,down?bottom:top,down?top:bottom,90f))p.FillRectangle(b,ClientRectangle);
-            using(var edge=new Pen(hot||Focused?app.signal:app.ink))p.DrawRectangle(edge,0,0,Width-1,Height-1);
-            using(var shine=new Pen(Color.FromArgb(57,Color.White)))p.DrawLine(shine,1,1,Width-2,1);
-            var area=new Rectangle(arrow?7:0,down?1:0,Width-(arrow?30:0),Height);
-            TextRenderer.DrawText(p,Text,Font,area,ForeColor,TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|(arrow?TextFormatFlags.Left:TextFormatFlags.HorizontalCenter));
-            if(arrow)using(var pen=new Pen(app.signal,1.5f))p.DrawLines(pen,new[]{new Point(Width-19,12),new Point(Width-15,16),new Point(Width-11,12)});
+            // Use the viewer faces without registering hits on the owner window.
+            var previous=app.g;
+            try{
+                app.g=e.Graphics;
+                if(primary&&!down)app.DrawPrimaryFace(ClientRectangle,Text,hot);
+                else app.DrawKeyFace(ClientRectangle,Text,selected,icon,hot,down,Enabled);
+                if(arrow)using(var pen=new Pen(app.signal,1.5f))
+                    app.g.DrawLines(pen,new[]{new Point(Width-19,11),new Point(Width-15,15),new Point(Width-11,11)});
+                if(Focused&&ShowFocusCues)app.Edge(Rectangle.Inflate(ClientRectangle,-3,-3),primary?app.ink:app.signal);
+            }finally{app.g=previous;}
         }
     }
     static void CheckRow(Graphics p,Rectangle r,Still app,string title,bool on,bool focus){
