@@ -1,0 +1,53 @@
+name: Linux release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Verify release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY"
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc libc6-dev libjpeg-turbo8-dev libpng-dev libexif-dev mono-mcs mono-runtime libmono-system-windows-forms4.0-cil libmono-system-web-extensions4.0-cil libmono-system-io-compression4.0-cil libgdiplus libwebp7 fonts-liberation2 xvfb xauth dpkg
+      - name: Build and test under Xvfb
+        run: |
+          sh linux/build.sh test
+          deb=bin/linux/Still-Linux-amd64.deb
+          version=$(dpkg-deb -f "$deb" Version)
+          test "v${version%%~*}" = "$TAG"
+          test "$(dpkg-deb -f "$deb" Architecture)" = amd64
+          dpkg-deb --contents "$deb"
+          sudo apt-get install -y --no-install-recommends "./$deb"
+          test -x /usr/bin/still
+          mcs -optimize+ -platform:x64 -target:winexe -define:LINUX,TEST -r:System.Drawing -r:System.Windows.Forms -r:System.Web.Extensions -r:System.IO.Compression src/*.cs linux/Linux.cs tests/Regression.cs -out:bin/linux/Regression.exe
+          mkdir bin/linux/regression
+          cd bin/linux/regression
+          xvfb-run -a mono ../Regression.exe --check || { cat failure.txt; exit 1; }
+      - name: Attach tested package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" bin/linux/Still-Linux-amd64.deb --repo "$GITHUB_REPOSITORY" --clobber
