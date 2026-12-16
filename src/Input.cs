@@ -386,8 +386,8 @@ partial class Still:Form {
             }else add("Back to viewer","Esc",()=>LeaveEdit(true));
         }
         if(!gallery&&!editing&&photo!=null&&!pasted&&RegexJpeg(file)){
-            add(Local("Rotate original JPEG copy →","Girar cópia JPEG →","元JPEGを右回転して保存"),"",()=>JpegCopy(false));
-            add(Local("Rotate original JPEG copy ←","Girar cópia JPEG ←","元JPEGを左回転して保存"),"",()=>JpegCopy(true));
+            add(Local("Rotate JPEG copy right","Girar cópia JPEG à direita","元JPEGを右回転して保存"),"",()=>JpegCopy(false));
+            add(Local("Rotate JPEG copy left","Girar cópia JPEG à esquerda","元JPEGを左回転して保存"),"",()=>JpegCopy(true));
         }
         menu.Items.Add(new ToolStripSeparator());add("Customise…","F2",Options);add("Keyboard shortcuts","F1",HelpKeys);
         menu.Closed+=delegate{BeginInvoke(new Action(menu.Dispose));};menu.Show(this,p);

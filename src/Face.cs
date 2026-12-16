@@ -106,8 +106,22 @@ partial class Still:Form {
     }
     void Glyph(string name,int x,int y,Color c){
         var state=g.Save();g.TranslateTransform(x,y);g.SmoothingMode=SmoothingMode.AntiAlias;
+        // Keep navigation marks independent of theme tint and subpixel font rendering.
+        switch(name){
+            case "up":case "down":case "forward":case "prev":case "next":
+            case "left":case "right":case "rotateL":case "rotate":
+                c=c==Rgb(0x989ba1)?Rgb(0x929292):Rgb(0xeaeaea);
+                break;
+        }
         var p=glyphPen;p.Color=c;
         switch(name){
+            case "up":case "down":case "forward":
+                if(name=="down"){g.TranslateTransform(0,16);g.ScaleTransform(1,-1);}
+                if(name=="forward"){g.TranslateTransform(16,0);g.RotateTransform(90);}
+                g.DrawLine(p,8,3,8,13);
+                g.DrawLine(p,4,7,8,3);
+                g.DrawLine(p,8,3,12,7);
+                break;
             case "clock":g.DrawEllipse(p,1,1,14,14);g.DrawLines(p,new[]{new Point(8,4),new Point(8,8),new Point(12,10)});break;
             case "prev":case "next":if(name=="next"){g.TranslateTransform(16,0);g.ScaleTransform(-1,1);}g.DrawLines(p,new[]{new Point(11,2),new Point(5,8),new Point(11,14)});break;
             case "search":g.DrawEllipse(p,2,2,9,9);g.DrawLine(p,10,10,15,15);break;

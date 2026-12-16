@@ -195,7 +195,10 @@ partial class Still:Form {
         Label(filter.Length==0?"Type to find images":filter+"|",new Rectangle(bar.X+32,bar.Y,bar.Width-65,27),filter==""?muted:light);
         if(filter!="")Button(new Rectangle(bar.Right-25,bar.Y+2,23,23),"",()=>{filter="";Filter();},false,"Clear filter","exit");
         Key(W-208,55,new[]{"Name","Date","Size"}[sortBy],()=>{sortBy=(sortBy+1)%3;Filter();},"","Sort by Name / Date / Size");
-        Key(W-150,66,reverse?"Z → A":"A → Z",()=>{reverse=!reverse;Filter();});
+        Button(new Rectangle(W-150,barY,66,27),"",()=>{reverse=!reverse;Filter();});
+        Label(reverse?"Z":"A",new Rectangle(W-145,barY,18,27),light,font,1);
+        Glyph("forward",W-125,barY+5,light);
+        Label(reverse?"A":"Z",new Rectangle(W-107,barY,18,27),light,font,1);
         Key(W-81,33,"−",()=>ResizeTiles(-32));Key(W-45,33,"+",()=>ResizeTiles(32));
         int size=Number("tiles"),height=(int)(size*.73)+29;
         cols=Math.Max(1,(W-26)/size);rows=Math.Max(1,(int)Math.Round((H-120)/(double)height));

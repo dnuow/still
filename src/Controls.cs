@@ -187,8 +187,8 @@ partial class Still {
             string title=name=="Wall"?"Wallpaper":name=="Star"?"Favourite":name=="Full"?"Fullscreen":name;
             Label(title,new Rectangle(x,y,129,27),light);
             TogglePair(x+132,y,ToolVisible(name),v=>SetTool(name,v));
-            Button(new Rectangle(x+247,y,36,27),"↑",i==0?null:(Action)(()=>MoveTool(n,-1)));
-            Button(new Rectangle(x+286,y,36,27),"↓",i==row.Length-1?null:(Action)(()=>MoveTool(n,1)));
+            Button(new Rectangle(x+247,y,36,27),"",i==0?null:(Action)(()=>MoveTool(n,-1)),false,"","up");
+            Button(new Rectangle(x+286,y,36,27),"",i==row.Length-1?null:(Action)(()=>MoveTool(n,1)),false,"","down");
         }
         Rule(x,y,322);
         Button(new Rectangle(x,y+14,322,27),Local("Reset this toolbar","Restaurar esta barra","このツールバーをリセット"),()=>{
@@ -289,9 +289,9 @@ partial class Still {
             Hot(r,()=>SelectAction(n),title+" · "+Pretty(a));
         }
         y=H-123;
-        Button(new Rectangle(x,y,43,27),"↑",firstAction==0?null:(Action)(()=>SelectAction(firstAction-ActionCount)));
+        Button(new Rectangle(x,y,43,27),"",firstAction==0?null:(Action)(()=>SelectAction(firstAction-ActionCount)),false,"","up");
         Label((firstAction+1)+"–"+end+" / "+scopeActions.Length,new Rectangle(x+44,y,234,27),muted,font,1);
-        Button(new Rectangle(x+279,y,43,27),"↓",end==scopeActions.Length?null:(Action)(()=>SelectAction(end)));
+        Button(new Rectangle(x+279,y,43,27),"",end==scopeActions.Length?null:(Action)(()=>SelectAction(end)),false,"","down");
         y+=36;
         Button(new Rectangle(x,y,106,27),Local("Set key","Tecla","キー設定"),CaptureShortcut);
         var m=new Rectangle(x+109,y,105,27);

@@ -121,7 +121,7 @@ partial class Still {
             {"Choose a new filename", "Escolha outro nome", "別の名前を指定してください"},
             {"Reset ", "Restaurar ", "リセット："},
             {"Drag to adjust   ·   Click the number to reset", "Arraste para ajustar · Clique no número para restaurar", "ドラッグで調整 · 数値をクリックでリセット"},
-            {"‹   Viewer", "‹   Voltar", "‹   戻る"},
+            {"Viewer", "Voltar", "戻る"},
             {"Undo   Ctrl+Z", "Desfazer   Ctrl+Z", "元に戻す   Ctrl+Z"},
             {"Redo   Ctrl+Y", "Refazer   Ctrl+Y", "やり直す   Ctrl+Y"},
             {"Reset", "Zerar", "リセット"},

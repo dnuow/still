@@ -505,7 +505,7 @@ partial class Still:Form {
         EnsureWorkPreview();
         Bitmap live=beforeTone?editWork:(editSharp??editWork);
         TitleBar();Plate(new Rectangle(0,32,W,42));barY=39;
-        int x=Key(10,77,"‹   Viewer",()=>LeaveEdit(true));
+        int x=Key(10,77,"Viewer",()=>LeaveEdit(true),"prev");
         x=Key(x,63,"Undo",undoStack.Count>0?(Action)UndoEdit:null,"","Undo   Ctrl+Z");
         x=Key(x,63,"Redo",redoStack.Count>0?(Action)RedoEdit:null,"","Redo   Ctrl+Y");
         x=Key(x,64,"Reset",()=>{PushUndo();editFlipX=editFlipY=contain=false;
