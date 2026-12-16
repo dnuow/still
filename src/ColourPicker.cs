@@ -194,13 +194,18 @@ partial class Still {
             int row=rail.Y+(int)Math.Round(hue*(rail.Height-1)/360);
             p.DrawRectangle(Pens.Black,rail.X-4,row-3,25,6);p.DrawRectangle(Pens.White,rail.X-3,row-2,23,4);
             owner.Plate(new Rectangle(1,323,522,50));
-            owner.Well(new Rectangle(16,335,247,27));
+            owner.Well(new Rectangle(16,335,279,27));
             int[] levels={(int)Math.Round(hue)%360,(int)Math.Round(saturation*100),(int)Math.Round(brightness*100)};
+            const TextFormatFlags flags=TextFormatFlags.NoPadding|TextFormatFlags.SingleLine;
             for(int i=0;i<3;i++){
-                int left=20+i*81;
-                if(i>0)owner.Seam(left-2,340,17);
-                owner.Label("HSV"[i].ToString(),new Rectangle(left,335,25,27),owner.muted,owner.small,1,true);
-                owner.Label(levels[i]+(i==0?"°":"%"),new Rectangle(left+22,335,48,27),owner.signal,owner.mono,2,true);
+                int left=16+i*93;
+                if(i>0)owner.Seam(left,341,15);
+                string key="HSV"[i].ToString(),number=levels[i]+(i==0?"°":"%");
+                int labelWidth=TextRenderer.MeasureText(p,key,owner.mono,Size.Empty,flags).Width;
+                int numberWidth=TextRenderer.MeasureText(p,number,owner.mono,Size.Empty,flags).Width;
+                int start=left+(93-labelWidth-8-numberWidth)/2;
+                owner.Label(key,new Rectangle(start,335,labelWidth+2,27),owner.muted,owner.mono,0,true);
+                owner.Label(number,new Rectangle(start+labelWidth+8,335,numberWidth+2,27),owner.signal,owner.mono,0,true);
             }
         }
 #if TEST
@@ -218,6 +223,13 @@ partial class Still {
             drag=0;SetColour(initial,null);
             preview=true;StartPosition=FormStartPosition.Manual;Location=new Point(-16000,-16000);Show();
             using(var image=new Bitmap(Width,Height)){DrawToBitmap(image,ClientRectangle);image.Save("picker.png");}
+            foreach(int h in new[]{0,359}){
+                SetColour(Hsv(h,1,1),null);
+                using(var image=new Bitmap(Width,Height)){
+                    DrawToBitmap(image,ClientRectangle);
+                    using(var bar=image.Clone(new Rectangle(10,330,292,36),image.PixelFormat))bar.Save("hsv"+h+".png");
+                }
+            }
             Close();
         }
 #endif
