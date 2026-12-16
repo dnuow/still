@@ -154,7 +154,7 @@ partial class Still {
             Assert(result.Width==960&&result.Height==540,"Resize");Write(result,"result.png");
             bool rejected=false;try{Write(result,"result.png");}catch(IOException){rejected=true;}Assert(rejected,"Overwrite");
         }
-        Editor(true);Shot("Wallpaper");using(var wallOutput=Output())Assert(wallOutput.Size==DesktopSize,"Wallpaper dimensions");LeaveEdit(true);
+        Editor(true);wallTarget=1;Shot("Wallpaper");SaveCopy();Assert(notice=="Lock screen applied","Lock screen target");wallTarget=0;using(var wallOutput=Output())Assert(wallOutput.Size==DesktopSize,"Wallpaper dimensions");LeaveEdit(true);
         Compare();Rotate(false);Shot("Comparison");Assert(photo.Width==reference.Height,"Comparison");Compare();Rotate(true);
         using(var thumb=Raster(photo,140)){
             for(int i=2;i<=1000;i++)Write(thumb,@"Set\Field "+i+".jpg");

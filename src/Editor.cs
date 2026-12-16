@@ -26,7 +26,7 @@ partial class Still:Form {
     Point anchor;
     bool wallMode,contain,moving,sizing,redacting,editFlipX,editFlipY;
     Rectangle beforeWall;string restoreWidth;
-    int bright,contrast,saturation,ratio,editTurns;
+    int bright,contrast,saturation,ratio,editTurns,wallTarget;
     string widthText="";
     readonly List<Rectangle> redacts=new List<Rectangle>();
     readonly List<EditSnap> undoStack=new List<EditSnap>(),redoStack=new List<EditSnap>();
@@ -195,15 +195,38 @@ partial class Still:Form {
             File.Move(tmp,dest);
         }finally{if(File.Exists(tmp))File.Delete(tmp);}
     }
+    static object WaitWinRt(object op,Type opType){
+        var infoType=Type.GetType("Windows.Foundation.IAsyncInfo, Windows.Foundation, ContentType=WindowsRuntime");
+        if(infoType==null)throw new PlatformNotSupportedException("Windows Runtime unavailable");
+        var statusProp=infoType.GetProperty("Status");
+        while((int)statusProp.GetValue(op,null)==0)Thread.Sleep(10);
+        int st=(int)statusProp.GetValue(op,null);
+        if(st!=1){
+            var err=infoType.GetProperty("ErrorCode").GetValue(op,null) as Exception;
+            throw err??new IOException("Lock screen update failed ("+st+")");
+        }
+        return opType.GetMethod("GetResults").Invoke(op,null);
+    }
+    static void SetLockScreen(string path){
+        var sf=Type.GetType("Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime");
+        var ls=Type.GetType("Windows.System.UserProfile.LockScreen, Windows.System.UserProfile, ContentType=WindowsRuntime");
+        if(sf==null||ls==null)throw new PlatformNotSupportedException("Lock screen API requires Windows 10 or newer");
+        var openMethod=sf.GetMethod("GetFileFromPathAsync",new[]{typeof(string)});
+        var fileObj=WaitWinRt(openMethod.Invoke(null,new object[]{path}),openMethod.ReturnType);
+        var setMethod=ls.GetMethod("SetImageFileAsync");
+        WaitWinRt(setMethod.Invoke(null,new[]{fileObj}),setMethod.ReturnType);
+    }
     void SaveCopy(){
         if(editing&&wallMode){
             Directory.CreateDirectory(data);
-            var path=Path.Combine(data,"Wallpaper-"+Guid.NewGuid().ToString("N")+".jpg");
+            var path=Path.Combine(data,(wallTarget==1?"LockScreen-":"Wallpaper-")+Guid.NewGuid().ToString("N")+".jpg");
             using(var b=Output())Write(b,path);
 #if !TEST
-            if(!SystemParametersInfoW(20,0,path,3))throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            if(wallTarget==0||wallTarget==2)
+                if(!SystemParametersInfoW(20,0,path,3))throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            if(wallTarget==1||wallTarget==2)SetLockScreen(path);
 #endif
-            Say("Wallpaper applied");return;
+            Say(wallTarget==0?"Wallpaper applied":wallTarget==1?"Lock screen applied":"Desktop & lock screen applied");return;
         }
         using(var d=new SaveFileDialog{Title="Save a copy",Filter="PNG|*.png|JPEG|*.jpg",AddExtension=true,OverwritePrompt=false,
             FileName=(String.IsNullOrEmpty(file)?"Still":Path.GetFileNameWithoutExtension(file))+" - copy",InitialDirectory=pasted||String.IsNullOrEmpty(file)?Environment.GetFolderPath(Environment.SpecialFolder.MyPictures):Path.GetDirectoryName(file)}){
@@ -397,11 +420,14 @@ partial class Still:Form {
         x=W-243;
         Box(new Rectangle(W-256,74,256,H-74),Rgb(0x212327));
         Seam(W-256,74,H-74);
-        Section(wallMode?"01   DESKTOP FIT":"01   CROP  /  RESIZE",x,83,227);
+        Section(wallMode?"01   WALLPAPER":"01   CROP  /  RESIZE",x,83,227);
         if(wallMode){
-            Button(new Rectangle(x,116,112,28),"Fill",()=>{PushUndo();contain=false;ResetCrop();},!contain);
-            Button(new Rectangle(x+115,116,112,28),"Fit",()=>{PushUndo();contain=true;ResetCrop();},contain);
-            Label("Primary resolution   ·   All monitors",new Rectangle(x,156,233,24),muted);
+            Button(new Rectangle(x,113,112,28),"Fill",()=>{PushUndo();contain=false;ResetCrop();},!contain);
+            Button(new Rectangle(x+115,113,112,28),"Fit",()=>{PushUndo();contain=true;ResetCrop();},contain);
+            Label("Apply to",new Rectangle(x,148,227,20),muted);
+            Button(new Rectangle(x,171,74,28),"Desktop",()=>{wallTarget=0;Invalidate();},wallTarget==0,"Desktop wallpaper only");
+            Button(new Rectangle(x+77,171,74,28),"Lock",()=>{wallTarget=1;Invalidate();},wallTarget==1,"Lock screen only");
+            Button(new Rectangle(x+154,171,74,28),"Both",()=>{wallTarget=2;Invalidate();},wallTarget==2,"Desktop and lock screen");
         }else{
             for(int i=0;i<6;i++){int n=i;Button(new Rectangle(x+(i%3)*77,113+(i/3)*31,74,28),ratios[i],()=>{PushUndo();ratio=n;ResetCrop();},ratio==n);}
             Label("Width (px)",new Rectangle(x,181,88,26),muted);
@@ -425,7 +451,7 @@ partial class Still:Form {
         if(H-135>y+32)Section("03   OUTPUT",x,H-126,227);
         else Rule(x,H-103,227);
         Button(new Rectangle(x,H-94,228,31),"Copy result",CopyPhoto);
-        Primary(new Rectangle(x,H-57,228,40),wallMode?"Set as wallpaper":"Save a copy",SaveCopy,"Ctrl+S");
+        Primary(new Rectangle(x,H-57,228,40),wallMode?(wallTarget==0?"Set as wallpaper":wallTarget==1?"Set lock screen":"Set desktop & lock"):"Save a copy",SaveCopy,"Ctrl+S");
         Plate(new Rectangle(0,H-41,W-256,41));barY=H-34;
         int bx=Key(10,75,"Left",()=>Rotate(true),"rotateL","Rotate left   Shift+R");
         bx=Key(bx,75,"Right",()=>Rotate(false),"rotate","Rotate right   R");
