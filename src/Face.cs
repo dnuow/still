@@ -293,7 +293,7 @@ partial class Still:Form {
             Invalidate(screen);
         }
     }
-    Padding WindowRim{get{return !full&&WindowState==FormWindowState.Normal?new Padding(2,1,2,2):Padding.Empty;}}
+    Padding WindowRim{get{return !full&&WindowState==FormWindowState.Normal?new Padding(2,1,2,1):Padding.Empty;}}
     void DrawRim(){
         var rim=WindowRim;
         if(rim==Padding.Empty)return;
