@@ -143,7 +143,8 @@ partial class Still {
             x=Key(x,62,"Clear",ClearPicks);
             Label(picks.Count+" selected"+(filter==""?"":" total"),new Rectangle(x+6,H-37,W-x-20,37),accent,mono,2);
         }else{
-            if(filtered.Length>0)Label(Path.GetFileName(filtered[selectedIndex]),new Rectangle(x+9,H-37,W-x-215,37),light);
+            int shown=hoveredTile>=0&&hoveredTile<filtered.Length?hoveredTile:selectedIndex;
+            if(filtered.Length>0)Label(Path.GetFileName(filtered[shown]),new Rectangle(x+9,H-37,W-x-215,37),light);
             Label(filtered.Length+" images",new Rectangle(W-196,H-37,180,37),accent,mono,2);
         }
     }

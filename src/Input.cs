@@ -122,7 +122,10 @@ partial class Still:Form {
         if(HomeVisible)SlideTag();
         if(HomeVisible&&!settings&&!guide&&!backgroundOpen&&hit.rect==ArtBounds)
             Invalidate(new Rectangle(28,H-39,W-520,39));
-        else Invalidate(hit.rect);
+        else{
+            Invalidate(hit.rect);
+            if(gallery)Invalidate(new Rectangle(0,H-37,W,37));
+        }
     }
     protected override void OnMouseMove(MouseEventArgs e){
         var old=Over(mouse);Point prior=mouse;mouse=e.Location;

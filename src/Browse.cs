@@ -77,11 +77,12 @@ partial class Still:Form {
         }
     }
     readonly HashSet<string> painted=new HashSet<string>();
-    int visibleTiles;
+    int visibleTiles,hoveredTile=-1;
     long lastScrollTick;
     void Thumb(string path,Rectangle rect,bool active,Action select,bool caption,int index=-1){
         painted.Add(path);
         bool chosen=caption&&picks.Contains(path),hover=rect.Contains(mouse);
+        if(hover&&caption)hoveredTile=index;
         Box(rect,active||chosen?Mix(ink,signal,17):hover?Rgb(0x33363a):Rgb(0x101114));
         Edge(rect,active||hover?signal:Rgb(0x34363a));
         var area=Rectangle.Inflate(rect,-5,-5);
@@ -171,7 +172,7 @@ partial class Still:Form {
         height=(H-120)/rows;
         int w=(W-26)/cols;
         int max=Math.Max(0,(filtered.Length+cols-1)/cols-rows);
-        rowOffset=Math.Max(0,Math.Min(max,rowOffset));painted.Clear();visibleTiles=cols*rows;
+        rowOffset=Math.Max(0,Math.Min(max,rowOffset));painted.Clear();visibleTiles=cols*rows;hoveredTile=-1;
         if(filtered.Length==0){
             bool search=filter!="",stars=folder=="Favourites",history=folder=="Recent pictures";
             string title=search?"No matching filenames":stars?"No favourites yet":history?"No recent images":"No images here";
