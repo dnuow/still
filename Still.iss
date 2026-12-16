@@ -36,6 +36,7 @@ Source: "bin\Still-sky.jpg"; DestDir: "{app}"; Flags: ignoreversion skipifsource
 Source: "vendor\libwebpdecoder.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "vendor\libwebp-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "bin\Still.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "bin\Still-image.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Still.ico"; DestDir: "{app}"; DestName: "Still-stripes.ico"; Flags: ignoreversion
 Source: "vendor\fonts\D-DIN.ttf"; DestDir: "{autofonts}"; FontInstall: "D-DIN"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "vendor\fonts\D-DIN-Bold.ttf"; DestDir: "{autofonts}"; FontInstall: "D-DIN Bold"; Flags: onlyifdoesntexist uninsneveruninstall
@@ -90,7 +91,7 @@ Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; Va
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".rw2"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".cur"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\Still.Image"; ValueType: string; ValueName: ""; ValueData: "Still Image"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Still.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Still-stripes.ico"",0"
+Root: HKCU; Subkey: "Software\Classes\Still.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Still-image.ico"",0"
 Root: HKCU; Subkey: "Software\Classes\Still.Image\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Still.exe"" ""%1"""
 Root: HKCU; Subkey: "Software\Still\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Still"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Still\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Lightweight image viewer and editor"

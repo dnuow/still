@@ -11,7 +11,7 @@ internal static class StripeIcon {
         return r;
     }
     internal static byte[] Draw(int size,Color accent){
-        using(var bmp=new Bitmap(size,size))using(var g=Graphics.FromImage(bmp))using(var buffer=new MemoryStream()){
+        using(var bmp=new Bitmap(size,size))using(var g=Graphics.FromImage(bmp)){
             g.ScaleTransform(size/64f,size/64f);
             g.SmoothingMode=SmoothingMode.AntiAlias;
             using(var frame=Plate(0,3,64,58,12))using(var face=Plate(1.5f,4.5f,61,55,10))
@@ -27,6 +27,12 @@ internal static class StripeIcon {
                     g.FillPolygon(shine,bar);
                 }
             }
+            return Encode(bmp);
+        }
+    }
+    internal static byte[] Encode(Bitmap bmp){
+        int size=bmp.Width;
+        using(var buffer=new MemoryStream()){
             // Store small icons as native BGRA so Windows can paint the title icon without a PNG codec.
             if(size<=64){
                 using(var w=new BinaryWriter(buffer)){
@@ -46,7 +52,10 @@ internal static class StripeIcon {
     }
     internal static byte[] Render(Color accent,bool shell){
         int[] sizes=shell?new[]{16,20,24,32,40,48,64,96,128,256}:new[]{16,32,48};
-        var all=Array.ConvertAll(sizes,n=>Draw(n,accent));
+        return Pack(sizes,n=>Draw(n,accent));
+    }
+    internal static byte[] Pack(int[] sizes,Converter<int,byte[]> draw){
+        var all=Array.ConvertAll(sizes,draw);
         using(var buffer=new MemoryStream())
         using(var w=new BinaryWriter(buffer)){
             w.Write((short)0);w.Write((short)1);w.Write((short)sizes.Length);

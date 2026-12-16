@@ -276,12 +276,12 @@ partial class Still:Form {
     static readonly int[] filterSteps={2,4,8,12,16,24,32,48,64,96,128};
     static readonly int[] blurSteps={2,3,4,6,8,10,12,16,20,24,32};
     int pixelLevel=DefaultFilterLevel,blurLevel=DefaultFilterLevel;
-    void SetFilterLevel(bool blur,int level){
-        level=Limit(level,0,filterSteps.Length-1);
-        if(level==(blur?blurLevel:pixelLevel))return;
-        PushUndo();
-        if(blur)blurLevel=level;else pixelLevel=level;
-        Invalidate();
+    void FilterSlider(){
+        bool blur=editTool==EditTool.Blur;
+        int level=blur?blurLevel:pixelLevel;
+        string label=blur?Local("Blur strength","Força do desfoque","ぼかしの強さ")
+            :Local("Pixelate strength","Força da pixelização","モザイクの強さ");
+        Adjust(34,label,level,n=>{if(blur)blurLevel=n;else pixelLevel=n;},0,filterSteps.Length-1,"",true);
     }
     static bool IsFilter(EditTool tool){return tool==EditTool.Pixelate||tool==EditTool.Blur;}
     void FilterSelection(Graphics target,Rectangle rect,Rectangle area,Rectangle dest,ImageAttributes tone,EditTool tool){
@@ -496,7 +496,7 @@ partial class Still:Form {
             }
         }else if(editing&&pendingSnap!=null){
             var s=pendingSnap.Value;
-            if(s.crop!=crop||s.bright!=bright||s.contrast!=contrast||s.saturation!=saturation||s.temp!=temp||s.sharpen!=sharpen||s.vignette!=vignette||s.straighten!=straighten)
+            if(s.pixelLevel!=pixelLevel||s.blurLevel!=blurLevel||s.crop!=crop||s.bright!=bright||s.contrast!=contrast||s.saturation!=saturation||s.temp!=temp||s.sharpen!=sharpen||s.vignette!=vignette||s.straighten!=straighten)
                 PushUndo(s);
         }
         markRect=Rectangle.Empty;strokeDraft.Clear();pendingSnap=null;
@@ -509,23 +509,24 @@ partial class Still:Form {
     }
     Action<int> adjusting;
     int adjMin=-100,adjMax=100;
-    bool beforeTone;
+    bool beforeTone,adjustingFilter;
     void DragValue(int x){
         if(adjusting==null)return;
         int v=adjMin<0
             ?Limit((int)Math.Round((x-(W-130))*(double)adjMax/107),adjMin,adjMax)
             :Limit((int)Math.Round((x-(W-239))*(double)adjMax/214),0,adjMax);
-        adjusting(v);activeLook="";Invalidate();
+        adjusting(v);if(!adjustingFilter)activeLook="";Invalidate();
     }
-    void Adjust(int y,string label,int value,Action<int> change,int min=-100,int max=100,string unit=""){
+    void Adjust(int y,string label,int value,Action<int> change,int min=-100,int max=100,string unit="",bool strength=false){
         int x=W-243;
         Label(label,new Rectangle(x,y,134,21),light);
         var readout=new Rectangle(x+168,y,59,21);
         Well(readout);
-        string txt=min<0?value.ToString("+0;-0;0")+unit:value.ToString()+unit;
-        Label(txt,readout,value==0?muted:accent,mono,1);
-        Hot(readout,()=>{if(value!=0){PushUndo();change(0);activeLook="";Invalidate();}},T("Reset ")+label.ToLowerInvariant());
-        int cy=y+(H<600?29:32);
+        int reset=strength?DefaultFilterLevel:0;
+        string txt=strength?(value+1)+" / "+(max+1):min<0?value.ToString("+0;-0;0")+unit:value.ToString()+unit;
+        Label(txt,readout,!strength&&value==0?muted:accent,strength?font:mono,1);
+        Hot(readout,()=>{if(value!=reset){PushUndo();change(reset);if(!strength)activeLook="";Invalidate();}},T("Reset ")+label.ToLowerInvariant());
+        int cy=y+(strength?30:H<600?29:32);
         Well(new Rectangle(W-239,cy-3,219,6));
         int at;
         if(min<0){
@@ -535,11 +536,15 @@ partial class Still:Form {
         }else{
             at=(W-239)+(int)Math.Round(value*214.0/max);
             Box(new Rectangle(W-239,cy-1,Math.Max(1,at-(W-239)),3),accent);
-            for(int i=0;i<=4;i++)Line(W-239+53*i,cy+5,W-239+53*i,cy+7,i==0?accent:muted);
+            int ticks=strength?max:4;
+            for(int i=0;i<=ticks;i++){
+                int tx=W-239+(int)Math.Round(i*214.0/ticks);
+                Line(tx,cy+5,tx,cy+7,i==reset?accent:muted);
+            }
         }
         var cap=new Rectangle(at-5,cy-8,11,17);
         Plate(cap,true);Edge(cap,ink);Line(at,cy-4,at,cy+4,accent);
-        Hot(new Rectangle(x,cy-9,228,18),()=>{pendingSnap=CaptureEdit();adjMin=min;adjMax=max;adjusting=change;Capture=true;DragValue(mouse.X);},"Drag to adjust   ·   Click the number to reset");
+        Hot(new Rectangle(x,cy-9,228,18),()=>{pendingSnap=CaptureEdit();adjMin=min;adjMax=max;adjustingFilter=strength;adjusting=change;Capture=true;DragValue(mouse.X);},"Drag to adjust   ·   Click the number to reset");
     }
     void EnsureHistogram(){
         string key=(beforeTone?"0":bright+","+contrast+","+saturation+","+temp);
@@ -604,30 +609,27 @@ partial class Still:Form {
         EnsureWorkPreview();
         Bitmap live=beforeTone?editWork:(editSharp??editWork);
         TitleBar();Plate(new Rectangle(0,32,W,42));barY=39;
-        int x=Key(10,77,"Viewer",()=>LeaveEdit(true),"prev");
-        x=Key(x,63,"Undo",undoStack.Count>0?(Action)UndoEdit:null,"","Undo   Ctrl+Z");
-        x=Key(x,63,"Redo",redoStack.Count>0?(Action)RedoEdit:null,"","Redo   Ctrl+Y");
-        x=Key(x,64,"Reset",()=>{PushUndo();wallFill=ink;editFlipX=editFlipY=contain=false;
+        bool slim=IsFilter(editTool)&&W<880;
+        int x=Key(10,slim?61:77,"Viewer",()=>LeaveEdit(true),slim?"":"prev");
+        x=Key(x,slim?49:63,"Undo",undoStack.Count>0?(Action)UndoEdit:null,"","Undo   Ctrl+Z");
+        x=Key(x,slim?49:63,"Redo",redoStack.Count>0?(Action)RedoEdit:null,"","Redo   Ctrl+Y");
+        x=Key(x,slim?51:64,"Reset",()=>{PushUndo();wallFill=ink;editFlipX=editFlipY=contain=false;
             editTurns=bright=contrast=saturation=temp=sharpen=vignette=straighten=ratio=0;
             pixelLevel=blurLevel=DefaultFilterLevel;marks.Clear();activeLook="";RebuildEditBitmap();ResetCrop();
             beforeWall=new Rectangle(Point.Empty,edit.Size);restoreWidth="";});
         bool compactClear=marks.Count>0&&W<950;
-        int titleEnd=compactClear?W-340:W-260;
-        if(IsFilter(editTool)){
-            bool blur=editTool==EditTool.Blur;
-            int left=titleEnd-164,level=blur?blurLevel:pixelLevel;
-            string tip=blur?Local("Reset blur strength","Redefinir desfoque","ぼかしの強さをリセット")
-                :Local("Reset pixelation strength","Redefinir pixelização","モザイク強度をリセット");
-            string less=blur?Local("Less blur","Menos desfoque","ぼかしを弱く"):Local("Finer blocks","Blocos menores","細かく");
-            string more=blur?Local("More blur","Mais desfoque","ぼかしを強く"):Local("Larger blocks","Blocos maiores","粗く");
-            Key(left,29,"−",level>0?(Action)(()=>SetFilterLevel(blur,level-1)):null,"",less);
-            Key(left+32,100,Local("Strength","Força","強さ")+" "+(level+1),()=>SetFilterLevel(blur,DefaultFilterLevel),"",tip);
-            Key(left+135,29,"+",level<filterSteps.Length-1?(Action)(()=>SetFilterLevel(blur,level+1)):null,"",more);
-            titleEnd=left-6;
-        }
+        bool strength=IsFilter(editTool);
+        int modeX=strength?W-493:W-248;
+        int clearX=modeX-86;
+        int titleEnd=(compactClear?clearX:modeX)-6;
         if(titleEnd-x>=54)Label(Path.GetFileName(file),new Rectangle(x+8,39,titleEnd-x-8,27),light);
-        if(compactClear)Key(W-334,80,T("Clear ")+marks.Count,ClearMarks,"","Clear all drawings & redactions");
-        Key(W-248,109,"Crop",()=>Editor(false),"crop","",!wallMode);Key(W-136,122,"Wallpaper",()=>Editor(true),"desk","",wallMode);
+        if(compactClear){
+            int clearWidth=Math.Min(80,modeX-x-6);
+            Key(modeX-6-clearWidth,clearWidth,clearWidth<52?"×":T("Clear ")+marks.Count,ClearMarks,"","Clear all drawings & redactions");
+        }
+        Key(modeX,109,"Crop",()=>Editor(false),"crop","",!wallMode);
+        Key(modeX+112,122,"Wallpaper",()=>Editor(true),"desk","",wallMode);
+        if(strength)FilterSlider();
         Box(new Rectangle(0,74,W-256,H-74),ink);
         var stage=new Rectangle(26,98,W-308,H-167);
         if(wallMode&&contain){
