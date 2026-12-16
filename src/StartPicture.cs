@@ -145,7 +145,7 @@ partial class Still {
         add("Centre picture",false,()=>{artX=artY=500;SaveArt();});
         menu.Items.Add(new ToolStripSeparator());
         add("Edit background…",false,()=>BeginBackdrop());
-        if(back.source!="colour"){
+        if(!ProceduralBack){
             add("Wallpaper effects…",false,()=>BeginBackdrop(null,true));
             add(Backdrop.Effects[back.effect]+" (background)",back.pixel,TogglePixel);
         }

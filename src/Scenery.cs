@@ -40,7 +40,7 @@ class Backdrop {
         Func<string,int,int,int,int> num=(k,lo,hi,def)=>{int v;return d.ContainsKey(k)&&Int32.TryParse(d[k],out v)?Clamp(v,lo,hi):def;};
         Func<string,int,int> hex=(k,def)=>{int v;return d.ContainsKey(k)&&Int32.TryParse(d[k],System.Globalization.NumberStyles.HexNumber,null,out v)?v&0xffffff:def;};
         string s;
-        if(d.TryGetValue("source",out s)&&new[]{"sky","desktop","picture","folder","colour"}.Contains(s))b.source=s;
+        if(d.TryGetValue("source",out s)&&new[]{"sky","desktop","picture","folder","faves","colour","gradient","grid","dots"}.Contains(s))b.source=s;
         if(d.TryGetValue("path",out s))b.path=s;
         if(d.TryGetValue("folder",out s))b.folder=s;
         if(d.TryGetValue("tint-mode",out s)&&new[]{"sync","blue","custom","none"}.Contains(s))b.tintMode=s;
@@ -95,8 +95,9 @@ partial class Still {
         Rotation();
     }
     void SaveBackdrop(){Store("background.txt",back.Lines());Rotation();}
+    bool ProceduralBack{get{return back.source=="colour"||back.source=="gradient"||back.source=="grid"||back.source=="dots";}}
     void Rotation(){
-        if(back.source=="folder"&&back.every>0&&!test){
+        if((back.source=="folder"||back.source=="faves")&&back.every>0&&!test){
             if(backTimer==null){
                 backTimer=new Timer();
                 // Rotate only while the start screen is actually showing.
@@ -106,10 +107,16 @@ partial class Still {
         }else if(backTimer!=null)backTimer.Stop();
     }
     void NextBackground(){
-        if(!Directory.Exists(back.folder)){Say("That folder is no longer available");return;}
-        var files=Directory.EnumerateFiles(back.folder)
-            .Where(f=>extensions.Contains(Path.GetExtension(f).ToLowerInvariant())).ToList();
-        if(files.Count==0){Say("No pictures in that folder");return;}
+        List<string> files;
+        if(back.source=="faves"){
+            files=favourites.Where(File.Exists).ToList();
+            if(files.Count==0){Say("No favourites yet   ·   Press F on a photo to star it");return;}
+        }else{
+            if(!Directory.Exists(back.folder)){Say("That folder is no longer available");return;}
+            files=Directory.EnumerateFiles(back.folder)
+                .Where(f=>extensions.Contains(Path.GetExtension(f).ToLowerInvariant())).ToList();
+            if(files.Count==0){Say("No pictures in that folder");return;}
+        }
         if(files.Count>1)files.Remove(back.path);
         back.path=files[shuffle.Next(files.Count)];back.x=back.y=500;
         if(!backgroundOpen){SaveBackdrop();if(cfg["syncsrc"]=="App background")Palette();}
@@ -128,7 +135,7 @@ partial class Still {
         string sky=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Still-sky.jpg");
         switch(back.source){
             case "desktop":return stockDesktop?sky:wallPath;
-            case "picture":case "folder":return File.Exists(back.path)?back.path:sky;
+            case "picture":case "folder":case "faves":return File.Exists(back.path)?back.path:sky;
             default:return sky;
         }
     }
@@ -158,25 +165,8 @@ partial class Still {
     void PaintScenery(Rectangle bounds){
         if(bounds.Width<=0||bounds.Height<=0)return;
         if(busy){Shade(bounds,Rgb(0x212327),Rgb(0x101114));return;}
-        if(back.source=="colour"){
-            Color topCol,botCol;
-            if(back.tintMode=="sync"&&On("sync")&&cfg["bgtint"]=="Accent"){
-                var t=BackTint;
-                topCol=Mix(Rgb(0x1c1e22),t,14);
-                botCol=Mix(Rgb(0x141619),t,9);
-            }else if(back.tintMode=="sync"||back.tintMode=="none"){
-                bool deep=cfg["bgtint"]=="Deep";
-                topCol=Rgb(deep?0x111215:0x1e2024);
-                botCol=Rgb(deep?0x0b0c0e:0x15171a);
-            }else{
-                topCol=Mix(Rgb(back.colour),ink,back.dim*2/3);
-                botCol=Mix(topCol,ink,45);
-            }
-            if(back.dim>0&&(back.tintMode=="sync"||back.tintMode=="none")){
-                topCol=Mix(topCol,ink,back.dim*2/3);
-                botCol=Mix(botCol,ink,back.dim*2/3);
-            }
-            Shade(bounds,topCol,botCol);
+        if(ProceduralBack){
+            PaintProceduralBack(bounds);
             return;
         }
         string file=BackFile(),key=SceneKey(bounds,file);
@@ -194,6 +184,67 @@ partial class Still {
         int d=sceneryKey==key?Divider:Math.Max(1,(bounds.Width+scenery.Width-1)/scenery.Width);
         g.DrawImage(scenery,new Rectangle(bounds.X,bounds.Y,scenery.Width*d,scenery.Height*d),0,0,scenery.Width,scenery.Height,GraphicsUnit.Pixel);
         g.Restore(state);
+    }
+    void PaintProceduralBack(Rectangle bounds){
+        Color baseTint=back.tintMode=="none"?Rgb(0x6e737d):BackTint;
+        int strength=back.tintMode=="none"?0:back.tint;
+        Color topCol,botCol;
+        if(back.source=="colour"){
+            if(back.tintMode=="sync"&&On("sync")&&cfg["bgtint"]=="Accent"){
+                topCol=Mix(Rgb(0x1c1e22),baseTint,14);botCol=Mix(Rgb(0x141619),baseTint,9);
+            }else if(back.tintMode=="sync"||back.tintMode=="none"){
+                bool deep=cfg["bgtint"]=="Deep";
+                topCol=Rgb(deep?0x111215:0x1e2024);botCol=Rgb(deep?0x0b0c0e:0x15171a);
+            }else{
+                topCol=Mix(Rgb(back.colour),ink,back.dim*2/3);botCol=Mix(topCol,ink,45);
+            }
+            if(back.dim>0&&(back.tintMode=="sync"||back.tintMode=="none")){
+                topCol=Mix(topCol,ink,back.dim*2/3);botCol=Mix(botCol,ink,back.dim*2/3);
+            }
+            Shade(bounds,topCol,botCol);
+            return;
+        }
+        int dim=back.dim;
+        if(back.source=="gradient"){
+            Color hi=Mix(Rgb(0x1f2228),baseTint,Math.Max(14,strength*44/100));
+            Color lo=Mix(Rgb(0x0d0e11),baseTint,Math.Max(4,strength*12/100));
+            if(dim>0){hi=Mix(hi,ink,dim*3/4);lo=Mix(lo,ink,dim*3/4);}
+            Shade(bounds,hi,lo);
+            using(var path=new GraphicsPath()){
+                var glowR=new Rectangle(bounds.X-bounds.Width/5,bounds.Y-bounds.Height/3,bounds.Width*7/5,bounds.Height*6/5);
+                path.AddEllipse(glowR);
+                using(var br=new PathGradientBrush(path)){
+                    int a=Limit((100-dim)*Math.Max(24,strength*72/100)/100,0,90);
+                    br.CenterColor=Color.FromArgb(a,baseTint);
+                    br.SurroundColors=new[]{Color.FromArgb(0,0,0,0)};
+                    g.FillRectangle(br,bounds);
+                }
+            }
+            return;
+        }
+        topCol=Mix(Rgb(0x17191d),baseTint,strength*10/100);
+        botCol=Mix(Rgb(0x0e1013),baseTint,strength*6/100);
+        if(dim>0){topCol=Mix(topCol,ink,dim*2/3);botCol=Mix(botCol,ink,dim*2/3);}
+        Shade(bounds,topCol,botCol);
+        int pitch=Limit(18*back.zoom/100,14,48);
+        if(back.source=="grid"){
+            Color minor=Color.FromArgb(Limit((100-dim)*26/100,4,34),Mix(Rgb(0x9ca3af),baseTint,strength*55/100));
+            Color major=Color.FromArgb(Limit((100-dim)*58/100,8,72),baseTint);
+            using(var pm=new Pen(minor))using(var pM=new Pen(major)){
+                int idx=0;
+                for(int gx=bounds.Left+pitch;gx<bounds.Right;gx+=pitch,idx++)
+                    g.DrawLine(idx%4==3?pM:pm,gx,bounds.Top,gx,bounds.Bottom);
+                idx=0;
+                for(int gy=bounds.Top+pitch;gy<bounds.Bottom;gy+=pitch,idx++)
+                    g.DrawLine(idx%4==3?pM:pm,bounds.Left,gy,bounds.Right,gy);
+            }
+        }else if(back.source=="dots"){
+            int dotA=Limit((100-dim)*72/100,10,88);
+            fillBrush.Color=Color.FromArgb(dotA,Mix(Rgb(0x8e95a2),baseTint,strength*65/100));
+            for(int gy=bounds.Top+pitch/2;gy<bounds.Bottom;gy+=pitch)
+                for(int gx=bounds.Left+pitch/2;gx<bounds.Right;gx+=pitch)
+                    g.FillRectangle(fillBrush,gx,gy,2,2);
+        }
     }
     Rectangle BackPlacement(Rectangle bounds){
         if(backImageSize.IsEmpty)return Rectangle.Empty;
@@ -302,7 +353,7 @@ partial class Still {
         backgroundOpen=false;backDrag=null;Capture=false;
         if(keep){
             SaveBackdrop();
-            skyMode=back.source=="colour"?"plain":back.tintMode=="blue"?"blue":"sync";
+            skyMode=ProceduralBack?"plain":back.tintMode=="blue"?"blue":"sync";
             SaveArt();
             if(cfg["syncsrc"]=="App background")Palette();
         }else Rotation();
@@ -328,7 +379,7 @@ partial class Still {
             return picker.ShowDialog(this)==DialogResult.OK?picker.Color.ToArgb()&0xffffff:(int?)null;
     }
     void StartBackDrag(){
-        if(back.source=="colour")return;
+        if(ProceduralBack)return;
         var anchor=mouse;int ox=back.x,oy=back.y;
         Capture=true;
         backDrag=p=>{
@@ -362,8 +413,8 @@ partial class Still {
         Plate(new Rectangle(0,H-39,W,39));
         hits.Clear();
         int x=W-352;
-        Hot(new Rectangle(0,32,x,H-32),StartBackDrag,back.source=="colour"?"":"Drag to position   ·   Scroll to zoom");
-        if(back.source!="colour"){
+        Hot(new Rectangle(0,32,x,H-32),StartBackDrag,ProceduralBack?"":"Drag to position   ·   Scroll to zoom");
+        if(!ProceduralBack){
             barY=H-33;
             Label("Drag to position   ·   Scroll to zoom   ·   Space toggles the card",new Rectangle(14,H-39,x-28,39),muted);
         }
@@ -377,40 +428,50 @@ partial class Still {
 
         if(fxPage)DrawEffects(u,y);
         else{
-        Section("SOURCE",u,y,322);y+=24;barY=y;
+        Section("SOURCE",u,y,322);y+=22;barY=y;
         Key(u,106,"Sky",()=>back.source="sky","","Painted sky",back.source=="sky");
         Key(u+108,106,"Desktop",()=>{back.source="desktop";back.tintMode="none";},"desk","Windows wallpaper",back.source=="desktop");
         Key(u+216,106,"Colour…",()=>{var c=PickColour(back.colour);if(c!=null){back.colour=c.Value;back.source="colour";back.tintMode="custom";}},"","Solid colour",back.source=="colour");
-        y+=30;barY=y;
+        y+=29;barY=y;
         Key(u,106,"Picture…",ChooseBackPicture,"open","One picture",back.source=="picture");
         Key(u+108,106,"Folder…",ChooseBackFolder,"grid","Shuffle a folder",back.source=="folder");
-        if(back.source=="folder"){
+        Key(u+216,106,"Favourites",()=>{back.source="faves";NextBackground();},"star","Shuffle your starred pictures",back.source=="faves");
+        y+=29;barY=y;
+        Key(u,106,"Gradient",()=>back.source="gradient","","Atmospheric accent gradient",back.source=="gradient");
+        Key(u+108,106,"Grid",()=>back.source="grid","","Architectural drafting grid",back.source=="grid");
+        Key(u+216,106,"Dots",()=>back.source="dots","","Minimal dot matrix",back.source=="dots");
+        y+=30;
+        bool shuffleMode=back.source=="folder"||back.source=="faves";
+        int nameW=shuffleMode?214:322;
+        var name=new Rectangle(u,y,nameW,24);Well(name);
+        string what=back.source=="sky"?"Painted sky":back.source=="desktop"?(stockDesktop?"Windows default · painted sky":"Desktop wallpaper"):
+            back.source=="colour"?"#"+back.colour.ToString("X6"):back.source=="gradient"?"Accent studio gradient":back.source=="grid"?"Drafting grid":back.source=="dots"?"Dot matrix":
+            back.source=="faves"?(String.IsNullOrEmpty(back.path)?"Favourites":Path.GetFileName(back.path)):
+            back.source=="folder"?Path.GetFileName(back.folder.TrimEnd('\\'))+"   ·   "+Path.GetFileName(back.path):Path.GetFileName(back.path);
+        if(back.source=="colour")Box(new Rectangle(name.Right-20,name.Y+5,14,14),Rgb(back.colour));
+        Label(what,new Rectangle(u+8,y,nameW-26,24),muted,small);
+        if(shuffleMode){
+            barY=y-1;
             int[] steps={0,1,5,15,60};
-            Key(u+216,70,back.every==0?"Manual":back.every<60?back.every+" min":"1 hr",()=>{
+            Key(u+218,68,back.every==0?"Manual":back.every<60?back.every+" min":"1 hr",()=>{
                 back.every=steps[(Array.IndexOf(steps,back.every)+1)%steps.Length];
             },"","Change automatically");
             Key(u+288,34,"",NextBackground,"next","Next picture");
         }
-        y+=30;
-        var name=new Rectangle(u,y,322,22);Well(name);
-        string what=back.source=="sky"?"Painted sky":back.source=="desktop"?(stockDesktop?"Windows default · painted sky":"Desktop wallpaper"):
-            back.source=="colour"?"#"+back.colour.ToString("X6"):back.source=="folder"?Path.GetFileName(back.folder.TrimEnd('\\'))+"   ·   "+Path.GetFileName(back.path):Path.GetFileName(back.path);
-        if(back.source=="colour")Box(new Rectangle(name.Right-20,name.Y+4,14,14),Rgb(back.colour));
-        Label(what,new Rectangle(u+8,y,296,22),muted,small);
-        y+=31;
+        y+=29;
 
-        Section("TINT",u,y,322);y+=24;barY=y;
+        Section("TINT",u,y,322);y+=22;barY=y;
         Key(u,79,"Desktop",()=>back.tintMode="sync","","Follow the wallpaper accent",back.tintMode=="sync");
         Key(u+81,79,"Blue",()=>back.tintMode="blue","","",back.tintMode=="blue");
         Key(u+162,79,"Custom…",()=>{var c=PickColour(back.hue);if(c!=null){back.hue=c.Value;back.tintMode="custom";}},"","",back.tintMode=="custom");
         Key(u+243,79,"None",()=>back.tintMode="none","","Original colours",back.tintMode=="none");
         if(back.tintMode=="custom")Box(new Rectangle(u+162+66,y+10,7,7),Rgb(back.hue));
-        y+=32;
+        y+=30;
         if(back.tintMode!="none"){BackSlider(u,y,"Strength",back.tint,0,100,100,"%",v=>back.tint=v);}
-        y+=38;
+        y+=36;
 
-        Section("IMAGE",u,y,322);y+=24;
-        int step=Math.Max(36,Math.Min(42,(H-54-y-31)/4));
+        Section("IMAGE",u,y,322);y+=22;
+        int step=Math.Max(34,Math.Min(40,(H-54-y-31)/4));
         BackSlider(u,y,"Zoom",back.zoom,100,400,100,"%",v=>back.zoom=v);y+=step;
         BackSlider(u,y,"Dim",back.dim,0,90,10,"%",v=>back.dim=v);y+=step;
         BackSlider(u,y,"Blur",back.blur,0,40,0,"",v=>back.blur=v);y+=step;
@@ -434,7 +495,7 @@ partial class Still {
         }
     }
     void DrawEffects(int u,int y){
-        if(back.source=="colour"){
+        if(ProceduralBack){
             Label("Choose a picture to use effects.",new Rectangle(u,y,322,30),muted);
             barY=y+37;Key(u,150,"Choose picture…",ChooseBackPicture,"open");return;
         }
