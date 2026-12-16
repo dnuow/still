@@ -6,7 +6,7 @@
 
 **Lightweight, GPU-accelerated Windows image viewer, gallery, and copy editor.**
 
-*Tactile graphite hardware UI · ~40 MB RAM · 0 ms idle CPU · Zero bloat*
+*~40 MB RAM · 0 ms idle CPU*
 
 [![Latest Release](https://img.shields.io/github/v/release/dnuow/still?style=flat-square&color=BDC59B&labelColor=18191C)](https://github.com/dnuow/still/releases/latest)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-18191C?style=flat-square&labelColor=232528)
