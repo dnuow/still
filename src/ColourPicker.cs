@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
@@ -12,8 +12,8 @@ partial class Still {
 
     sealed class ColourPicker:WorkflowDialog {
         readonly Still owner;
-        readonly Rectangle field=new Rectangle(17,49,248,210),rail=new Rectangle(278,49,18,210);
-        readonly Rectangle original=new Rectangle(316,69,72,44);
+        readonly Rectangle field=new Rectangle(18,51,240,220),rail=new Rectangle(275,51,16,220);
+        readonly Rectangle original=new Rectangle(316,69,91,44);
         readonly TextBox[] inputs=new TextBox[4];
         readonly Color initial;
         readonly Color[] palette;
@@ -22,24 +22,25 @@ partial class Still {
         double hue,saturation,brightness;
         int drag;
         bool syncing;
-        public ColourPicker(Still app,Color start):base(app,app.Local("Colour","Cor","色の選択"),482,358){
+        public ColourPicker(Still app,Color start):base(app,app.Local("Colour","Cor","色の選択"),524,374){
             owner=app;initial=start;
             palette=EditorFx.InkColors.Concat(new[]{app.accent,Rgb(0xbdc59b),Rgb(0xaf93dd),Rgb(0xff9862),Rgb(0x81858c),Color.Black}).ToArray();
             for(int i=0;i<4;i++){
                 var box=inputs[i]=new TextBox{BorderStyle=BorderStyle.None,Font=app.mono,BackColor=app.ink,ForeColor=app.light,
-                    Bounds=i==0?new Rectangle(354,134,100,20):new Rectangle(323+(i-1)*51,190,34,20),
+                    Bounds=i==0?new Rectangle(347,134,77,20):new Rectangle(466,180+(i-1)*34,36,20),
                     TextAlign=HorizontalAlignment.Center,AccessibleName=new[]{"Hex","Red","Green","Blue"}[i],TabIndex=i};
                 box.TextChanged+=delegate{if(!syncing)ReadInput(box);};
+                box.GotFocus+=delegate{Invalidate();};box.LostFocus+=delegate{Invalidate();};
                 Controls.Add(box);
             }
-            var cancel=new MetalKey(app){Bounds=new Rectangle(281,318,88,27),Text=app.T("Cancel"),DialogResult=DialogResult.Cancel};
-            ok=new MetalKey(app){Bounds=new Rectangle(375,318,90,27),Text=app.T("Save"),DialogResult=DialogResult.OK,primary=true};
-            copy=new MetalKey(app){Bounds=new Rectangle(316,232,149,27),Text=app.Local("Copy hex","Copiar hex","HEXをコピー")};
+            var cancel=new MetalKey(app){Bounds=new Rectangle(321,335,88,27),Text=app.T("Cancel"),DialogResult=DialogResult.Cancel};
+            ok=new MetalKey(app){Bounds=new Rectangle(415,335,91,27),Text=app.T("Save"),DialogResult=DialogResult.OK,primary=true};
+            copy=new MetalKey(app){Bounds=new Rectangle(431,128,75,27),Text=app.T("Copy")};
             copy.Click+=delegate{
                 try{Clipboard.SetText(Hex);copy.Text=app.Local("Copied","Copiado","コピー済み");}
                 catch(System.Runtime.InteropServices.ExternalException){System.Media.SystemSounds.Beep.Play();}
             };
-            inputs[0].TextChanged+=delegate{copy.Text=app.Local("Copy hex","Copiar hex","HEXをコピー");};
+            inputs[0].TextChanged+=delegate{copy.Text=app.T("Copy");};
             Controls.AddRange(new Control[]{copy,cancel,ok});AcceptButton=ok;CancelButton=cancel;
             SetColour(start,null);
         }
@@ -84,8 +85,21 @@ partial class Still {
             };
             return Color.FromArgb(channel(5),channel(3),channel(1));
         }
-        Rectangle Swatch(int i){return new Rectangle(17+i*38,274,34,24);}
+        Rectangle Swatch(int i){return new Rectangle(19+i*41,290,35,22);}
+        static Rectangle Track(int i){return new Rectangle(339,182+i*34,109,9);}
+        static Color Channel(Color c,int i,int v){
+            return Color.FromArgb(i==0?v:c.R,i==1?v:c.G,i==2?v:c.B);
+        }
+        int TrackAt(Point pt){
+            for(int i=0;i<3;i++)if(Rectangle.Inflate(Track(i),5,8).Contains(pt))return i+3;
+            return 0;
+        }
         void Adjust(Point pt){
+            if(drag>=3){
+                var track=Track(drag-3);
+                int v=Limit((int)Math.Round(255.0*(pt.X-track.X)/(track.Width-1)),0,255);
+                SetColour(Channel(value,drag-3,v),null);return;
+            }
             if(drag==1){
                 saturation=Limit(pt.X-field.X,0,field.Width-1)/(double)(field.Width-1);
                 brightness=1-Limit(pt.Y-field.Y,0,field.Height-1)/(double)(field.Height-1);
@@ -97,37 +111,81 @@ partial class Still {
             if(e.Button!=MouseButtons.Left)return;
             if(original.Contains(e.Location)){SetColour(initial,null);return;}
             for(int i=0;i<palette.Length;i++)if(Swatch(i).Contains(e.Location)){SetColour(palette[i],null);return;}
-            drag=field.Contains(e.Location)?1:Rectangle.Inflate(rail,5,0).Contains(e.Location)?2:0;
+            drag=field.Contains(e.Location)?1:Rectangle.Inflate(rail,5,0).Contains(e.Location)?2:TrackAt(e.Location);
             if(drag!=0){Capture=true;Adjust(e.Location);}
         }
-        protected override void OnMouseMove(MouseEventArgs e){if(drag!=0)Adjust(e.Location);}
+        protected override void OnMouseMove(MouseEventArgs e){
+            if(drag!=0){Adjust(e.Location);return;}
+            var pt=e.Location;
+            if(field.Contains(pt))Cursor=Cursors.Cross;
+            else if(TrackAt(pt)!=0)Cursor=Cursors.SizeWE;
+            else if(Rectangle.Inflate(rail,5,0).Contains(pt))Cursor=Cursors.SizeNS;
+            else if(original.Contains(pt)||SwatchAt(pt))Cursor=Cursors.Hand;
+            else Cursor=Cursors.Default;
+        }
+        bool SwatchAt(Point pt){
+            for(int i=0;i<palette.Length;i++)if(Swatch(i).Contains(pt))return true;
+            return false;
+        }
         protected override void OnMouseUp(MouseEventArgs e){drag=0;Capture=false;}
         protected override void OnMouseCaptureChanged(EventArgs e){if(!Capture)drag=0;}
-        void Caption(Graphics p,string title,int x,int y,int width){
-            TextRenderer.DrawText(p,title,owner.small,new Rectangle(x,y,width,18),owner.muted,
-                TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.NoPadding);
+        void Caption(string text,int x,int y,int width){
+            owner.Label(text,new Rectangle(x,y,width,18),owner.muted,owner.small,1,true);
         }
         protected override void OnPaint(PaintEventArgs e){
             base.OnPaint(e);
-            var p=e.Graphics;
+            var previous=owner.g;
+            try{owner.g=e.Graphics;DrawPanel(e.Graphics);}
+            finally{owner.g=previous;}
+        }
+        void DrawPanel(Graphics p){
+            owner.Shade(new Rectangle(1,32,522,291),Rgb(0x292c31),Rgb(0x1d1f22));
+            owner.Well(Rectangle.Inflate(field,3,3));
+            owner.Well(Rectangle.Inflate(rail,2,3));
+            owner.Seam(305,46,228);
             using(var a=new LinearGradientBrush(field,Color.White,Hsv(hue,1,1),0f))
             using(var b=new LinearGradientBrush(field,Color.FromArgb(0,0,0,0),Color.Black,90f)){
                 p.FillRectangle(a,field);p.FillRectangle(b,field);
             }
-            using(var brush=new SolidBrush(Color.Black)){
-                for(int i=0;i<rail.Height;i++){
-                    brush.Color=Hsv(360.0*i/(rail.Height-1),1,1);p.FillRectangle(brush,rail.X,rail.Y+i,rail.Width,1);
-                }
-                brush.Color=initial;p.FillRectangle(brush,original);
-                brush.Color=value;p.FillRectangle(brush,390,69,75,44);
-                for(int i=0;i<palette.Length;i++){
-                    var sw=Swatch(i);brush.Color=palette[i];p.FillRectangle(brush,sw);
-                    p.DrawRectangle(value.ToArgb()==brush.Color.ToArgb()?Pens.White:Pens.Black,sw);
-                }
-                for(int i=0;i<4;i++){
-                    var r=i==0?new Rectangle(316,128,149,27):new Rectangle(316+(i-1)*51,184,47,27);
-                    brush.Color=owner.ink;p.FillRectangle(brush,r);p.DrawRectangle(Pens.Black,r);
-                }
+            using(var spectrum=new LinearGradientBrush(rail,Color.Red,Color.Red,90f)){
+                spectrum.InterpolationColors=new ColorBlend{
+                    Colors=new[]{Color.Red,Color.Yellow,Color.Lime,Color.Cyan,Color.Blue,Color.Magenta,Color.Red},
+                    Positions=new[]{0f,1f/6,2f/6,.5f,4f/6,5f/6,1f}
+                };
+                p.FillRectangle(spectrum,rail);
+            }
+            for(int i=0;i<=24;i++){
+                int tick=rail.Y+(int)Math.Round(i*(rail.Height-1)/24.0);
+                owner.Line(rail.X-(i%4==0?10:7),tick,rail.X-4,tick,i%4==0?owner.muted:Rgb(0x67696c));
+            }
+            Caption(owner.Local("Original","Original","元の色"),316,44,91);
+            Caption(owner.Local("New","Nova","新しい色"),415,44,91);
+            var next=new Rectangle(415,69,91,44);
+            owner.Well(Rectangle.Inflate(original,2,2));owner.Well(Rectangle.Inflate(next,2,2));
+            owner.Box(original,initial);owner.Box(next,value);
+            owner.Well(new Rectangle(316,128,110,27));
+            if(inputs[0].Focused)owner.Edge(new Rectangle(316,128,110,27),owner.signal);
+            Caption("HEX",317,133,30);
+            owner.Rule(316,164,190);
+            for(int i=0;i<3;i++){
+                var track=Track(i);
+                int channel=i==0?value.R:i==1?value.G:value.B;
+                var box=new Rectangle(462,track.Y-8,44,26);
+                owner.Well(box);if(inputs[i+1].Focused)owner.Edge(box,owner.signal);
+                owner.Label("RGB"[i].ToString(),new Rectangle(316,track.Y-8,17,26),owner.light,owner.mono,1,true);
+                owner.Well(Rectangle.Inflate(track,2,2));
+                using(var gradient=new LinearGradientBrush(track,Channel(value,i,0),Channel(value,i,255),0f))
+                    p.FillRectangle(gradient,track);
+                int sx=track.X+(int)Math.Round(channel*(track.Width-1)/255.0);
+                var thumb=new Rectangle(sx-4,track.Y-6,9,21);
+                owner.Shade(thumb,Rgb(0xe7e9ec),Rgb(0x848790));owner.Edge(thumb,owner.ink);
+                owner.Line(sx,track.Y-1,sx,track.Bottom,Rgb(0x41454a));
+            }
+            for(int i=0;i<palette.Length;i++){
+                var sw=Swatch(i);
+                owner.Well(Rectangle.Inflate(sw,2,2));
+                owner.Box(sw,palette[i]);
+                if(value.ToArgb()==palette[i].ToArgb())owner.Edge(Rectangle.Inflate(sw,3,3),owner.light);
             }
             int x=field.X+(int)Math.Round(saturation*(field.Width-1)),y=field.Y+(int)Math.Round((1-brightness)*(field.Height-1));
             p.SmoothingMode=SmoothingMode.AntiAlias;
@@ -135,12 +193,15 @@ partial class Still {
             p.SmoothingMode=SmoothingMode.None;
             int row=rail.Y+(int)Math.Round(hue*(rail.Height-1)/360);
             p.DrawRectangle(Pens.Black,rail.X-4,row-3,25,6);p.DrawRectangle(Pens.White,rail.X-3,row-2,23,4);
-            Caption(p,owner.Local("Original","Original","元の色"),316,48,72);
-            Caption(p,owner.Local("New","Nova","新しい色"),390,48,75);
-            Caption(p,"HEX",317,133,36);
-            for(int i=0;i<3;i++)Caption(p,"RGB"[i].ToString(),316+i*51,164,47);
-            p.DrawLine(Pens.Black,1,307,480,307);
-            Caption(p,owner.Local("Click Original to restore","Clique em Original para restaurar","元の色をクリックして戻す"),17,322,248);
+            owner.Plate(new Rectangle(1,323,522,50));
+            owner.Well(new Rectangle(16,335,247,27));
+            int[] levels={(int)Math.Round(hue)%360,(int)Math.Round(saturation*100),(int)Math.Round(brightness*100)};
+            for(int i=0;i<3;i++){
+                int left=20+i*81;
+                if(i>0)owner.Seam(left-2,340,17);
+                owner.Label("HSV"[i].ToString(),new Rectangle(left,335,25,27),owner.muted,owner.small,1,true);
+                owner.Label(levels[i]+(i==0?"°":"%"),new Rectangle(left+22,335,48,27),owner.signal,owner.mono,2,true);
+            }
         }
 #if TEST
         public void Exercise(){
@@ -150,7 +211,11 @@ partial class Still {
             inputs[1].Text="0";inputs[2].Text="255";Assert(Hex=="#00FF00","RGB to hex");
             drag=2;Adjust(new Point(280,rail.Y+139));drag=0;
             Assert(value.B==255&&value.R==0,"Hue rail");
-            SetColour(initial,null);
+            for(int i=0;i<3;i++){
+                drag=i+3;Adjust(Track(i).Location);Assert(value.ToArgb()==Channel(value,i,0).ToArgb(),"Slider low");
+                Adjust(new Point(Track(i).Right,0));Assert(value.ToArgb()==Channel(value,i,255).ToArgb(),"Slider high");
+            }
+            drag=0;SetColour(initial,null);
             preview=true;StartPosition=FormStartPosition.Manual;Location=new Point(-16000,-16000);Show();
             using(var image=new Bitmap(Width,Height)){DrawToBitmap(image,ClientRectangle);image.Save("picker.png");}
             Close();
