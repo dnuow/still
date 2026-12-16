@@ -20,6 +20,7 @@ partial class Still:Form {
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool SystemParametersInfoW(uint action,uint param,string file,uint flags);
     const string Types="*.png;*.apng;*.jpg;*.jpeg;*.jpe;*.jfif;*.bmp;*.dib;*.gif;*.tif;*.tiff;*.webp;*.heic;*.heif;*.avif;*.jxl;*.jxr;*.wdp;*.hdp;*.dds;*.tga;*.qoi;*.cr2;*.nef;*.arw;*.dng;*.orf;*.rw2;*.ico;*.cur";
     static readonly string[] extensions=Types.Replace("*","").Split(';');
+    static readonly HashSet<string> supportedExtensions=new HashSet<string>(extensions,StringComparer.OrdinalIgnoreCase);
     static string ResolveHome(){
         string dir=AppDomain.CurrentDomain.BaseDirectory;
         if(File.Exists(Path.Combine(dir,"portable.txt")))return Path.Combine(dir,"Data");
@@ -405,7 +406,7 @@ partial class Still:Form {
         if(batch!=null)return;
         if(paths==null||paths.Length==0||settings)return;
         if(Directory.Exists(paths[0])){Scan(Path.GetFullPath(paths[0]),true);return;}
-        var list=paths.Where(x=>paths.Length==1||extensions.Contains(Path.GetExtension(x).ToLowerInvariant())).Select(Path.GetFullPath).ToArray();
+        var list=paths.Where(x=>paths.Length==1||supportedExtensions.Contains(Path.GetExtension(x))).Select(Path.GetFullPath).ToArray();
         if(list.Length==0){Say("No supported pictures");return;}
         if(paths.Length==1&&!gallery&&!pasted&&names.Length>1){
             int found=Array.FindIndex(names,f=>String.Equals(f,list[0],PathComparison));
@@ -418,7 +419,7 @@ partial class Still:Form {
         if(show){if(editing)LeaveEdit(true);serial++;busy=false;requested=-1;Sheet(new string[0],dir);Say("Reading folder…");}
         try{
             var paths=await Task.Run(()=>{
-                var a=Directory.EnumerateFiles(dir).TakeWhile(x=>id==Volatile.Read(ref scan)).Where(x=>extensions.Contains(Path.GetExtension(x),StringComparer.OrdinalIgnoreCase)).ToArray();
+                var a=Directory.EnumerateFiles(dir).TakeWhile(x=>id==Volatile.Read(ref scan)).Where(x=>supportedExtensions.Contains(Path.GetExtension(x))).ToArray();
                 if(id!=scan)return a;
 
 #if LINUX
@@ -434,7 +435,7 @@ partial class Still:Form {
             if(at<0)return;
             names=paths;current=at;railFirst=-1;Invalidate();
             if(gallery&&folder==dir)Sheet(paths,dir);
-            else if(!gallery)PrefetchNext();
+            // Discover neighbours for the strip, but wait for navigation before decoding ahead.
         }catch(Exception ex){if(!IsDisposed&&id==scan)Say(ex.GetBaseException().Message);}
     }
     Size native;
@@ -521,6 +522,7 @@ partial class Still:Form {
             if(IsDisposed||id!=serial)return;
             Size actual=Size.Empty;
             var modified=File.GetLastWriteTimeUtc(path);
+            if(discover||crop||!String.Equals(path,aheadPath,PathComparison)||modified!=aheadStamp)DropAhead();
             GifPlayer anim=null;
             Bitmap b=null;int budget=crop?0:FitBudget();
             if(comparePair){
@@ -558,7 +560,7 @@ partial class Still:Form {
             if(anim!=null)StartGif(anim);
             if(crop)Editor(false);else if(inspect)FullPixels();
             if(discover)Scan(Path.GetDirectoryName(path),false);
-            if(!crop)PrefetchNext();
+            else if(!crop)PrefetchNext();
         }catch(Exception e){if(!IsDisposed&&id==serial)Say(T("Cannot open ")+Path.GetFileName(path)+"   "+e.GetBaseException().Message);}
         finally{
             if(id==serial){busy=false;openingArgs=false;requested=-1;if(!IsDisposed)Invalidate();}

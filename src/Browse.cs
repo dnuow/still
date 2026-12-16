@@ -73,7 +73,11 @@ partial class Still:Form {
         Filter(focus);
         if(selectedIndex==backIndex&&selectedIndex/cols>=backRow&&selectedIndex/cols<backRow+rows)rowOffset=backRow;
     }
+    string[] filterSource;
+    string previousQuery="";
+    bool previousReverse;
     void CancelSort(){
+        filterSource=null;previousQuery="";
         Interlocked.Increment(ref sortGeneration);sorted=sortSource=null;
     }
     // Sort the folder once off the UI thread. Typing only filters the cached order.
@@ -98,8 +102,27 @@ partial class Still:Form {
         if(sortBy==0){if(sortSource!=null)CancelSort();}
         else if(sortSource!=sheet||sortMode!=sortBy)SortFolder();
         var items=OrderedSheet;
-        IEnumerable<string> q=filter==""?items:items.Where(f=>Path.GetFileName(f).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0);
-        filtered=filter==""&&!reverse?items:(reverse?q.Reverse():q).ToArray();
+        // Only a longer query against the same ordered snapshot can reuse the previous matches.
+        bool narrow=items==filterSource&&previousQuery.Length>0&&filter.StartsWith(previousQuery,StringComparison.Ordinal);
+        var source=narrow?filtered:items;
+        bool flip=narrow?reverse!=previousReverse:reverse;
+        if(filter.Length==0){
+            filtered=flip?items.Reverse().ToArray():items;
+        }else{
+            var matches=new List<string>();
+            for(int i=0;i<source.Length;i++){
+                string path=source[flip?source.Length-1-i:i];
+                int start=path.Length;
+                while(start>0){
+                    char c=path[start-1];
+                    if(c==Path.DirectorySeparatorChar||c==Path.AltDirectorySeparatorChar||c==Path.VolumeSeparatorChar)break;
+                    start--;
+                }
+                if(path.IndexOf(filter,start,StringComparison.OrdinalIgnoreCase)>=0)matches.Add(path);
+            }
+            filtered=matches.ToArray();
+        }
+        previousQuery=filter;previousReverse=reverse;filterSource=items;
         pickAnchor=-1;selectedIndex=focus==null?0:Math.Max(0,Array.IndexOf(filtered,focus));
         rowOffset=selectedIndex/Math.Max(1,cols);tileVersion++;Invalidate();
     }

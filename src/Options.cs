@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -53,11 +53,16 @@ partial class Still:Form {
     void Defaults(){foreach(var s in labels){var a=s.Split('|');if(a.Length>2)cfg[a[0]]=a[2];}}
     void SaveConfig(){if(!settings)Store("still.ini",cfg.Select(p=>p.Key+"="+p.Value));}
     string[] Choices(string name){return labels.First(x=>x.StartsWith(name+"|")).Split('|').Skip(2).ToArray();}
-    string lastThumbQ;
+    string lastThumbQ,appliedFont;
     void Apply(){
         ApplyLanguage();
-        font.Dispose();font=PickFont(9,FontStyle.Regular,false,cfg["font"],"IBM Plex Sans","Segoe UI","Liberation Sans","Noto Sans","DejaVu Sans");
-        small.Dispose();small=PickFont(8,FontStyle.Regular,false,cfg["font"],"IBM Plex Sans","Segoe UI","Liberation Sans","Noto Sans","DejaVu Sans");
+        if(font==null||appliedFont!=cfg["font"]){
+            if(font!=null)font.Dispose();
+            if(small!=null)small.Dispose();
+            appliedFont=cfg["font"];
+            font=PickFont(9,FontStyle.Regular,false,appliedFont,"IBM Plex Sans","Segoe UI","Liberation Sans","Noto Sans","DejaVu Sans");
+            small=PickFont(8,FontStyle.Regular,false,appliedFont,"IBM Plex Sans","Segoe UI","Liberation Sans","Noto Sans","DejaVu Sans");
+        }
         railFirst=-1;
         slide.Interval=Number("delay")*1000;
         if(lastThumbQ!=cfg["thumbq"]){lastThumbQ=cfg["thumbq"];ClearThumbs();tileVersion++;}
