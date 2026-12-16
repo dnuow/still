@@ -224,7 +224,19 @@ partial class Still {
         var blueIcon=File.ReadAllBytes(iconPath);
         Assert(!blueIcon.SequenceEqual(sage)&&blueIcon.SequenceEqual(StripeIcon.Render(accent,true)),"Shortcut colour");
         Assert(!ShellIcon.Publish(iconPath,accent,false),"Unchanged file rewritten");
-        Options();cfg["sync"]="Off";cfg["custom"]="#fa793a";UpdateIcon();
+        Options();cfg["sync"]="Off";
+        using(var title=new Bitmap(W,32))
+        using(var painter=Graphics.FromImage(title)){
+            var previous=g;
+            try{
+                g=painter;
+                foreach(string colour in new[]{"#780014","#BDC59B"}){
+                    cfg["custom"]=colour;TitleBar();
+                    Assert(title.GetPixel(16,15).ToArgb()==signal.ToArgb(),"Title stripes match card ink "+colour);
+                }
+            }finally{g=previous;}
+        }
+        cfg["custom"]="#fa793a";UpdateIcon();
         Assert(iconColour==accent.ToArgb()&&blueIcon.SequenceEqual(File.ReadAllBytes(iconPath)),"Preview scope");
         Assert(WindowStripe(0).R>smallBlue.R&&WindowStripe(1).R>largeBlue.R,"Native orange icons");
         EndOptions(false);

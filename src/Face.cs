@@ -148,7 +148,7 @@ partial class Still:Form {
     }
     void Stripes(int x,int y,int k){
         g.SmoothingMode=SmoothingMode.AntiAlias;
-        fillBrush.Color=accent;
+        fillBrush.Color=signal;
         for(int i=0;i<3;i++){
             int a=x+6*k*i;
             g.FillPolygon(fillBrush,new[]{new Point(a,y+12*k),new Point(a+5*k,y),new Point(a+8*k,y),new Point(a+3*k,y+12*k)});
