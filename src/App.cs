@@ -161,7 +161,7 @@ partial class Still:Form {
         Store("window.txt",new[]{r.X.ToString(),r.Y.ToString(),r.Width.ToString(),r.Height.ToString(),WindowState==FormWindowState.Maximized?"1":"0"});
     }
     void Safe(Action a){try{a();}catch(Exception e){Say(e.GetBaseException().Message);}}
-    void Say(string message){notice=message;toast.Stop();toast.Start();Invalidate();}
+    void Say(string message){notice=T(message);toast.Stop();toast.Start();Invalidate();}
     bool artDirty;
     void SeedTone(){
         if(!On("sync"))return;
@@ -259,9 +259,9 @@ partial class Still:Form {
     void Pick(bool directory){
         string start=CurrentFolder();
         if(directory){
-            string chosen=FolderPicker.Show(this,"Open folder",start);
+            string chosen=FolderPicker.Show(this,T("Open folder"),start);
             if(!String.IsNullOrEmpty(chosen))Open(new[]{chosen});
-        }else using(var d=new OpenFileDialog{Filter="Pictures|"+Types+"|All files|*.*",Multiselect=true,InitialDirectory=start??""}){
+        }else using(var d=new OpenFileDialog{Filter=T("Pictures")+"|"+Types+"|"+T("All files")+"|*.*",Multiselect=true,InitialDirectory=start??""}){
             if(d.ShowDialog(this)==DialogResult.OK)Open(d.FileNames);
         }
     }
@@ -390,7 +390,7 @@ partial class Still:Form {
             if(crop)Editor(false);else if(inspect)FullPixels();
             if(discover)Scan(Path.GetDirectoryName(path),false);
             if(!crop)PrefetchNext();
-        }catch(Exception e){if(!IsDisposed&&id==serial)Say("Cannot open "+Path.GetFileName(path)+"   "+e.GetBaseException().Message);}
+        }catch(Exception e){if(!IsDisposed&&id==serial)Say(T("Cannot open ")+Path.GetFileName(path)+"   "+e.GetBaseException().Message);}
         finally{if(id==serial){busy=false;openingArgs=false;requested=-1;if(!IsDisposed)Invalidate();}decoding.Release();}
     }
     void Next(int d){
@@ -458,7 +458,7 @@ partial class Still:Form {
     void Play(){
         sliding=!sliding&&names.Length>1;
         slide.Interval=Number("delay")*1000;slide.Enabled=sliding;
-        Say(sliding?"Slideshow   ·   "+Number("delay")+" s":names.Length<2?"Open a folder for a slideshow":"Slideshow paused");
+        Say(sliding?T("Slideshow   ·   ")+Number("delay")+" s":names.Length<2?"Open a folder for a slideshow":"Slideshow paused");
     }
     void StopSlide(){sliding=false;slide.Stop();}
 

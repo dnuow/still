@@ -57,19 +57,19 @@ partial class Still {
             Request(two,1);
         }catch(Exception e){
             if(leftBmp!=null)leftBmp.Dispose();
-            Say("Cannot compare   "+e.GetBaseException().Message);
+            Say(T("Cannot compare   ")+e.GetBaseException().Message);
         }
     }
     void CopyPicks(){
         var files=new System.Collections.Specialized.StringCollection();
         files.AddRange(Picked());Clipboard.SetFileDropList(files);
-        Say("Copied "+files.Count+" files");
+        Say(T("Copied ")+files.Count+T(" files"));
     }
     void TransferPicks(bool move){
         var targets=Picked();
         if(targets.Length==0)return;
         string initial=!String.IsNullOrEmpty(lastTransferDir)&&Directory.Exists(lastTransferDir)?lastTransferDir:(!String.IsNullOrEmpty(folder)&&Directory.Exists(folder)?folder:null);
-        string dir=FolderPicker.Show(this,move?"Move selected images to folder":"Copy selected images to folder",initial);
+        string dir=FolderPicker.Show(this,T(move?"Move selected images to folder":"Copy selected images to folder"),initial);
         if(String.IsNullOrEmpty(dir)||!Directory.Exists(dir))return;
         lastTransferDir=dir;
         var moved=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -96,7 +96,7 @@ partial class Still {
                 selectedIndex=filtered.Length==0?0:Limit(keep,0,filtered.Length-1);
             }
         }
-        Say((move?"Moved ":"Copied ")+count+(count==1?" file to ":" files to ")+Path.GetFileName(dir));
+        Say((move?T("Moved "):T("Copied "))+count+(count==1?T(" file to "):T(" files to "))+Path.GetFileName(dir));
     }
     void RecycleGallery(){
         string[] targets=picks.Count>0?Picked():(selectedIndex>=0&&selectedIndex<filtered.Length?new[]{filtered[selectedIndex]}:new string[0]);
@@ -111,12 +111,12 @@ partial class Still {
         int keep=selectedIndex;
         Filter();
         selectedIndex=filtered.Length==0?0:Limit(keep,0,filtered.Length-1);
-        Say(targets.Length==1?"Moved to Recycle Bin":targets.Length+" files moved to Recycle Bin");
+        Say(targets.Length==1?"Moved to Recycle Bin":targets.Length+T(" files moved to Recycle Bin"));
     }
     void StarPicks(){
         var added=Picked().Except(favourites,StringComparer.OrdinalIgnoreCase).ToArray();
         favourites.InsertRange(0,added);
-        Say(added.Length==0?"Already in favourites":"Added "+added.Length+" to favourites");
+        Say(added.Length==0?"Already in favourites":T("Added ")+added.Length+T(" to favourites"));
         Store("favourites",favourites);
     }
     void PickBar(){
@@ -130,9 +130,9 @@ partial class Still {
             x=Key(x,64,"Back",()=>exportPanel=false);
             x=Key(x,85,jpegBatch?"JPEG":"PNG",()=>jpegBatch=!jpegBatch,"","Switch format. JPEG uses a white background.");
             int edge=limits[limitIndex];
-            x=Key(x,118,edge==0?"Original size":edge+" px max",()=>limitIndex=(limitIndex+1)%limits.Length,"","Limit longest side without enlarging");
-            Label(jpegBatch?"White background  /  Quality "+Number("jpeg"):"Preserve transparency",new Rectangle(x+8,H-37,W-x-180,37),light);
-            Primary(new Rectangle(W-165,barY,154,27),"Export "+picks.Count+" copies…",ChooseExport,"Choose destination folder");
+            x=Key(x,118,edge==0?"Original size":edge+T(" px max"),()=>limitIndex=(limitIndex+1)%limits.Length,"","Limit longest side without enlarging");
+            Label(jpegBatch?T("White background  /  Quality ")+Number("jpeg"):"Preserve transparency",new Rectangle(x+8,H-37,W-x-180,37),light);
+            Primary(new Rectangle(W-165,barY,154,27),T("Export ")+picks.Count+T(" copies…"),ChooseExport,"Choose destination folder");
             return;
         }
         x=Key(x,70,selecting?"Done":"Select",()=>selecting=!selecting,"","Select by clicking tiles, or use Ctrl / Shift + click",selecting);
@@ -147,17 +147,17 @@ partial class Still {
             }
             x=Key(x,62,"Clear",ClearPicks);
             int hidden=filter==""?0:picks.Count-filtered.Count(picks.Contains);
-            string status=hidden>0?picks.Count+" total / "+hidden+" hidden":picks.Count+" selected";
+            string status=hidden>0?picks.Count+T(" total / ")+hidden+T(" hidden"):picks.Count+T(" selected");
             var count=new Rectangle(x+4,barY,W-x-14,27);
-            Display(count);DisplayText(count,count.Width<116&&hidden>0?hidden+" hidden":status,micro);
+            Display(count);DisplayText(count,count.Width<116&&hidden>0?hidden+T(" hidden"):status,micro);
         }else{
             int shown=hoveredTile>=0&&hoveredTile<filtered.Length?hoveredTile:selectedIndex;
             if(filtered.Length>0)Label(Path.GetFileName(filtered[shown]),new Rectangle(x+9,H-37,W-x-215,37),light);
-            Label(filtered.Length+" images",new Rectangle(W-196,H-37,180,37),accent,mono,2);
+            Label(filtered.Length+T(" images"),new Rectangle(W-196,H-37,180,37),accent,mono,2);
         }
     }
     void ChooseExport(){
-        string chosen=FolderPicker.Show(this,"Save copies here. Existing files will be kept.",!String.IsNullOrEmpty(folder)&&Directory.Exists(folder)?folder:null);
+        string chosen=FolderPicker.Show(this,T("Save copies here. Existing files will be kept."),!String.IsNullOrEmpty(folder)&&Directory.Exists(folder)?folder:null);
         if(!String.IsNullOrEmpty(chosen))RunExport(chosen);
     }
     void ExportOne(string source,string dir,int edge,bool jpeg,int quality){
@@ -185,13 +185,13 @@ partial class Still {
         try{
             foreach(string path in files){
                 if(batch.IsCancellationRequested||IsDisposed)break;
-                progress="Exporting "+(saved+failed+1)+" / "+files.Length+"     "+Path.GetFileName(path);
+                progress=T("Exporting ")+(saved+failed+1)+" / "+files.Length+"     "+Path.GetFileName(path);
                 Invalidate();
                 try{await Task.Run(()=>ExportOne(path,dir,edge,jpeg,quality));saved++;}
                 catch(Exception ex){if(failed++==0)firstError=Path.GetFileName(path)+"   "+ex.GetBaseException().Message;}
             }
-            if(!IsDisposed)Say((batch.IsCancellationRequested?"Stopped   ":"")+saved+" saved"+
-                (failed==0?"":"   "+failed+" failed   "+firstError));
+            if(!IsDisposed)Say((batch.IsCancellationRequested?T("Stopped   "):"")+saved+T(" saved")+
+                (failed==0?"":"   "+failed+T(" failed   ")+firstError));
         }finally{
             batch.Dispose();batch=null;exportPanel=false;
             if(!IsDisposed)Invalidate();

@@ -166,7 +166,7 @@ partial class Still:Form {
         if(old!=next){
             if(hint==null&&next!=null&&next.tip.Length>0)
                 hint=new ToolTip{InitialDelay=520,ReshowDelay=110,AutoPopDelay=3500};
-            if(hint!=null)hint.SetToolTip(this,next==null?"":next.tip);
+            if(hint!=null)hint.SetToolTip(this,next==null?"":T(next.tip));
             if(old!=null)HoverDamage(old);if(next!=null)HoverDamage(next);}
         if(inspect)Invalidate(new Rectangle(8,screen.Bottom-48,225,40));
     }
@@ -303,7 +303,7 @@ partial class Still:Form {
     void MenuAt(Point p){
         var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=signal}};
         Action<string,string,Action> add=(label,key,click)=>{
-            var item=new ToolStripMenuItem(label){ShortcutKeyDisplayString=key,ForeColor=light,Padding=new Padding(10,4,12,4)};
+            var item=new ToolStripMenuItem(T(label)){ShortcutKeyDisplayString=key,ForeColor=light,Padding=new Padding(10,4,12,4)};
             item.Click+=delegate{Safe(click);};menu.Items.Add(item);
         };
         add("Open images…","Ctrl+O",()=>Pick(false));add("Open folder…","Ctrl+Shift+O",()=>Pick(true));add("Paste","Ctrl+V",Paste);

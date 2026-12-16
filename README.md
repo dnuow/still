@@ -22,6 +22,8 @@
   <img src="docs/start.png" alt="Still Start Screen" width="100%" />
 </p>
 
+**Language** · Press **F2 → Appearance → Language** for English, Português (Brasil) or 日本語. Choose **Save** to keep your selection.
+
 ## Highlights
 
 - **Direct2D GPU Acceleration** — native `d2d1.dll` viewer canvas with VRAM texture caching, zero-alloc surround glow, in-place animation updates, and automatic GDI+ fallback.

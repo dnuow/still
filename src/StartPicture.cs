@@ -114,14 +114,14 @@ partial class Still {
         if(HomeVisible)Invalidate();
     }
     void ChooseArt(){
-        using(var dlg=new OpenFileDialog{Title="Choose a start picture",Filter="Pictures|"+Types+"|All files|*.*"}){
+        using(var dlg=new OpenFileDialog{Title=T("Choose a start picture"),Filter=T("Pictures")+"|"+Types+"|"+T("All files")+"|*.*"}){
             if(dlg.ShowDialog(this)==DialogResult.OK)LoadArt(dlg.FileName,true);
         }
     }
     void ArtMenu(Point at){
         var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=signal}};
         Action<string,bool,Action> add=(label,on,click)=>{
-            var item=new ToolStripMenuItem(label){ForeColor=on?signal:light,ShortcutKeyDisplayString=on?"●":"",Padding=new Padding(9,4,10,4)};
+            var item=new ToolStripMenuItem(T(label)){ForeColor=on?signal:light,ShortcutKeyDisplayString=on?"●":"",Padding=new Padding(9,4,10,4)};
             item.Click+=delegate{Safe(click);};menu.Items.Add(item);
         };
         bool hasCustom=!String.IsNullOrEmpty(lastCustomArt)&&File.Exists(lastCustomArt);
@@ -129,7 +129,7 @@ partial class Still {
         if(hasCustom){
             string name=Path.GetFileName(lastCustomArt);
             if(name.Length>24)name=name.Substring(0,21)+"…";
-            add("Custom · "+name,String.Equals(artSource,lastCustomArt,StringComparison.OrdinalIgnoreCase),()=>LoadArt(lastCustomArt,true));
+            add(T("Custom · ")+name,String.Equals(artSource,lastCustomArt,StringComparison.OrdinalIgnoreCase),()=>LoadArt(lastCustomArt,true));
         }
         add("Desktop wallpaper",artSource=="",()=>LoadArt("",true));
         add("Stripes only",artSource=="-",()=>LoadArt("-",true));
@@ -139,7 +139,7 @@ partial class Still {
         add("Fine dither",artPixel==0,()=>{artPixel=0;SaveArt();});
         foreach(int n in new[]{2,3,4,6,1}){
             int step=n;
-            add(step==1?"Smooth":step+" px blocks",artPixel==step,()=>{artPixel=step;SaveArt();});
+            add(step==1?"Smooth":step+T(" px blocks"),artPixel==step,()=>{artPixel=step;SaveArt();});
         }
         menu.Items.Add(new ToolStripSeparator());
         add("Fill and drag",!artFit,()=>{artFit=false;SaveArt();});
@@ -149,7 +149,7 @@ partial class Still {
         add("Edit background…",false,()=>BeginBackdrop());
         if(!ProceduralBack){
             add("Wallpaper effects…",false,()=>BeginBackdrop(null,true));
-            add(Backdrop.Effects[back.effect]+" (background)",back.pixel,TogglePixel);
+            add(T(Backdrop.Effects[back.effect])+T(" (background)"),back.pixel,TogglePixel);
         }
         add("Sky · Match desktop",skyMode=="sync",()=>SetSky("sync"));
         add("Sky · Blue",skyMode=="blue",()=>SetSky("blue"));
@@ -443,7 +443,7 @@ partial class Still {
             // GDI+ text: TextRenderer loses this nested clip on the partial back buffer.
             var hint=g.TextRenderingHint;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             fillBrush.Color=light;
-            g.DrawString("Change picture",small,fillBrush,new RectangleF(tag.X+25,tag.Y+1,slot.Width-26,tag.Height),tagFormat);
+            g.DrawString(T("Change picture"),small,fillBrush,new RectangleF(tag.X+25,tag.Y+1,slot.Width-26,tag.Height),tagFormat);
             g.TextRenderingHint=hint;
             g.Restore(state);
         }

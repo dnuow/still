@@ -311,6 +311,18 @@ partial class Still {
         Assert(shotStore.Count>=15,"In-memory screenshots captured");
         Log("In-memory storage layer OK ("+store.List().Length+" state keys, "+shotStore.Count+" frames)");
         Log("Pixel panel, framing, persistence, wallpaper and release OK");
+        Assert(cfg["language"]=="English","Default language");
+        string savedFont=cfg["font"];
+        foreach(string locale in Choices("language").Skip(1)){
+            Options();cfg["language"]=locale;Apply();
+            Assert(T("Open image")!="Open image","Language preview");
+            foreach(var pair in tips)Assert(T(pair.Value)!=pair.Value,"Missing help: "+pair.Key);
+            EndOptions(false);Assert(T("Open image")=="Open image","Language cancel");
+            Options();cfg["language"]=locale;EndOptions(true);ReadConfig();
+            Assert(cfg["language"]==locale&&cfg["font"]==savedFont&&T("Save")!="Save","Language persistence");
+            cfg["language"]="English";Apply();SaveConfig();
+        }
+        Log("Language preview, help, cancel and persistence OK");
     }
     void EffectChecks(){
         var old=Backdrop.Parse(new[]{"pixel=on","cell=3"});

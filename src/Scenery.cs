@@ -367,11 +367,11 @@ partial class Still {
         Invalidate();
     }
     void ChooseBackPicture(){
-        using(var dlg=new OpenFileDialog{Title="Choose a background",Filter="Pictures|"+Types+"|All files|*.*"})
+        using(var dlg=new OpenFileDialog{Title=T("Choose a background"),Filter=T("Pictures")+"|"+Types+"|"+T("All files")+"|*.*"})
             if(dlg.ShowDialog(this)==DialogResult.OK)PickBackdropPath(dlg.FileName);
     }
     void ChooseBackFolder(){
-        string chosen=FolderPicker.Show(this,"Choose a folder to shuffle through",back.folder);
+        string chosen=FolderPicker.Show(this,T("Choose a folder to shuffle through"),back.folder);
         if(!String.IsNullOrEmpty(chosen))PickBackdropPath(chosen);
     }
     int? PickColour(int start){
@@ -395,7 +395,7 @@ partial class Still {
         Label(label,new Rectangle(x,y,200,18),light);
         var readout=new Rectangle(x+w-58,y,58,18);Well(readout);
         Label(value+unit,readout,value==zero?muted:signal,mono,1);
-        Hot(readout,()=>{set(zero);Invalidate();},"Reset "+label.ToLowerInvariant());
+        Hot(readout,()=>{set(zero);Invalidate();},T("Reset ")+label.ToLowerInvariant());
         int left=x+6,len=w-12,cy=y+(H<580?25:28);
         int at=left+(value-min)*len/(max-min),origin=left+(zero-min)*len/(max-min);
         Well(new Rectangle(left-2,cy-3,len+4,6));
@@ -457,7 +457,7 @@ partial class Still {
         if(shuffleMode){
             barY=y-1;
             int[] steps={0,1,5,15,60};
-            Key(u+218,68,back.every==0?"Manual":back.every<60?back.every+" min":"1 hr",()=>{
+            Key(u+218,68,back.every==0?"Manual":back.every<60?back.every+T(" min"):T("1 hr"),()=>{
                 back.every=steps[(Array.IndexOf(steps,back.every)+1)%steps.Length];
             },"","Change automatically");
             Key(u+288,34,"",NextBackground,"next","Next picture");

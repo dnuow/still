@@ -15,7 +15,7 @@ partial class Still {
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center,FormatFlags=StringFormatFlags.NoWrap,Trimming=StringTrimming.EllipsisCharacter})
             using(var brush=new SolidBrush(Rgb(0x17191b)))
-                g.DrawString(text,face,brush,r,format);
+                g.DrawString(T(text),face,brush,r,format);
         }finally{g.TextRenderingHint=old;}
     }
     void Display(Rectangle r){
@@ -44,7 +44,7 @@ partial class Still {
         DisplayText(r,label,dial);Hot(r,action,tip);
     }
     void Section(string title,int x,int y,int width){
-        int len=TextRenderer.MeasureText(title,micro).Width+9;
+        int len=TextRenderer.MeasureText(T(title),micro).Width+9;
         Label(title,new Rectangle(x,y,len,21),signal,micro);
         Rule(x+len,y+10,width-len);
     }
@@ -55,7 +55,7 @@ partial class Still {
         Glyph(icon,x+14,y+13,signal);Seam(x+43,y+9,23);
         Label(label,new Rectangle(x+57,y,124,42),light,dial);
         Label(key,new Rectangle(x+174,y,72,42),muted,small,2);
-        Hot(r,click,label+"   "+key);
+        Hot(r,click,T(label)+"   "+key);
     }
     void Welcome(){
         TitleBar();

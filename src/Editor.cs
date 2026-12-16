@@ -310,7 +310,7 @@ partial class Still:Form {
                 }
             }else Write(b,dest);
         }
-        Say("Saved "+Path.GetFileName(dest));
+        Say(T("Saved ")+Path.GetFileName(dest));
     }
     void SaveCopy(){
         if(editing&&wallMode){
@@ -325,15 +325,15 @@ partial class Still:Form {
             }
             if(wallTarget==1||wallTarget==2)SetLockScreen(path);
 #endif
-            string scope=wallTarget!=1&&wallMonitor>=0?" (Display "+(wallMonitor+1)+")":"";
-            Say(wallTarget==0?"Wallpaper applied"+scope:wallTarget==1?"Lock screen applied":"Desktop & lock screen applied"+scope);return;
+            string scope=wallTarget!=1&&wallMonitor>=0?T(" (Display ")+(wallMonitor+1)+")":"";
+            Say(wallTarget==0?T("Wallpaper applied")+scope:wallTarget==1?"Lock screen applied":T("Desktop & lock screen applied")+scope);return;
         }
-        using(var d=new SaveFileDialog{Title="Save a copy",Filter="PNG|*.png|JPEG|*.jpg",FilterIndex=saveJpg?2:1,AddExtension=true,OverwritePrompt=false,
+        using(var d=new SaveFileDialog{Title=T("Save a copy"),Filter="PNG|*.png|JPEG|*.jpg",FilterIndex=saveJpg?2:1,AddExtension=true,OverwritePrompt=false,
             FileName=(String.IsNullOrEmpty(file)?"Still":Path.GetFileNameWithoutExtension(file))+" - copy",InitialDirectory=pasted||String.IsNullOrEmpty(file)?Environment.GetFolderPath(Environment.SpecialFolder.MyPictures):Path.GetDirectoryName(file)}){
             if(d.ShowDialog(this)!=DialogResult.OK)return;
             if(File.Exists(d.FileName)){Say("Choose a new filename");return;}
             if(editing){using(var b=Output())Write(b,d.FileName);}else{FullPixels();Write(photo,d.FileName);}
-            Say("Saved "+Path.GetFileName(d.FileName));
+            Say(T("Saved ")+Path.GetFileName(d.FileName));
         }
     }
     Rectangle MapToPage(Rectangle box){
@@ -425,7 +425,7 @@ partial class Still:Form {
         Well(readout);
         string txt=min<0?value.ToString("+0;-0;0")+unit:value.ToString()+unit;
         Label(txt,readout,value==0?muted:accent,mono,1);
-        Hot(readout,()=>{if(value!=0){PushUndo();change(0);activeLook="";Invalidate();}},"Reset "+label.ToLowerInvariant());
+        Hot(readout,()=>{if(value!=0){PushUndo();change(0);activeLook="";Invalidate();}},T("Reset ")+label.ToLowerInvariant());
         int cy=y+(H<600?29:32);
         Well(new Rectangle(W-239,cy-3,219,6));
         int at;
@@ -572,7 +572,7 @@ partial class Still:Form {
                 Label("Apply to",new Rectangle(x,167,108,20),muted);
                 int displays=Screen.AllScreens.Length;
                 if(displays>1&&wallTarget!=1){
-                    string monLabel=wallMonitor<0?"All displays":"Display "+(wallMonitor+1);
+                    string monLabel=wallMonitor<0?"All displays":T("Display ")+(wallMonitor+1);
                     Button(new Rectangle(x+115,165,112,22),monLabel,()=>{wallMonitor=wallMonitor+1>=displays?-1:wallMonitor+1;wallDevice=wallMonitor<0?null:Screen.AllScreens[wallMonitor].DeviceName;ResetCrop();},wallMonitor>=0,"Target monitor for desktop wallpaper");
                 }
                 Button(new Rectangle(x,190,74,26),"Desktop",()=>{wallTarget=0;ResetCrop();},wallTarget==0,"Desktop wallpaper only");
@@ -586,7 +586,7 @@ partial class Still:Form {
             }
             var dims=OutputSize();
             Display(new Rectangle(x,226,228,25));
-            DisplayText(new Rectangle(x+8,226,211,25),dims.IsEmpty?"Invalid size":"OUTPUT     "+dims.Width+" × "+dims.Height,dial);
+            DisplayText(new Rectangle(x+8,226,211,25),dims.IsEmpty?"Invalid size":T("OUTPUT     ")+dims.Width+" × "+dims.Height,dial);
             bool showHist=H>=675,showTemp=H>=615;
             if(showHist)DrawHistogram(new Rectangle(x,257,228,44));
             y=showHist?318:Math.Min(284,H-278);
@@ -647,10 +647,10 @@ partial class Still:Form {
             Edge(Rectangle.Inflate(sw,-6,-6),ink);
             bx+=32;
         }
-        if(marks.Count>0)bx=Key(bx+6,68,"Clear "+marks.Count,()=>{PushUndo();marks.Clear();Invalidate();},"","Clear all drawings & redactions");
+        if(marks.Count>0)bx=Key(bx+6,68,T("Clear ")+marks.Count,()=>{PushUndo();marks.Clear();Invalidate();},"","Clear all drawings & redactions");
         if(W-268-bx>110){
             string hintTxt=editTool==EditTool.Draw?"Drag to draw   ·   Ctrl+Z to undo":editTool==EditTool.Arrow?"Drag to draw arrow":editTool==EditTool.Box?"Drag to draw box":editTool==EditTool.Redact?"Drag to cover in black":beforeTone?"Original colours":"Drag to crop   ·   Wheel to resize";
-            Label(hintTxt,new Rectangle(bx+8,barY,W-268-bx,27),muted);
+            Label(hintTxt,new Rectangle(bx+8,barY,W-268-bx,27),muted,W<960?small:font);
         }
     }
 }

@@ -128,7 +128,7 @@ partial class Still:Form {
             rows.Add(new[]{"DIR",String.IsNullOrEmpty(dir)?"":Path.GetFileName(dir)==""?dir:Path.GetFileName(dir)});
             try{rows.Add(new[]{"DATE",File.GetLastWriteTime(file).ToString("dd MMM yyyy  HH:mm")});}catch(Exception){}
         }
-        if(gif!=null)rows.Add(new[]{"GIF",gif.Count+" frames  ·  "+gif.Delay+" ms  ·  "+gifSpeeds[gifSpeed]+"×"});
+        if(gif!=null)rows.Add(new[]{"GIF",gif.Count+T(" frames  ·  ")+gif.Delay+" ms  ·  "+gifSpeeds[gifSpeed]+"×"});
         if(!pasted&&metaFile!=file){metaFile=file;metaRows=ExtraFormats.ReadMeta(file);}
         if(!pasted&&metaRows!=null)foreach(var mr in metaRows)rows.Add(mr);
         int h=36+rows.Count*23,w=328;
@@ -148,7 +148,7 @@ partial class Still:Form {
             var r=rows[i];
             if(i>0)Line(box.X+10,y-2,box.Right-10,y-2,Color.FromArgb(44,Rgb(0x6b6f78)));
             Label(r[0],new Rectangle(box.X+10,y,44,21),signal,micro);
-            Label(r[1],new Rectangle(box.X+56,y,box.Width-66,21),light,small);
+            Label(r[1],new Rectangle(box.X+56,y,box.Width-66,21),light,small,literal:true);
             y+=23;
         }
     }
@@ -238,7 +238,7 @@ partial class Still:Form {
                 Write(flat,dest);
             }
         }else Write(photo,dest);
-        Say("Saved "+Path.GetFileName(dest)+"   (no EXIF)");
+        Say(T("Saved ")+Path.GetFileName(dest)+T("   (no EXIF)"));
     }
     [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
     struct SHFILEOPSTRUCT {
@@ -250,12 +250,12 @@ partial class Still:Form {
     void RenameCurrent(){
         if(photo==null||pasted||editing||String.IsNullOrEmpty(file)||!File.Exists(file))return;
         string dir=Path.GetDirectoryName(file),ext=Path.GetExtension(file),stem=Path.GetFileNameWithoutExtension(file);
-        using(var dlg=new Form{Text="Rename",FormBorderStyle=FormBorderStyle.FixedDialog,StartPosition=FormStartPosition.CenterParent,
+        using(var dlg=new Form{Text=T("Rename"),FormBorderStyle=FormBorderStyle.FixedDialog,StartPosition=FormStartPosition.CenterParent,
             ClientSize=new Size(360,104),MaximizeBox=false,MinimizeBox=false,BackColor=Rgb(0x212327),ForeColor=light,Font=font}){
-            var lbl=new Label{Text="New name ("+ext+")",Left=14,Top=12,Width=332,Height=18,ForeColor=muted};
+            var lbl=new Label{Text=T("New name (")+ext+")",Left=14,Top=12,Width=332,Height=18,ForeColor=muted};
             var box=new TextBox{Text=stem,Left=14,Top=34,Width=332,BackColor=Rgb(0x141619),ForeColor=light,BorderStyle=BorderStyle.FixedSingle};
-            var ok=new Button{Text="Rename",DialogResult=DialogResult.OK,Left=192,Top=66,Width=74,Height=26,FlatStyle=FlatStyle.Flat,BackColor=Rgb(0x30333a),ForeColor=light};
-            var cancel=new Button{Text="Cancel",DialogResult=DialogResult.Cancel,Left=272,Top=66,Width=74,Height=26,FlatStyle=FlatStyle.Flat,BackColor=Rgb(0x282a30),ForeColor=muted};
+            var ok=new Button{Text=T("Rename"),DialogResult=DialogResult.OK,Left=192,Top=66,Width=74,Height=26,FlatStyle=FlatStyle.Flat,BackColor=Rgb(0x30333a),ForeColor=light};
+            var cancel=new Button{Text=T("Cancel"),DialogResult=DialogResult.Cancel,Left=272,Top=66,Width=74,Height=26,FlatStyle=FlatStyle.Flat,BackColor=Rgb(0x282a30),ForeColor=muted};
             ok.FlatAppearance.BorderColor=signal;cancel.FlatAppearance.BorderColor=Rgb(0x3f424a);
             dlg.Controls.AddRange(new Control[]{lbl,box,ok,cancel});
             dlg.AcceptButton=ok;dlg.CancelButton=cancel;
@@ -274,7 +274,7 @@ partial class Still:Form {
             int fi=favourites.IndexOf(old);if(fi>=0){favourites[fi]=target;Store("favourites",favourites);}
             int ri=recent.IndexOf(old);if(ri>=0){recent[ri]=target;Store("recent",recent);}
             Text="Still — "+Path.GetFileName(target);
-            Say("Renamed to "+Path.GetFileName(target));
+            Say(T("Renamed to ")+Path.GetFileName(target));
         }
     }
     string lastTransferDir;
@@ -287,7 +287,7 @@ partial class Still:Form {
     void TransferCurrent(bool move){
         if(photo==null||pasted||editing||String.IsNullOrEmpty(file)||!File.Exists(file))return;
         string initial=!String.IsNullOrEmpty(lastTransferDir)&&Directory.Exists(lastTransferDir)?lastTransferDir:Path.GetDirectoryName(file);
-        string dir=FolderPicker.Show(this,move?"Move image to folder":"Copy image to folder",initial);
+        string dir=FolderPicker.Show(this,T(move?"Move image to folder":"Copy image to folder"),initial);
         if(String.IsNullOrEmpty(dir)||!Directory.Exists(dir))return;
         lastTransferDir=dir;
         string src=file,dest=UniqueDest(dir,Path.GetFileName(src));
@@ -302,10 +302,10 @@ partial class Still:Form {
                 StopSlide();ReleasePictures();photo=glow=reference=edit=null;file="";names=new string[0];current=0;
                 Text="Still";ReleaseStartBuffer();Invalidate();
             }else Request(remaining,Math.Min(current,remaining.Length-1));
-            Say("Moved to "+Path.GetFileName(dir));
+            Say(T("Moved to ")+Path.GetFileName(dir));
         }else{
             File.Copy(src,dest,false);
-            Say("Copied to "+Path.GetFileName(dir));
+            Say(T("Copied to ")+Path.GetFileName(dir));
         }
     }
     void RecycleCurrent(){

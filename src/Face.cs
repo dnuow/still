@@ -52,9 +52,9 @@ partial class Still:Form {
     void Box(Rectangle r,Color c){fillBrush.Color=c;g.FillRectangle(fillBrush,r);}
     void Edge(Rectangle r,Color c){linePen.Color=c;g.DrawRectangle(linePen,r.X,r.Y,r.Width-1,r.Height-1);}
     void Line(int x,int y,int u,int v,Color c){linePen.Color=c;g.DrawLine(linePen,x,y,u,v);}
-    void Label(string text,Rectangle r,Color c,Font f=null,int align=0){
+    void Label(string text,Rectangle r,Color c,Font f=null,int align=0,bool literal=false){
         if(r.Width<=0||String.IsNullOrEmpty(text))return;
-        TextRenderer.DrawText(g,text,f??font,r,c,TextFormatFlags.PreserveGraphicsTranslateTransform|TextFormatFlags.PreserveGraphicsClipping|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|(align==1?TextFormatFlags.HorizontalCenter:align==2?TextFormatFlags.Right:TextFormatFlags.Left));
+        TextRenderer.DrawText(g,literal?text:T(text),f??font,r,c,TextFormatFlags.PreserveGraphicsTranslateTransform|TextFormatFlags.PreserveGraphicsClipping|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|(align==1?TextFormatFlags.HorizontalCenter:align==2?TextFormatFlags.Right:TextFormatFlags.Left));
     }
     void Shade(Rectangle r,Color a,Color b){
         if(r.Width<=0||r.Height<=0)return;
@@ -78,6 +78,7 @@ partial class Still:Form {
     void Well(Rectangle r){Shade(r,Rgb(0x0b0c0d),Rgb(0x1b1d21));Edge(r,Rgb(0x08090a));Line(r.Left,r.Bottom,r.Right-1,r.Bottom,Rgb(0x505255));}
     void Hot(Rectangle r,Action action,string tip=""){hits.Add(new Hit{rect=r,click=action,tip=tip});}
     void Button(Rectangle r,string text,Action action,bool on=false,string tip="",string icon=""){
+        text=T(text);
         bool over=r.Contains(mouse)&&action!=null;
         bool pressed=over&&(MouseButtons&MouseButtons.Left)!=0;
         if(on||pressed){
@@ -155,7 +156,7 @@ partial class Still:Form {
         if(!String.IsNullOrEmpty(path)){
             string leaf=Path.GetFileName(path);
             Seam(206,10,12);
-            Label(leaf==""?path:leaf,new Rectangle(222,0,W-403,32),muted);
+            Label(leaf==""?path:leaf,new Rectangle(222,0,W-403,32),muted,literal:Path.IsPathRooted(path));
         }
         Button(new Rectangle(W-154,4,32,24),"",Options,settings,"Customise   F2","settings");
         Button(new Rectangle(W-110,3,32,26),"",()=>WindowState=FormWindowState.Minimized,false,"Minimise","min");
@@ -184,7 +185,7 @@ partial class Still:Form {
         int countWidth=names.Length<1000?94:114;
         var countBox=new Rectangle(slot.Right-countWidth,slot.Y,countWidth,slot.Height);
         Display(countBox);
-        if(!pasted)Hot(slot,Reveal,file+"   ·   Show in Explorer");
+        if(!pasted)Hot(slot,Reveal,file+T("   ·   Show in Explorer"));
         Label(Path.GetFileName(file),new Rectangle(slot.X+10,barY,slot.Width-countWidth-16,27),light);
         DisplayText(countBox,(current+1).ToString("000")+" / "+names.Length.ToString("000"),dial);
         Plate(new Rectangle(0,H-bottom,W,bottom));barY=H-(bottom+27)/2;
@@ -202,7 +203,7 @@ partial class Still:Form {
             var counter=new Rectangle(u,barY,75,27);
             Display(counter);
             DisplayText(counter,(gif.Index+1)+" / "+gif.Count,micro);
-            Hot(counter,ToggleGif,"GIF   ·   "+gif.Delay+" ms   ·   Space to play or pause");
+            Hot(counter,ToggleGif,"GIF   ·   "+gif.Delay+T(" ms   ·   Space to play or pause"));
             Key(counter.Right+3,27,"",()=>JogGif(1),"next","Next frame   .");
         }else if(y-x>=272){
             string type=pasted?"CLIP":Path.GetExtension(file).TrimStart('.').ToUpperInvariant();

@@ -160,7 +160,7 @@ partial class Still {
         if(gif==null)return;
         gifSpeed=Limit(gifSpeed+delta,0,gifSpeeds.Length-1);
         SyncGifTimer();
-        Say("GIF speed   ·   "+gifSpeeds[gifSpeed]+"×");
+        Say(T("GIF speed   ·   ")+gifSpeeds[gifSpeed]+"×");
     }
     void StopGif(){
         if(gifTimer!=null)gifTimer.Stop();

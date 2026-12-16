@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -17,7 +17,7 @@ partial class Still:Form {
     List<string> favourites=new List<string>(),recent=new List<string>();
     Dictionary<string,string> cfg=new Dictionary<string,string>(),snapshot;
     string[] labels={
-        "Appearance","sync|Auto accent|On|Off","syncsrc|Sync source|Desktop|App background","custom|Custom accent|#A2CBEE","font|Interface font|IBM Plex Sans|Tahoma|Segoe UI|Arial|Consolas|D-DIN|Zen Kaku Gothic New|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size","gpu|GPU acceleration|On|Off",
+        "Appearance","language|Language|English|Português (Brasil)|日本語","sync|Auto accent|On|Off","syncsrc|Sync source|Desktop|App background","custom|Custom accent|#A2CBEE","font|Interface font|IBM Plex Sans|Tahoma|Segoe UI|Arial|Consolas|D-DIN|Zen Kaku Gothic New|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size","gpu|GPU acceleration|On|Off",
         "Browsing","eco|Lightweight previews|On|Off","strip|Filmstrip|Top|Bottom|Off","rail|Filmstrip size|99|128|78","tiles|Gallery size|176","thumbq|Gallery quality|Sharp|Full|Fast","wheel|Wheel action|Zoom|Browse","step|Zoom step %|20|25|30|5|10|15","dblclick|Double-click|Zoom 100%|Fullscreen|Off","esc|Esc behaviour|Back|Close","loop|Loop at end|On|Off","history|Remember recent|Off|On",
         "Start","cardfx|Card effect|Dither|ASCII|Halftone|Scanlines|Smooth","ditherint|Effect intensity|Medium|Subtle|Strong","dithergrid|Dither grid|Fine|Normal|Large|Coarse","ditherpaper|Dither paper|Dark|Light","ditherfade|Fade bottom|Off|On","cardcut|Card slashes|On|Off","cardshape|Card aspect|Auto|Square|Wide","bgtint|Start backdrop|Accent|Neutral|Deep",
         "Buttons","rotate|Rotate|On|Off","wall|Wallpaper|On|Off","crop|Edit|On|Off","compare|A/B|On|Off","folder|Show in folder|On|Off","copy|Copy|On|Off","delay|Slide interval (s)|4|6|8|12|20|1|2|3","jpeg|JPEG quality|95|98|100|75|85|90","single|Single window|Off|On"
@@ -30,7 +30,7 @@ partial class Still:Form {
     }
     void Store(string name,IEnumerable<string> lines){
         try{store.WriteLines(name,lines);}
-        catch(Exception){Say("Couldn't save "+name);}
+        catch(Exception){Say(T("Couldn't save ")+name);}
     }
     void ReadConfig(){
         Defaults();
@@ -54,7 +54,7 @@ partial class Still:Form {
     string[] Choices(string name){return labels.First(x=>x.StartsWith(name+"|")).Split('|').Skip(2).ToArray();}
     string lastThumbQ;
     void Apply(){
-        font.Dispose();font=new Font(cfg["font"],9);railFirst=-1;
+        ApplyLanguage();font.Dispose();font=new Font(cfg["font"],9);railFirst=-1;
         slide.Interval=Number("delay")*1000;
         if(lastThumbQ!=cfg["thumbq"]){lastThumbQ=cfg["thumbq"];ClearThumbs();tileVersion++;}
         RedrawArt();Invalidate();
@@ -86,7 +86,7 @@ partial class Still:Form {
         var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=signal}};
         foreach(string val in values){
             string choice=val;
-            var item=new ToolStripMenuItem(choice){ForeColor=choice==cfg[key]?accent:light,
+            var item=new ToolStripMenuItem(T(choice)){ForeColor=choice==cfg[key]?accent:light,
                 Padding=new Padding(12,5,18,5),ShortcutKeyDisplayString=choice==cfg[key]?"●":""};
             item.Click+=delegate{
                 if(key=="tiles")ResizeTiles(Int32.Parse(choice)-Number(key));
@@ -98,6 +98,7 @@ partial class Still:Form {
         menu.Show(this,new Point(bounds.X,bounds.Bottom));
     }
     static readonly Dictionary<string,string> tips=new Dictionary<string,string>{
+        {"language","Choose the interface language."},
         {"sync","Automatically derive the accent colour from your wallpaper or start background."},
         {"syncsrc","Choose whether Auto accent samples your Windows desktop wallpaper or Still's start background."},
         {"custom","Pick a fixed accent colour when Auto accent is turned off."},
@@ -154,10 +155,10 @@ partial class Still:Form {
         Box(frame,Rgb(0x232528));Edge(frame,ink);
         Plate(new Rectangle(x,33,352,40));Label("Customise",new Rectangle(x+15,33,204,40),light,heading);
         int changed=cfg.Count(pair=>snapshot[pair.Key]!=pair.Value);
-        Label(changed==0?"LIVE PREVIEW":changed+" CHANGED",new Rectangle(x+205,33,129,40),signal,micro,2);
+        Label(changed==0?"LIVE PREVIEW":changed+T(" CHANGED"),new Rectangle(x+205,33,129,40),signal,micro,2);
         barY=82;int b=x+12;
         for(int i=0;i<4;i++){int j=i;b=Key(b,80,new[]{"Appearance","Browsing","Start","Buttons"}[i],()=>{tab=j;Invalidate();},"","",tab==i);}
-        int section=-1,y=119,step=Math.Min(38,(H-169)/(tab==1?12:tab==0?11:10));
+        int section=-1,y=119,step=Math.Min(38,(H-169)/(tab<2?12:10));
         string hoverTitle=null,hoverTip=null;
         int hoverY=0;
         foreach(var line in labels){
@@ -166,9 +167,9 @@ partial class Still:Form {
             string k=a[0];string v=cfg[k];
             if(snapshot[k]!=v)Box(new Rectangle(x+6,y+5,3,17),signal);
             if(y>119)Rule(x+15,y-(step-27)/2-1,322);
-            int lw=Math.Min(122,TextRenderer.MeasureText(g,a[1],font,new Size(124,27),TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width);
+            int lw=Math.Min(122,TextRenderer.MeasureText(g,T(a[1]),font,new Size(124,27),TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width);
             Label(a[1],new Rectangle(x+15,y,lw+2,27),light);
-            string tip=SettingTip(k);
+            string tip=T(SettingTip(k));
             if(tip.Length>0){
                 var info=new Rectangle(x+15+lw+6,y+6,15,15);
                 bool overInfo=info.Contains(mouse);
@@ -182,7 +183,7 @@ partial class Still:Form {
                 g.FillRectangle(fillBrush,info.X+7,info.Y+4,2,2);
                 g.FillRectangle(fillBrush,info.X+7,info.Y+7,2,5);
                 Hot(info,()=>{},tip);
-                if(overInfo||new Rectangle(x+12,y,144,27).Contains(mouse)){hoverTitle=a[1];hoverTip=tip;hoverY=y;}
+                if(overInfo||new Rectangle(x+12,y,144,27).Contains(mouse)){hoverTitle=T(a[1]);hoverTip=tip;hoverY=y;}
             }
             var r=new Rectangle(x+160,y,177,27);
             if(a.Length==4&&a.Contains("On")&&a.Contains("Off")){
