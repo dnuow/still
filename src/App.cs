@@ -23,6 +23,7 @@ partial class Still:Form {
     static readonly string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Still");
     static readonly string wallpaper=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Microsoft\Windows\Themes\TranscodedWallpaper");
     string data=home,wallPath=wallpaper;
+    IStorage store;
     bool test;
     string[] names={},sheet={},filtered={};
     string file="",folder="",notice="",filter="";
@@ -97,9 +98,10 @@ partial class Still:Form {
     }
     protected override bool ShowWithoutActivation{get{return test;}}
     bool launchedWithFile;
-    Still(string[] args,bool testing){
+    Still(string[] args,bool testing,IStorage storage=null){
         test=testing;launchedWithFile=!testing&&args.Length>0;
         if(test){data=Environment.CurrentDirectory;wallPath=Path.Combine(data,"TranscodedWallpaper");}
+        store=storage??(testing?(IStorage)new MemoryStorage():new DiskStorage(data));
         Text="Still";FormBorderStyle=FormBorderStyle.None;
         var bounds=Screen.PrimaryScreen.WorkingArea;
         MinimumSize=new Size(804,540);Size=new Size(Math.Min(1170,bounds.Width),Math.Min(744,bounds.Height));
@@ -145,9 +147,9 @@ partial class Still:Form {
             if(info.Exists){ticks=info.LastWriteTimeUtc.Ticks;key=ticks+" "+info.Length+" ";}
         }catch(Exception){}
         string fallback=null;
-        string cache=Path.Combine(data,source==wallPath?"desktop.cache":"bg.cache");
-        if(File.Exists(cache))try{
-            string stored=File.ReadAllText(cache).Trim();
+        string cache=source==wallPath?"desktop.cache":"bg.cache";
+        if(store.Exists(cache))try{
+            string stored=(store.ReadText(cache)??"").Trim();
             if(key.Length>0&&stored.StartsWith(key,StringComparison.Ordinal)&&ValidHex(stored.Substring(key.Length))){
                 tone=stored.Substring(key.Length);return;
             }
@@ -203,9 +205,9 @@ partial class Still:Form {
             if(fixedHex!=null){tone=fixedHex;UpdateIcon();Invalidate();return;}
             var info=new FileInfo(source);
             string key=info.LastWriteTimeUtc.Ticks+" "+info.Length+" ";
-            string cache=Path.Combine(data,source==wallPath?"desktop.cache":"bg.cache");
-            if(File.Exists(cache))try{
-                string stored=File.ReadAllText(cache);
+            string cache=source==wallPath?"desktop.cache":"bg.cache";
+            if(store.Exists(cache))try{
+                string stored=store.ReadText(cache)??"";
                 if(stored.StartsWith(key,StringComparison.Ordinal)&&ValidHex(stored.Substring(key.Length))){
                     tone=stored.Substring(key.Length);UpdateIcon();Invalidate();return;
                 }
@@ -213,7 +215,7 @@ partial class Still:Form {
             string next=await Task.Run(()=>{
                 string hex=DesktopAccent.Sample(source);
                 info.Refresh();if(info.LastWriteTimeUtc.Ticks+" "+info.Length+" "!=key)throw new IOException();
-                try{Directory.CreateDirectory(data);File.WriteAllText(cache,key+hex);}catch(Exception){}
+                try{store.WriteText(cache,key+hex);}catch(Exception){}
                 return hex;
             });
             if(id==paletteId&&!IsDisposed){tone=next;UpdateIcon();Invalidate();}

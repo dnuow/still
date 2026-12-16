@@ -26,10 +26,10 @@ partial class Still:Form {
     int Number(string k){return Int32.Parse(cfg[k]);}
     static bool ValidHex(string s){return s.Length==7&&s[0]=='#'&&s.Skip(1).All(Uri.IsHexDigit);}
     string[] Read(string name){
-        try{return File.ReadAllLines(Path.Combine(data,name));}catch(Exception){return new string[0];}
+        try{return store.ReadLines(name);}catch(Exception){return new string[0];}
     }
     void Store(string name,IEnumerable<string> lines){
-        try{Directory.CreateDirectory(data);File.WriteAllLines(Path.Combine(data,name),lines);}
+        try{store.WriteLines(name,lines);}
         catch(Exception){Say("Couldn't save "+name);}
     }
     void ReadConfig(){
@@ -39,7 +39,7 @@ partial class Still:Form {
             var a=Choices(p[0]);int n;
             if(p[0]=="custom"?ValidHex(p[1]):p[0]=="tiles"?Int32.TryParse(p[1],out n)&&n>=112&&n<=304:a.Contains(p[1]))cfg[p[0]]=p[1];
         }
-        if(!File.Exists(Path.Combine(data,"still.ini"))){
+        if(!store.Exists("still.ini")){
             var old=Read("view.ini");
             if(old.Contains("wheel=browse"))cfg["wheel"]="Browse";
             if(old.Contains("sync=off"))cfg["sync"]="Off";

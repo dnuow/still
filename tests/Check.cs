@@ -13,11 +13,33 @@ partial class Still {
         var t=Stopwatch.StartNew();while(!pass()&&t.ElapsedMilliseconds<6000)await Task.Delay(15);
         Assert(pass(),"Timed out: "+pass.Method.Name);
     }
+    static bool saveShots;
+    readonly MemoryStorage shotStore=new MemoryStorage();
     void Shot(string name){
-        using(var img=new Bitmap(W,H))using(var painter=Graphics.FromImage(img)){
+        using(var img=new Bitmap(W,H))using(var painter=Graphics.FromImage(img))using(var ms=new MemoryStream()){
             OnPaint(new PaintEventArgs(painter,ClientRectangle));
-            img.Save(name+".png",System.Drawing.Imaging.ImageFormat.Png);
+            img.Save(ms,System.Drawing.Imaging.ImageFormat.Png);
+            var raw=ms.ToArray();
+            shotStore.WriteBytes(name+".png",raw);
+            if(saveShots)File.WriteAllBytes(name+".png",raw);
         }
+    }
+    static void StorageChecks(){
+        var mem=new MemoryStorage();
+        Assert(mem.Count==0&&!mem.Exists("still.ini"),"Empty memory store");
+        mem.WriteLines("still.ini",new[]{"sync=On","step=25"});
+        Assert(mem.Exists("STILL.INI")&&mem.ReadLines("still.ini").SequenceEqual(new[]{"sync=On","step=25"}),"Memory lines");
+        mem.WriteText("desktop.cache","123 456 #A2CBEE");
+        Assert(mem.ReadText("desktop.cache")=="123 456 #A2CBEE","Memory text");
+        var bin=new byte[]{1,2,3,4};
+        mem.WriteBytes("blob.bin",bin);
+        bin[0]=99;
+        Assert(mem.ReadBytes("blob.bin")[0]==1,"Memory byte defensive copy");
+        Assert(mem.List().Length==3,"Memory list");
+        mem.Delete("blob.bin");
+        Assert(!mem.Exists("blob.bin")&&mem.Count==2,"Memory delete");
+        mem.Clear();
+        Assert(mem.Count==0&&mem.ReadLines("still.ini").Length==0,"Memory clear");
     }
     Color WindowStripe(int size){
         var handle=SendMessage(Handle,0x7f,(IntPtr)size,IntPtr.Zero);
@@ -77,15 +99,18 @@ partial class Still {
     }
     static int Check(string[] args){
         try{
+            saveShots=args.Contains("--shots");
+            var cleanArgs=args.Where(a=>a!="--shots").ToArray();
+            StorageChecks();
             DecoderChecks();
             Directory.CreateDirectory("Set");
             string path=Path.GetFullPath(@"Set\Field 1.png");
-            if(args.Length>1)File.Copy(args[1],path);
+            if(cleanArgs.Length>1)File.Copy(cleanArgs[1],path);
             else using(var img=new Bitmap(1280,960))using(var p=Graphics.FromImage(img)){
                 p.Clear(Color.SteelBlue);p.FillEllipse(Brushes.Ivory,600,130,260,260);
                 img.Save(path,System.Drawing.Imaging.ImageFormat.Png);
             }
-            using(var app=new Still(new[]{args.Length>1?args[1]:path},true)){
+            using(var app=new Still(new[]{cleanArgs.Length>1?cleanArgs[1]:path},true)){
                 bool success=false;
                 app.Shown+=async delegate{
                     try{await app.Verify(path);success=true;}
@@ -249,7 +274,8 @@ partial class Still {
         LoadArt(path,true);await Until(()=>art!=null&&artSource==path);
         Assert(!LogoOnly,"Custom picture should override stock desktop");
         stockDesktop=false;artFit=false;RedrawArt();Shot("Cutouts");
-        using(var capture=new Bitmap("Cutouts.png")){
+        using(var ms=new MemoryStream(shotStore.ReadBytes("Cutouts.png")))
+        using(var capture=new Bitmap(ms)){
             var panel=Rectangle.Inflate(ArtBounds,-1,-1);
             int inner=Mix(ink,signal,5).ToArgb();
             for(int i=0;i<3;i++){
@@ -277,6 +303,11 @@ partial class Still {
         }
         EffectChecks();
         await GifTest();
+        Assert(store is MemoryStorage,"Test should use in-memory storage");
+        Assert(store.Exists("still.ini")&&store.Exists("start-picture.txt")&&store.Exists("desktop.cache"),"In-memory persistence");
+        Assert(!File.Exists(Path.Combine(data,"still.ini"))&&!File.Exists(Path.Combine(data,"start-picture.txt"))&&!File.Exists(Path.Combine(data,"desktop.cache")),"No config files leaked to disk");
+        Assert(shotStore.Count>=15,"In-memory screenshots captured");
+        Log("In-memory storage layer OK ("+store.List().Length+" state keys, "+shotStore.Count+" frames)");
         Log("Pixel panel, framing, persistence, wallpaper and release OK");
     }
     void EffectChecks(){
