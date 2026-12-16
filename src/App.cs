@@ -18,7 +18,7 @@ partial class Still:Form {
     [DllImport("user32.dll")]static extern bool SetProcessDPIAware();
     [DllImport("shlwapi.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]static extern int StrCmpLogicalW(string a,string b);
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool SystemParametersInfoW(uint action,uint param,string file,uint flags);
-    const string Types="*.png;*.apng;*.jpg;*.jpeg;*.jpe;*.jfif;*.bmp;*.dib;*.gif;*.tif;*.tiff;*.webp;*.heic;*.heif;*.avif;*.jxl;*.jxr;*.wdp;*.hdp;*.dds;*.tga;*.qoi;*.ico;*.cur";
+    const string Types="*.png;*.apng;*.jpg;*.jpeg;*.jpe;*.jfif;*.bmp;*.dib;*.gif;*.tif;*.tiff;*.webp;*.heic;*.heif;*.avif;*.jxl;*.jxr;*.wdp;*.hdp;*.dds;*.tga;*.qoi;*.cr2;*.nef;*.arw;*.dng;*.orf;*.rw2;*.ico;*.cur";
     static readonly string[] extensions=Types.Replace("*","").Split(';');
     static readonly string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Still");
     static readonly string wallpaper=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Microsoft\Windows\Themes\TranscodedWallpaper");
@@ -107,6 +107,7 @@ partial class Still:Form {
         MinimumSize=new Size(804,540);Size=new Size(Math.Min(1170,bounds.Width),Math.Min(744,bounds.Height));
         StartPosition=FormStartPosition.CenterScreen;
         if(test){ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Location=new Point(-16000,-16000);}
+        else ReadWindowBounds();
         Resize+=delegate{SyncGifTimer();};
         ResizeRedraw=true;KeyPreview=true;
         // Use the compiler's embedded icon directly, without asking Explorer to resolve a file type.
@@ -125,12 +126,30 @@ partial class Still:Form {
             if(args.Length>0)Safe(()=>Open(crop?args.Skip(1).ToArray():args,crop));
         };
         FormClosed+=delegate{
+            if(!test)SaveWindowBounds();
             if(pipeCancel!=null){pipeCancel.Cancel();pipeCancel.Dispose();pipeCancel=null;}
             if(themedIcon!=null){Icon=null;themedIcon.Dispose();themedIcon=null;}
             ++serial;++scan;++tileVersion;if(hint!=null)hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
             if(watcher!=null)watcher.Dispose();
             FreeArt();if(backTimer!=null)backTimer.Dispose();if(revealTimer!=null)revealTimer.Dispose();if(gifTimer!=null)gifTimer.Dispose();if(artGifTimer!=null)artGifTimer.Dispose();ClearThumbs();ReleasePictures();fillBrush.Dispose();linePen.Dispose();glyphPen.Dispose();tagFormat.Dispose();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
         };
+    }
+    void ReadWindowBounds(){
+        var a=Read("window.txt");
+        if(a.Length<5)return;
+        int x,y,w,h,max;
+        if(!Int32.TryParse(a[0],out x)||!Int32.TryParse(a[1],out y)||!Int32.TryParse(a[2],out w)||!Int32.TryParse(a[3],out h)||!Int32.TryParse(a[4],out max))return;
+        if(w<MinimumSize.Width||h<MinimumSize.Height)return;
+        var rect=new Rectangle(x,y,w,h);
+        if(!Screen.AllScreens.Any(s=>Rectangle.Intersect(s.WorkingArea,rect).Width>=120&&Rectangle.Intersect(s.WorkingArea,rect).Height>=80))return;
+        StartPosition=FormStartPosition.Manual;
+        Bounds=rect;
+        if(max==1){MaximizedBounds=Screen.FromRectangle(rect).WorkingArea;WindowState=FormWindowState.Maximized;}
+    }
+    void SaveWindowBounds(){
+        var r=full?restore:WindowState==FormWindowState.Normal?Bounds:RestoreBounds;
+        if(r.Width<MinimumSize.Width||r.Height<MinimumSize.Height)return;
+        Store("window.txt",new[]{r.X.ToString(),r.Y.ToString(),r.Width.ToString(),r.Height.ToString(),WindowState==FormWindowState.Maximized?"1":"0"});
     }
     void Safe(Action a){try{a();}catch(Exception e){Say(e.GetBaseException().Message);}}
     void Say(string message){notice=message;toast.Stop();toast.Start();Invalidate();}

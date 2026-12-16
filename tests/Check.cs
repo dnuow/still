@@ -385,14 +385,16 @@ partial class Still {
             SaveCleanCopy(".jpg",true);
             Assert(File.Exists(Path.Combine(data,"v2 - clean.jpg")),"Clean copy convert");
             Editor(false);
-            PushUndo();bright=20;redacts.Add(new Rectangle(60,40,80,80));
+            PushUndo();bright=20;temp=35;redacts.Add(new Rectangle(60,40,80,80));
             Shot("Editor2");
             Assert(histL!=null&&histMax>0,"Editor histogram");
             using(var outImg=Output())Assert(outImg.Size==new Size(240,160),"Redacted output");
-            UndoEdit();Assert(bright==0&&redacts.Count==0,"Editor undo");
-            RedoEdit();Assert(bright==20&&redacts.Count==1,"Editor redo");
+            UndoEdit();Assert(bright==0&&temp==0&&redacts.Count==0,"Editor undo");
+            RedoEdit();Assert(bright==20&&temp==35&&redacts.Count==1,"Editor redo");
             LeaveEdit(true);
-            Log("Still 2.0 editor, histogram, undo/redo, redact, frameless and clean copy OK");
+            cfg["sharp"]="On";Zoom(10/scale,Center);Shot("PixelGrid");Fit();cfg["sharp"]="Off";
+            SaveWindowBounds();Assert(store.Exists("window.txt"),"Window bounds persist");
+            Log("Still 2.1 editor, histogram, temperature, undo/redo, redact, frameless, grid and clean copy OK");
         }
     }
     void InspectTest(){

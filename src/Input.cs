@@ -283,6 +283,8 @@ partial class Still:Form {
             add("Open selection","Enter",OpenPicks);
             if(picks.Count==2)add("Compare A/B","A",ComparePicks);
             add("Copy files","Ctrl+C",CopyPicks);
+            add("Move to folder…","",()=>TransferPicks(true));
+            add("Copy to folder…","",()=>TransferPicks(false));
             add("Add to favourites","",StarPicks);
             add("Export copies…","Ctrl+S",()=>{exportPanel=true;Invalidate();});
             add("Clear selection","Esc",ClearPicks);
@@ -311,6 +313,8 @@ partial class Still:Form {
                 add(inspect?"Stop inspecting":"Inspect pixel colour","I",()=>{FullPixels();inspect=!inspect;Invalidate();});
                 add(showInfo?"Hide image info":"Image info","O",()=>{showInfo=!showInfo;Invalidate();});
                 if(!pasted)add("Rename…","F3",RenameCurrent);
+                if(!pasted)add("Move to folder…","",()=>TransferCurrent(true));
+                if(!pasted)add("Copy to folder…","",()=>TransferCurrent(false));
                 if(!pasted)add("Use as background…","",()=>BeginBackdrop(file));
                 if(!pasted)add("Move to Recycle Bin","Del",RecycleCurrent);
                 if(!pasted)add("Use as start picture","",()=>{artSource=file;artX=artY=500;SaveArt();Say("Start picture saved");});

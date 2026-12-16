@@ -65,6 +65,35 @@ partial class Still {
         files.AddRange(Picked());Clipboard.SetFileDropList(files);
         Say("Copied "+files.Count+" files");
     }
+    void TransferPicks(bool move){
+        var targets=Picked();
+        if(targets.Length==0)return;
+        string initial=!String.IsNullOrEmpty(lastTransferDir)&&Directory.Exists(lastTransferDir)?lastTransferDir:(!String.IsNullOrEmpty(folder)&&Directory.Exists(folder)?folder:null);
+        string dir=FolderPicker.Show(this,move?"Move selected images to folder":"Copy selected images to folder",initial);
+        if(String.IsNullOrEmpty(dir)||!Directory.Exists(dir))return;
+        lastTransferDir=dir;
+        var moved=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int count=0;
+        foreach(string src in targets){
+            if(!File.Exists(src))continue;
+            if(move&&String.Equals(Path.GetDirectoryName(src),dir,StringComparison.OrdinalIgnoreCase))continue;
+            string dest=UniqueDest(dir,Path.GetFileName(src));
+            if(move){
+                File.Move(src,dest);moved.Add(src);
+                int fi=favourites.IndexOf(src);if(fi>=0)favourites[fi]=dest;
+                int ri=recent.IndexOf(src);if(ri>=0)recent[ri]=dest;
+            }else File.Copy(src,dest,false);
+            count++;
+        }
+        if(move&&moved.Count>0){
+            Store("favourites",favourites);Store("recent",recent);
+            sheet=sheet.Where(f=>!moved.Contains(f)).ToArray();
+            picks.ExceptWith(moved);
+            int keep=selectedIndex;Filter();
+            selectedIndex=filtered.Length==0?0:Limit(keep,0,filtered.Length-1);
+        }
+        Say((move?"Moved ":"Copied ")+count+(count==1?" file to ":" files to ")+Path.GetFileName(dir));
+    }
     void RecycleGallery(){
         string[] targets=picks.Count>0?Picked():(selectedIndex>=0&&selectedIndex<filtered.Length?new[]{filtered[selectedIndex]}:new string[0]);
         if(targets.Length==0)return;

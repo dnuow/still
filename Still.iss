@@ -72,6 +72,10 @@ Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; Va
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".dds"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".tga"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".qoi"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".cr2"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".nef"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".arw"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".dng"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\Applications\Still.exe\SupportedTypes"; ValueType: string; ValueName: ".cur"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\Still.Image"; ValueType: string; ValueName: ""; ValueData: "Still Image"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\Still.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Still-stripes.ico"",0"
@@ -100,6 +104,10 @@ Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: s
 Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dds"; ValueData: "Still.Image"
 Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".tga"; ValueData: "Still.Image"
 Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".qoi"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cr2"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".nef"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".arw"; ValueData: "Still.Image"
+Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dng"; ValueData: "Still.Image"
 Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cur"; ValueData: "Still.Image"
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Still"; ValueData: "Software\Still\Capabilities"; Flags: uninsdeletevalue
 

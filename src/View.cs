@@ -66,6 +66,19 @@ partial class Still:Form {
         g.PixelOffsetMode=PixelOffsetMode.Half;
         g.InterpolationMode=scale>=1&&On("sharp")?InterpolationMode.NearestNeighbor:scale<1&&!dragging?InterpolationMode.HighQualityBilinear:InterpolationMode.Bilinear;
         g.DrawImage(photo,picture);
+        if(scale>=8&&On("sharp")&&reference==null){
+            g.PixelOffsetMode=PixelOffsetMode.Default;
+            using(var gridPen=new Pen(Color.FromArgb(46,128,128,128))){
+                int x0=Math.Max(1,(int)Math.Floor((screen.Left-picture.Left)/scale));
+                int x1=Math.Min(native.Width,(int)Math.Ceiling((screen.Right-picture.Left)/scale));
+                int y0=Math.Max(1,(int)Math.Floor((screen.Top-picture.Top)/scale));
+                int y1=Math.Min(native.Height,(int)Math.Ceiling((screen.Bottom-picture.Top)/scale));
+                int topY=Math.Max(screen.Top,picture.Top),botY=Math.Min(screen.Bottom,picture.Bottom);
+                int leftX=Math.Max(screen.Left,picture.Left),rightX=Math.Min(screen.Right,picture.Right);
+                for(int ix=x0;ix<x1;ix++){int gx=picture.Left+(int)Math.Round(ix*scale);g.DrawLine(gridPen,gx,topY,gx,botY);}
+                for(int iy=y0;iy<y1;iy++){int gy=picture.Top+(int)Math.Round(iy*scale);g.DrawLine(gridPen,leftX,gy,rightX,gy);}
+            }
+        }
         if(reference!=null){
             int x=(int)(W*split);
             var left=new Rectangle(0,screen.Y,x,screen.Height);
@@ -237,6 +250,36 @@ partial class Still:Form {
             int ri=recent.IndexOf(old);if(ri>=0){recent[ri]=target;Store("recent",recent);}
             Text="Still — "+Path.GetFileName(target);
             Say("Renamed to "+Path.GetFileName(target));
+        }
+    }
+    string lastTransferDir;
+    static string UniqueDest(string dir,string fileName){
+        string stem=Path.GetFileNameWithoutExtension(fileName),ext=Path.GetExtension(fileName);
+        string dest=Path.Combine(dir,fileName);
+        for(int n=2;File.Exists(dest)||Directory.Exists(dest);n++)dest=Path.Combine(dir,stem+" ("+n+")"+ext);
+        return dest;
+    }
+    void TransferCurrent(bool move){
+        if(photo==null||pasted||editing||String.IsNullOrEmpty(file)||!File.Exists(file))return;
+        string initial=!String.IsNullOrEmpty(lastTransferDir)&&Directory.Exists(lastTransferDir)?lastTransferDir:Path.GetDirectoryName(file);
+        string dir=FolderPicker.Show(this,move?"Move image to folder":"Copy image to folder",initial);
+        if(String.IsNullOrEmpty(dir)||!Directory.Exists(dir))return;
+        lastTransferDir=dir;
+        string src=file,dest=UniqueDest(dir,Path.GetFileName(src));
+        if(String.Equals(Path.GetDirectoryName(src),dir,StringComparison.OrdinalIgnoreCase)&&move){Say("Already in that folder");return;}
+        if(move){
+            File.Move(src,dest);
+            int fi=favourites.IndexOf(src);if(fi>=0){favourites[fi]=dest;Store("favourites",favourites);}
+            int ri=recent.IndexOf(src);if(ri>=0){recent[ri]=dest;Store("recent",recent);}
+            var remaining=names.Where(n=>!String.Equals(n,src,StringComparison.OrdinalIgnoreCase)).ToArray();
+            if(remaining.Length==0){
+                ReleasePictures();photo=null;file="";names=new string[0];current=0;
+                Text="Still";ReleaseStartBuffer();Invalidate();
+            }else Request(remaining,Math.Min(current,remaining.Length-1));
+            Say("Moved to "+Path.GetFileName(dir));
+        }else{
+            File.Copy(src,dest,false);
+            Say("Copied to "+Path.GetFileName(dir));
         }
     }
     void RecycleCurrent(){

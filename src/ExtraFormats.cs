@@ -203,6 +203,7 @@ internal static class ExtraFormats {
     internal static bool IsQoi(byte[] head,int len){
         return len>=14&&head[0]=='q'&&head[1]=='o'&&head[2]=='i'&&head[3]=='f';
     }
+    static readonly HashSet<string> rawExts=new HashSet<string>(StringComparer.OrdinalIgnoreCase){".cr2",".nef",".arw",".dng",".orf",".rw2"};
     internal static Bitmap TryLoad(FileStream input,string path,int edge,out Size actual){
         actual=Size.Empty;
         long len=input.Length;
@@ -213,8 +214,80 @@ internal static class ExtraFormats {
         input.Position=0;
         if(WebPicture.IsWebP(head,got))return WebPicture.Load(input,edge,out actual);
         if(IsQoi(head,got))return Scale(DecodeQoi(ReadAll(input,len)),edge,out actual);
-        if(String.Equals(Path.GetExtension(path),".tga",StringComparison.OrdinalIgnoreCase)&&got==18)
+        string ext=Path.GetExtension(path);
+        if(String.Equals(ext,".tga",StringComparison.OrdinalIgnoreCase)&&got==18)
             return Scale(DecodeTga(ReadAll(input,len)),edge,out actual);
+        if(rawExts.Contains(ext)){
+            var rawBmp=DecodeRawPreview(input,len);
+            if(rawBmp!=null)return Scale(rawBmp,edge,out actual);
+        }
+        return null;
+    }
+    static uint U16(byte[] b,int o,bool le){return le?(uint)(b[o]|(b[o+1]<<8)):(uint)((b[o]<<8)|b[o+1]);}
+    static uint U32(byte[] b,int o,bool le){
+        return le?(uint)(b[o]|(b[o+1]<<8)|(b[o+2]<<16)|(b[o+3]<<24))
+                 :(uint)((b[o]<<24)|(b[o+1]<<16)|(b[o+2]<<8)|b[o+3]);
+    }
+    static Bitmap DecodeRawPreview(FileStream fs,long fileLen){
+        try{
+            byte[] hdr=new byte[8];
+            fs.Position=0;
+            if(fs.Read(hdr,0,8)!=8)return null;
+            bool le=hdr[0]=='I'&&hdr[1]=='I',be=hdr[0]=='M'&&hdr[1]=='M';
+            long bestOff=-1,bestLen=0;
+            if(le||be){
+                var queue=new Queue<long>();
+                var seen=new HashSet<long>();
+                uint first=U32(hdr,4,le);
+                if(first>=8&&first<fileLen)queue.Enqueue(first);
+                while(queue.Count>0&&seen.Count<32){
+                    long ifd=queue.Dequeue();
+                    if(!seen.Add(ifd)||ifd+2>fileLen)continue;
+                    fs.Position=ifd;
+                    byte[] cb=new byte[2];
+                    if(fs.Read(cb,0,2)!=2)continue;
+                    int entries=(int)U16(cb,0,le);
+                    if(entries<=0||entries>256||ifd+2+entries*12+4>fileLen)continue;
+                    var table=new byte[entries*12+4];
+                    if(fs.Read(table,0,table.Length)!=table.Length)continue;
+                    long jpgOff=0,jpgLen=0,stripOff=0,stripLen=0;
+                    int comp=0;
+                    for(int i=0;i<entries;i++){
+                        int o=i*12;
+                        uint tag=U16(table,o,le),type=U16(table,o+2,le),cnt=U32(table,o+4,le),val=U32(table,o+8,le);
+                        uint v=(type==3&&cnt==1)?U16(table,o+8,le):val;
+                        if(tag==0x0103)comp=(int)v;
+                        else if(tag==0x0201)jpgOff=v;
+                        else if(tag==0x0202)jpgLen=v;
+                        else if(tag==0x0111&&cnt==1)stripOff=v;
+                        else if(tag==0x0117&&cnt==1)stripLen=v;
+                        else if(tag==0x014A&&cnt>0&&cnt<=8){
+                            if(cnt==1){if(val>=8&&val<fileLen)queue.Enqueue(val);}
+                            else if(val>=8&&val+cnt*4<=fileLen){
+                                fs.Position=val;var sb=new byte[cnt*4];
+                                if(fs.Read(sb,0,sb.Length)==sb.Length)
+                                    for(int k=0;k<cnt;k++){uint sub=U32(sb,k*4,le);if(sub>=8&&sub<fileLen)queue.Enqueue(sub);}
+                            }
+                        }
+                    }
+                    if(jpgOff>0&&jpgLen>2048&&jpgOff+jpgLen<=fileLen&&jpgLen>bestLen){bestOff=jpgOff;bestLen=jpgLen;}
+                    if((comp==6||comp==7)&&stripOff>0&&stripLen>2048&&stripOff+stripLen<=fileLen&&stripLen>bestLen){bestOff=stripOff;bestLen=stripLen;}
+                    uint nextIfd=U32(table,entries*12,le);
+                    if(nextIfd>=8&&nextIfd<fileLen)queue.Enqueue(nextIfd);
+                }
+            }
+            if(bestOff>=0&&bestLen>0){
+                var jpg=new byte[bestLen];
+                fs.Position=bestOff;
+                int got=0,n;
+                while(got<jpg.Length&&(n=fs.Read(jpg,got,jpg.Length-got))>0)got+=n;
+                if(got>3&&jpg[0]==0xff&&jpg[1]==0xd8&&jpg[2]==0xff){
+                    using(var ms=new MemoryStream(jpg,0,got))
+                    using(var img=Image.FromStream(ms,false,false))
+                        return new Bitmap(img);
+                }
+            }
+        }catch(Exception){}
         return null;
     }
     static byte[] ReadAll(FileStream s,long len){
