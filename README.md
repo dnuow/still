@@ -14,6 +14,8 @@
 
 [**Download Installer (`Still-Setup-x64.exe`)**](https://github.com/dnuow/still/releases/latest) · [**Download Portable (`Still-Portable-x64.zip`)**](https://github.com/dnuow/still/releases/latest)
 
+[**Download Linux preview (.deb)**](https://github.com/dnuow/still/releases/latest/download/Still-Linux-amd64.deb) · [Ubuntu 24.04 amd64 installation](linux/README.md#install)
+
 </div>
 
 ---
@@ -129,4 +131,6 @@ To package the Inno Setup installer:
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" Still.iss
 ```
 
-For the [Linux preview](linux/README.md), use the shared source build. [Historical Windows measurements](docs/benchmarks.md) describe specific runs, not a memory ceiling.
+On Ubuntu 24.04 amd64, [download the Linux preview](https://github.com/dnuow/still/releases/latest/download/Still-Linux-amd64.deb) and run `sudo apt install ./Still-Linux-amd64.deb` from your download folder. See the [Linux guide](linux/README.md) for compatibility and build instructions.
+
+[Historical Windows measurements](docs/benchmarks.md) describe specific runs, not a memory ceiling.
