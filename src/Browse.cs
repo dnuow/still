@@ -50,15 +50,20 @@ partial class Still:Form {
         if(reverse)filtered=filtered.Reverse().ToArray();
         pickAnchor=-1;selectedIndex=rowOffset=0;tileVersion++;Invalidate();
     }
+    int ThumbEdge(){
+        if(cfg["thumbq"]=="Full")return 0;
+        if(cfg["thumbq"]=="Sharp")return Math.Max(384,Number("tiles")*2);
+        return 176;
+    }
     void ClearThumbs(){foreach(var thumb in thumbs.Values)if(thumb!=null)thumb.Dispose();thumbs.Clear();}
     async void QueueThumb(string path){
         if(!queued.Add(path))return;
-        int id=tileVersion;
+        int id=tileVersion,edge=ThumbEdge();
         await thumbWorker.WaitAsync();
         try{
             if(IsDisposed||id!=tileVersion)return;
             Bitmap b=null;
-            try{b=await Task.Run(()=>Decode(path,176));}catch(Exception){}
+            try{b=await Task.Run(()=>Decode(path,edge));}catch(Exception){}
             if(IsDisposed||id!=tileVersion){if(b!=null)b.Dispose();return;}
             while(thumbs.Count>=visibleTiles+Math.Min(6,cols)){
                 var victim=thumbs.FirstOrDefault(x=>!painted.Contains(x.Key));
@@ -82,7 +87,12 @@ partial class Still:Form {
         if(caption)area.Height-=23;else area=Rectangle.Inflate(rect,-3,-5);
         Bitmap source;
         if(!thumbs.TryGetValue(path,out source))QueueThumb(path);
-        else if(source!=null)g.DrawImage(source,Inside(source,area));
+        else if(source!=null){
+            var prevInterp=g.InterpolationMode;var prevOffset=g.PixelOffsetMode;
+            g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.PixelOffsetMode=PixelOffsetMode.Half;
+            g.DrawImage(source,Inside(source,area));
+            g.InterpolationMode=prevInterp;g.PixelOffsetMode=prevOffset;
+        }
         else Label(Path.GetExtension(path),area,muted,small,1);
         if(caption){
             var band=new Rectangle(rect.X+1,rect.Bottom-27,rect.Width-2,26);
@@ -189,6 +199,7 @@ partial class Still:Form {
         int first=rowOffset*cols;
         int focus=selectedIndex>=first&&selectedIndex<first+cols*rows?selectedIndex:first;
         cfg["tiles"]=Limit(Number("tiles")+d,112,304).ToString();SaveConfig();
+        if(cfg["thumbq"]=="Sharp"&&d>0)ClearThumbs();
         rowOffset=focus/Math.Max(1,(W-26)/Number("tiles"));tileVersion++;Invalidate();
     }
     void ScrollSheet(int delta){rowOffset=Math.Max(0,rowOffset+delta);tileVersion++;Invalidate();}

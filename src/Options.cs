@@ -18,7 +18,7 @@ partial class Still:Form {
     Dictionary<string,string> cfg=new Dictionary<string,string>(),snapshot;
     string[] labels={
         "Appearance","sync|Auto accent|On|Off","syncsrc|Sync source|Desktop|App background","custom|Custom accent|#A2CBEE","font|Interface font|IBM Plex Sans|Tahoma|Segoe UI|Arial|Consolas|D-DIN|Zen Kaku Gothic New|Yu Gothic UI","tint|Tint grey controls|Off|On","compact|Compact controls|Off|On","mat|Surround|Image glow|Graphite|Black","glow|Glow strength|35|45|55|65|75|15|25","sharp|Sharp pixel zoom|Off|On","shrink|Small pictures|Fit|Actual size",
-        "Browsing","eco|Lightweight previews|On|Off","strip|Filmstrip|Top|Bottom|Off","rail|Filmstrip size|99|128|78","tiles|Gallery size|176","wheel|Wheel action|Zoom|Browse","step|Zoom step %|20|25|30|5|10|15","dblclick|Double-click|Zoom 100%|Fullscreen|Off","esc|Esc behaviour|Back|Close","loop|Loop at end|On|Off","history|Remember recent|Off|On",
+        "Browsing","eco|Lightweight previews|On|Off","strip|Filmstrip|Top|Bottom|Off","rail|Filmstrip size|99|128|78","tiles|Gallery size|176","thumbq|Gallery quality|Sharp|Full|Fast","wheel|Wheel action|Zoom|Browse","step|Zoom step %|20|25|30|5|10|15","dblclick|Double-click|Zoom 100%|Fullscreen|Off","esc|Esc behaviour|Back|Close","loop|Loop at end|On|Off","history|Remember recent|Off|On",
         "Start","cardfx|Card effect|Dither|ASCII|Halftone|Scanlines|Smooth","ditherint|Effect intensity|Medium|Subtle|Strong","dithergrid|Dither grid|Fine|Normal|Large|Coarse","ditherpaper|Dither paper|Dark|Light","ditherfade|Fade bottom|Off|On","cardcut|Card slashes|On|Off","cardshape|Card aspect|Auto|Square|Wide","bgtint|Start backdrop|Accent|Neutral|Deep",
         "Buttons","rotate|Rotate|On|Off","wall|Wallpaper|On|Off","crop|Edit|On|Off","compare|A/B|On|Off","folder|Show in folder|On|Off","copy|Copy|On|Off","delay|Slide interval (s)|4|6|8|12|20|1|2|3","jpeg|JPEG quality|95|98|100|75|85|90","single|Single window|Off|On"
     };
@@ -52,9 +52,11 @@ partial class Still:Form {
     void Defaults(){foreach(var s in labels){var a=s.Split('|');if(a.Length>2)cfg[a[0]]=a[2];}}
     void SaveConfig(){if(!settings)Store("still.ini",cfg.Select(p=>p.Key+"="+p.Value));}
     string[] Choices(string name){return labels.First(x=>x.StartsWith(name+"|")).Split('|').Skip(2).ToArray();}
+    string lastThumbQ;
     void Apply(){
         font.Dispose();font=new Font(cfg["font"],9);railFirst=-1;
         slide.Interval=Number("delay")*1000;
+        if(lastThumbQ!=cfg["thumbq"]){lastThumbQ=cfg["thumbq"];ClearThumbs();tileVersion++;}
         RedrawArt();Invalidate();
     }
     void Cycle(string k){
@@ -106,7 +108,7 @@ partial class Still:Form {
         Label("LIVE PREVIEW",new Rectangle(x+205,33,129,40),signal,micro,2);
         barY=82;int b=x+12;
         for(int i=0;i<4;i++){int j=i;b=Key(b,80,new[]{"Appearance","Browsing","Start","Buttons"}[i],()=>{tab=j;Invalidate();},"","",tab==i);}
-        int section=-1,y=119,step=Math.Min(38,(H-169)/(tab==1?11:10));
+        int section=-1,y=119,step=Math.Min(38,(H-169)/(tab==1?12:10));
         foreach(var line in labels){
             var a=line.Split('|');if(a.Length==1){section++;continue;}
             if(section!=tab)continue;
