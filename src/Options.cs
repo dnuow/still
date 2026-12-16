@@ -174,7 +174,9 @@ partial class Still:Form {
                 linePen.Color=overInfo?signal:Rgb(0x6b6f78);
                 g.DrawEllipse(linePen,info);
                 g.SmoothingMode=sm;
-                Label("i",new Rectangle(info.X,info.Y-1,info.Width+1,info.Height+1),overInfo?signal:muted,micro,1);
+                fillBrush.Color=overInfo?signal:muted;
+                g.FillRectangle(fillBrush,info.X+7,info.Y+4,2,2);
+                g.FillRectangle(fillBrush,info.X+7,info.Y+7,2,5);
                 Hot(info,()=>{},tip);
                 if(overInfo){hoverTitle=a[1];hoverTip=tip;hoverY=y;}
             }
