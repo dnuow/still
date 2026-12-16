@@ -37,6 +37,11 @@ Source: "vendor\libwebpdecoder.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "vendor\libwebp-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "bin\Still.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Still.ico"; DestDir: "{app}"; DestName: "Still-stripes.ico"; Flags: ignoreversion
+Source: "vendor\fonts\D-DIN.ttf"; DestDir: "{autofonts}"; FontInstall: "D-DIN"; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "vendor\fonts\D-DIN-Bold.ttf"; DestDir: "{autofonts}"; FontInstall: "D-DIN Bold"; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "vendor\fonts\IBMPlexSans-Regular.ttf"; DestDir: "{autofonts}"; FontInstall: "IBM Plex Sans"; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "vendor\fonts\IBMPlexSans-Bold.ttf"; DestDir: "{autofonts}"; FontInstall: "IBM Plex Sans Bold"; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "vendor\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\Still"; Filename: "{app}\Still.exe"; WorkingDir: "{app}"; IconFilename: "{app}\Still-stripes.ico"; AppUserModelID: "Still.ImageViewer"; Comment: "Browse and edit pictures"

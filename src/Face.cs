@@ -31,7 +31,41 @@ partial class Still:Form {
     static Color Mix(Color a,Color b,int n){
         return Color.FromArgb((a.R*(100-n)+b.R*n)/100,(a.G*(100-n)+b.G*n)/100,(a.B*(100-n)+b.B*n)/100);
     }
-    Font font=new Font("Tahoma",9),small=new Font("Tahoma",8),mono=new Font("Consolas",10),brand=new Font("Arial Black",10.5f,FontStyle.Italic|FontStyle.Bold);
+    static HashSet<string> installedFonts;
+    static System.Drawing.Text.PrivateFontCollection bundledFonts;
+    static Dictionary<string,FontFamily> privateFonts;
+    static Font PickFont(float size,FontStyle style,bool monospace,params string[] families){
+        if(installedFonts==null){
+            installedFonts=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            privateFonts=new Dictionary<string,FontFamily>(StringComparer.OrdinalIgnoreCase);
+            try{
+                using(var fc=new System.Drawing.Text.InstalledFontCollection())
+                    foreach(var fam in fc.Families)installedFonts.Add(fam.Name);
+            }catch(Exception){}
+            try{
+                string dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"fonts");
+                if(Directory.Exists(dir)){
+                    var files=Directory.GetFiles(dir,"*.ttf");
+                    if(files.Length>0){
+                        bundledFonts=new System.Drawing.Text.PrivateFontCollection();
+                        foreach(string f in files)try{bundledFonts.AddFontFile(f);}catch(Exception){}
+                        foreach(var fam in bundledFonts.Families)privateFonts[fam.Name]=fam;
+                    }
+                }
+            }catch(Exception){}
+        }
+        foreach(string name in families){
+            if(String.IsNullOrEmpty(name))continue;
+            if(installedFonts.Contains(name))return new Font(name,size,style);
+            FontFamily pf;
+            if(privateFonts.TryGetValue(name,out pf))return new Font(pf,size,style);
+        }
+        return new Font(monospace?FontFamily.GenericMonospace:FontFamily.GenericSansSerif,size,style);
+    }
+    Font font=PickFont(9,FontStyle.Regular,false,"IBM Plex Sans","Segoe UI","Tahoma","Liberation Sans","Noto Sans","DejaVu Sans");
+    Font small=PickFont(8,FontStyle.Regular,false,"IBM Plex Sans","Segoe UI","Tahoma","Liberation Sans","Noto Sans","DejaVu Sans");
+    Font mono=PickFont(10,FontStyle.Regular,true,"Consolas","Cascadia Mono","IBM Plex Mono","Liberation Mono","DejaVu Sans Mono");
+    Font brand=PickFont(10.5f,FontStyle.Italic|FontStyle.Bold,false,"Arial Black","Liberation Sans","Noto Sans","DejaVu Sans");
     readonly SolidBrush fillBrush=new SolidBrush(Color.Black);
     readonly Pen linePen=new Pen(Color.Black),glyphPen=new Pen(Color.Black,1.25f);
     static readonly PointF[] starPoints=Enumerable.Range(0,10).Select(i=>new PointF(8+(i%2==0?7:3)*(float)Math.Sin(i*Math.PI/5),8-(i%2==0?7:3)*(float)Math.Cos(i*Math.PI/5))).ToArray();

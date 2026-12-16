@@ -55,7 +55,10 @@ partial class Still:Form {
     string[] Choices(string name){return labels.First(x=>x.StartsWith(name+"|")).Split('|').Skip(2).ToArray();}
     string lastThumbQ;
     void Apply(){
-        ApplyLanguage();font.Dispose();font=new Font(cfg["font"],9);railFirst=-1;
+        ApplyLanguage();
+        font.Dispose();font=PickFont(9,FontStyle.Regular,false,cfg["font"],"IBM Plex Sans","Segoe UI","Liberation Sans","Noto Sans","DejaVu Sans");
+        small.Dispose();small=PickFont(8,FontStyle.Regular,false,cfg["font"],"IBM Plex Sans","Segoe UI","Liberation Sans","Noto Sans","DejaVu Sans");
+        railFirst=-1;
         slide.Interval=Number("delay")*1000;
         if(lastThumbQ!=cfg["thumbq"]){lastThumbQ=cfg["thumbq"];ClearThumbs();tileVersion++;}
         RedrawArt();Invalidate();

@@ -4,9 +4,9 @@ using System.IO;
 using System.Windows.Forms;
 
 partial class Still {
-    readonly Font dial=new Font("D-DIN",10.5f,FontStyle.Bold);
-    readonly Font micro=new Font("D-DIN",8.5f,FontStyle.Bold);
-    readonly Font heading=new Font("D-DIN",15,FontStyle.Bold);
+    readonly Font dial=PickFont(10.5f,FontStyle.Bold,false,"D-DIN","Bahnschrift","IBM Plex Sans","Liberation Sans Narrow","Liberation Sans","Noto Sans","Segoe UI","DejaVu Sans");
+    readonly Font micro=PickFont(8.5f,FontStyle.Bold,false,"D-DIN","Bahnschrift","IBM Plex Sans","Liberation Sans Narrow","Liberation Sans","Noto Sans","Segoe UI","DejaVu Sans");
+    readonly Font heading=PickFont(15,FontStyle.Bold,false,"D-DIN","Bahnschrift","IBM Plex Sans","Liberation Sans Narrow","Liberation Sans","Noto Sans","Segoe UI","DejaVu Sans");
     bool guide;
     Color signal {get{return accent.GetBrightness()<.56f?Mix(accent,Color.White,48):accent;}}
     void DisplayText(Rectangle r,string text,Font face){
