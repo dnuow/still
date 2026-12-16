@@ -382,7 +382,7 @@ partial class Still:Form {
         markRect=Rectangle.Empty;strokeDraft.Clear();pendingSnap=null;
     }
     void ScaleCrop(int delta){
-        if(wallMode&&contain)return;
+        if(editTool!=EditTool.Crop||(wallMode&&contain))return;
         double z=Math.Min(delta>0?.90:1.0/.90,Math.Min((double)edit.Width/crop.Width,(double)edit.Height/crop.Height));
         int w=(int)Math.Round(crop.Width*z),h=(int)Math.Round(crop.Height*z);if(w<2||h<2)return;
         crop=new Rectangle(Limit(crop.X+(crop.Width-w)/2,0,edit.Width-w),Limit(crop.Y+(crop.Height-h)/2,0,edit.Height-h),w,h);Invalidate();

@@ -263,7 +263,12 @@ partial class Still:Form {
     }
     void RenderStill(Graphics canvas){
         g=canvas;hits.Clear();
-        if(backgroundOpen){if(gpuView!=null&&gpuView.Visible)gpuView.Visible=false;DrawBackdropPanel();g=null;return;}
+        if(backgroundOpen){
+            if(gpuView!=null&&gpuView.Visible)gpuView.Visible=false;
+            DrawBackdropPanel();
+            if(!full&&WindowState==FormWindowState.Normal)Edge(new Rectangle(0,0,W,H),Rgb(0x51545a));
+            g=null;return;
+        }
         // The start page paints the full surface. Keep its hover redraws clipped.
         if(gallery||photo!=null||openingArgs||busy)g.Clear(dark);
         bool gpuOn=UseGpu;

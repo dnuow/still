@@ -474,15 +474,24 @@ partial class Still {
         if(back.tintMode!="none"){BackSlider(u,y,"Strength",back.tint,0,100,100,"%",v=>back.tint=v);}
         y+=36;
 
-        Section("IMAGE",u,y,322);y+=22;
+        Section(ProceduralBack?"STYLE":"IMAGE",u,y,322);y+=22;
         int step=Math.Max(34,Math.Min(40,(H-54-y-31)/4));
-        BackSlider(u,y,"Zoom",back.zoom,100,400,100,"%",v=>back.zoom=v);y+=step;
-        BackSlider(u,y,"Dim",back.dim,0,90,10,"%",v=>back.dim=v);y+=step;
-        BackSlider(u,y,"Blur",back.blur,0,40,0,"",v=>back.blur=v);y+=step;
-        BackSlider(u,y,"Saturation",back.saturation,-100,100,0,"",v=>back.saturation=v);y+=step;
+        if(back.source=="grid"||back.source=="dots"){
+            BackSlider(u,y,"Pattern scale",back.zoom,100,400,100,"%",v=>back.zoom=v);y+=step;
+            BackSlider(u,y,"Dim",back.dim,0,90,0,"%",v=>back.dim=v);y+=step;
+        }else if(ProceduralBack){
+            BackSlider(u,y,"Dim",back.dim,0,90,0,"%",v=>back.dim=v);y+=step;
+        }else{
+            BackSlider(u,y,"Zoom",back.zoom,100,400,100,"%",v=>back.zoom=v);y+=step;
+            BackSlider(u,y,"Dim",back.dim,0,90,10,"%",v=>back.dim=v);y+=step;
+            BackSlider(u,y,"Blur",back.blur,0,40,0,"",v=>back.blur=v);y+=step;
+            BackSlider(u,y,"Saturation",back.saturation,-100,100,0,"",v=>back.saturation=v);y+=step;
+        }
         barY=y+1;
-        Key(u,106,"Centre",()=>{back.x=back.y=500;},"","Centre the picture");
-        Key(u+108,106,back.pixel?Backdrop.Effects[back.effect]:"Effects",()=>fxPage=true,"pixel","Choose an effect",back.pixel);
+        if(!ProceduralBack){
+            Key(u,106,"Centre",()=>{back.x=back.y=500;},"","Centre the picture");
+            Key(u+108,106,back.pixel?Backdrop.Effects[back.effect]:"Effects",()=>fxPage=true,"pixel","Choose an effect",back.pixel);
+        }
         Key(u+216,106,"Card",()=>backPreview=!backPreview,"","Show the start card   Space",backPreview);
 
         }

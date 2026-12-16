@@ -244,7 +244,7 @@ partial class Still:Form {
                 Invalidate();return;
             }
             int step=e.Shift?10:1;
-            if(k==Keys.Escape)LeaveEdit(true);else if(k==Keys.R)Rotate(e.Shift);
+            if(k==Keys.Escape){if(editTool!=EditTool.Crop)editTool=EditTool.Crop;else LeaveEdit(true);}else if(k==Keys.R)Rotate(e.Shift);
             else if(k==Keys.H)Flip(false);else if(k==Keys.V)Flip(true);
             else if(k==Keys.C||k==Keys.W)Editor(k==Keys.W);
             else if(k==Keys.D1)editTool=EditTool.Crop;

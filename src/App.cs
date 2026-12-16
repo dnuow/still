@@ -41,7 +41,7 @@ partial class Still:Form {
     readonly Timer toast=new Timer{Interval=3300},slide=new Timer(),debounce=new Timer{Interval=230};
     readonly SemaphoreSlim decoding=new SemaphoreSlim(1);
     FileSystemWatcher watcher;
-    string tone="#BDC59B";
+    string tone="#D4D8E0";
     [DllImport("shell32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
     static extern int SetCurrentProcessExplicitAppUserModelID(string id);
     [DllImport("user32.dll",EntryPoint="LoadIconW")]
