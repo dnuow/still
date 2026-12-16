@@ -45,7 +45,13 @@ partial class Still:Form {
         double next=Math.Min(48,Math.Max(.002,scale*factor));factor=next/scale;
         dx=(int)Math.Round((dx+Center.X-focus.X)*factor+focus.X-Center.X);
         dy=(int)Math.Round((dy+Center.Y-focus.Y)*factor+focus.Y-Center.Y);
-        fit=false;scale=next;Invalidate();
+        fit=false;scale=next;
+        if(UseGpu&&gpuView.Visible){
+            Arrange();PaintGpu(gpuView);
+            if(!full&&!frameless)Invalidate(new Rectangle(0,H-bottom,W,bottom));
+            return;
+        }
+        Invalidate();
     }
     void Fit(){fit=true;dx=dy=0;Invalidate();}
     void Compare(){
@@ -162,9 +168,9 @@ partial class Still:Form {
         if(editing){
             PushUndo();
             editTurns=(editTurns+(left?3:1))%4;
-            redacts.Clear();
+            marks.Clear();
             edit.RotateFlip(left?RotateFlipType.Rotate270FlipNone:RotateFlipType.Rotate90FlipNone);
-            DropHistogram();
+            DropEditCaches();
             if(wallMode){beforeWall=new Rectangle(0,0,edit.Width,edit.Height);restoreWidth="";}
             ResetCrop();return;
         }
@@ -182,8 +188,8 @@ partial class Still:Form {
         if(editing){
             PushUndo();
             if(vertical)editFlipY=!editFlipY;else editFlipX=!editFlipX;
-            redacts.Clear();
-            edit.RotateFlip(mode);DropHistogram();Invalidate();return;
+            marks.Clear();
+            edit.RotateFlip(mode);DropEditCaches();Invalidate();return;
         }
         FullPixels();
         if(photo==reference)photo=(Bitmap)photo.Clone();

@@ -78,6 +78,7 @@ partial class Still:Form {
     }
     readonly HashSet<string> painted=new HashSet<string>();
     int visibleTiles;
+    long lastScrollTick;
     void Thumb(string path,Rectangle rect,bool active,Action select,bool caption,int index=-1){
         painted.Add(path);
         bool chosen=caption&&picks.Contains(path),hover=rect.Contains(mouse);
@@ -89,7 +90,9 @@ partial class Still:Form {
         if(!thumbs.TryGetValue(path,out source))QueueThumb(path);
         else if(source!=null){
             var prevInterp=g.InterpolationMode;var prevOffset=g.PixelOffsetMode;
-            g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.PixelOffsetMode=PixelOffsetMode.Half;
+            bool fastScroll=scrollGrab>=0||(Environment.TickCount-lastScrollTick)<140;
+            g.InterpolationMode=fastScroll?InterpolationMode.Bilinear:InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode=PixelOffsetMode.Half;
             g.DrawImage(source,Inside(source,area));
             g.InterpolationMode=prevInterp;g.PixelOffsetMode=prevOffset;
         }
@@ -202,7 +205,7 @@ partial class Still:Form {
         if(cfg["thumbq"]=="Sharp"&&d>0)ClearThumbs();
         rowOffset=focus/Math.Max(1,(W-26)/Number("tiles"));tileVersion++;Invalidate();
     }
-    void ScrollSheet(int delta){rowOffset=Math.Max(0,rowOffset+delta);tileVersion++;Invalidate();}
+    void ScrollSheet(int delta){lastScrollTick=Environment.TickCount;rowOffset=Math.Max(0,rowOffset+delta);tileVersion++;Invalidate();}
     void MoveSelection(int n){
         if(filtered.Length==0)return;
         selectedIndex=Limit(n,0,filtered.Length-1);
