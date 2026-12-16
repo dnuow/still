@@ -4,3 +4,4 @@ using System.Reflection;
 [assembly: AssemblyDescription("Still image viewer and editor")]
 [assembly: AssemblyVersion("2.4.5.0")]
 [assembly: AssemblyFileVersion("2.4.5.0")]
+[assembly: AssemblyInformationalVersion("2.4.5")]

@@ -1,4 +1,6 @@
-#define BuildVersion GetVersionNumbersString("bin\Still.exe")
+#dim Ver[4]
+#expr ParseVersion("bin\Still.exe", Ver[0], Ver[1], Ver[2], Ver[3])
+#define BuildVersion Str(Ver[0]) + "." + Str(Ver[1]) + "." + Str(Ver[2])
 [Setup]
 AppId={{7E2BC55A-A118-4A6F-BA6B-A06B245097CF}
 AppName=Still
