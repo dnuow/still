@@ -43,6 +43,15 @@ internal static class FolderPicker {
     static extern int SHCreateItemFromParsingName(string path,IntPtr pbc,ref Guid riid,out IShellItem item);
 
     public static string Show(IWin32Window owner,string title,string initial=null){
+#if LINUX
+        using(var d=new FolderBrowserDialog{Description=title,SelectedPath=initial??""})
+            return d.ShowDialog(owner)==DialogResult.OK?d.SelectedPath:null;
+    }
+#else
+        return WindowsShow(owner,title,initial);
+    }
+#endif
+    static string WindowsShow(IWin32Window owner,string title,string initial){
         IFileDialog dlg=null;
         try{
             dlg=(IFileDialog)new FileOpenDialogRCW();

@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 partial class Still {
-    readonly HashSet<string> picks=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<string> picks=new HashSet<string>(PathComparer);
     int pickAnchor=-1;
     bool selecting,exportPanel,jpegBatch;
     readonly int[] limits={1920,2560,3840,0,640,1280};
@@ -38,27 +38,16 @@ partial class Still {
     }
     string[] Picked(){
         // Keep sheet order, including marked files temporarily hidden by a filter.
-        IEnumerable<string> ordered=reverse?sheet.Reverse():sheet;
-        return ordered.Where(picks.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        IEnumerable<string> ordered=reverse?OrderedSheet.Reverse():OrderedSheet;
+        return ordered.Where(picks.Contains).Distinct(PathComparer).ToArray();
     }
     void OpenPicks(){
         if(picks.Count!=0)Request(Picked(),0);
         else Request(filtered,selectedIndex);
     }
-    async void ComparePicks(){
+    void ComparePicks(){
         var two=Picked();
-        if(two.Length!=2)return;
-        Bitmap leftBmp=null;
-        try{
-            leftBmp=await Task.Run(()=>Decode(two[0],On("eco")?-1:0));
-            if(IsDisposed||Disposing){leftBmp.Dispose();return;}
-            if(reference!=null&&reference!=photo)reference.Dispose();
-            reference=leftBmp;leftBmp=null;refTitle=Path.GetFileName(two[0]);split=.5;
-            Request(two,1);
-        }catch(Exception e){
-            if(leftBmp!=null)leftBmp.Dispose();
-            Say(T("Cannot compare   ")+e.GetBaseException().Message);
-        }
+        if(two.Length==2)Request(two,1,false,false,true);
     }
     void CopyPicks(){
         var files=new System.Collections.Specialized.StringCollection();
@@ -72,12 +61,12 @@ partial class Still {
         string dir=FolderPicker.Show(this,T(move?"Move selected images to folder":"Copy selected images to folder"),initial);
         if(String.IsNullOrEmpty(dir)||!Directory.Exists(dir))return;
         lastTransferDir=dir;
-        var moved=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var moved=new HashSet<string>(PathComparer);
         int count=0;
         try{
             foreach(string src in targets){
                 if(!File.Exists(src))continue;
-                if(move&&String.Equals(Path.GetDirectoryName(src),dir,StringComparison.OrdinalIgnoreCase))continue;
+                if(move&&String.Equals(Path.GetDirectoryName(src),dir,PathComparison))continue;
                 string dest=UniqueDest(dir,Path.GetFileName(src));
                 if(move){
                     File.Move(src,dest);moved.Add(src);
@@ -104,7 +93,7 @@ partial class Still {
         string list=String.Join("\0",targets)+"\0\0";
         var op=new SHFILEOPSTRUCT{hwnd=Handle,wFunc=3,pFrom=list,fFlags=0x40|0x10|0x04};
         if(SHFileOperation(ref op)!=0||op.fAnyOperationsAborted){Say("Could not move to Recycle Bin");return;}
-        var gone=new HashSet<string>(targets,StringComparer.OrdinalIgnoreCase);
+        var gone=new HashSet<string>(targets,PathComparer);
         ForgetPaths(gone);
         sheet=sheet.Where(f=>!gone.Contains(f)).ToArray();
         picks.ExceptWith(gone);
@@ -114,7 +103,7 @@ partial class Still {
         Say(targets.Length==1?"Moved to Recycle Bin":targets.Length+T(" files moved to Recycle Bin"));
     }
     void StarPicks(){
-        var added=Picked().Except(favourites,StringComparer.OrdinalIgnoreCase).ToArray();
+        var added=Picked().Except(favourites,PathComparer).ToArray();
         favourites.InsertRange(0,added);
         Say(added.Length==0?"Already in favourites":T("Added ")+added.Length+T(" to favourites"));
         Store("favourites",favourites);

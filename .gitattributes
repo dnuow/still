@@ -4,3 +4,6 @@
 *.xaml text eol=crlf
 *.ico binary
 *.png binary
+linux/build.sh text eol=lf
+linux/still text eol=lf
+linux/*.desktop text eol=lf

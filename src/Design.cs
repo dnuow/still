@@ -105,6 +105,14 @@ partial class Still {
         else ReleaseStartBuffer();
         Invalidate();
     }
+    string GuideKeys(string mode,string codes){
+        var parts=codes.Split(' ');
+        for(int i=0;i<parts.Length;i++){
+            string k=Assigned(parts[i],mode);
+            parts[i]=k.Length==2&&k[0]=='D'&&Char.IsDigit(k[1])?k.Substring(1):Pretty(k);
+        }
+        return String.Join(" / ",parts);
+    }
     void Guide(){
         hits.Clear();
         Box(ClientRectangle,Color.FromArgb(164,0,0,0));
@@ -121,7 +129,14 @@ partial class Still {
             new[]{"OPEN","Open image|Ctrl+O","Open folder|Ctrl+Shift+O","Paste image|Ctrl+V","Favourites|Ctrl+L","Recent pictures|Ctrl+H"},
             new[]{"GALLERY","Select range / mark|Shift / Ctrl+click","All matches|Ctrl+A","Compare 2 picks|A","Open selection|Enter","Export copies|Ctrl+S"},
             new[]{"VIEWER","Previous / next|Left / Right","Gallery / filmstrip|Tab / G","Fit / actual size|0 / 1",gif!=null?"GIF play / step / speed|P / , . / [ ]":"Slideshow / GIF|Space / P","Full / Frameless / Pin|F11 / M / T","Star / Info / Rename|F / O / F3"},
-            new[]{"TOOLS","Crop / wallpaper|C / W","Rotate / Flip|R / H / V","Editor tools|1 - 5","Editor undo / redo|Ctrl+Z / Ctrl+Y","Save / Quick save|Ctrl+S / Ctrl+Shift+S","Customise|F2"}
+            new[]{"TOOLS","Crop / wallpaper|C / W","Rotate / Flip|R / H / V","Editor tools|1 - 7","Editor undo / redo|Ctrl+Z / Ctrl+Y","Save / Quick save|Ctrl+S / Ctrl+Shift+S","Customise|F2"}
+        };
+        string context=gallery?"Gallery":editing?"Editor":photo==null?"Start":"Viewer";
+        string[][] commands={
+            new[]{"Control+O","Control+Shift+O","Control+V","Control+L","Control+H"},
+            new[]{"ShiftClick CtrlClick","Control+A","A","Enter","Control+S"},
+            new[]{"Left Right","Tab G","D0 D1",gif!=null?"P Oemcomma OemPeriod OemOpenBrackets OemCloseBrackets":"Space P","F11 M T","F O F3"},
+            new[]{"C W","R H V","D1 D2 D3 D4 D5 D6 D7","Control+Z Control+Y","Control+S Control+Shift+S","F2"}
         };
         for(int i=0;i<4;i++){
             int u=x+22+(i%2)*343,v=y+60+(i/2)*166;
@@ -129,12 +144,16 @@ partial class Still {
             for(int j=1;j<groups[i].Length;j++){
                 string[] entry=groups[i][j].Split('|');
                 var row=new Rectangle(u,v+j*25,315,23);
-                Label(entry[0],row,light);
-                Label(entry[1],row,signal,mono,2);
+                string mode=i==0||i==3&&j==6?context:i==1?"Gallery":i==2||j<=2&&!editing?"Viewer":"Editor";
+                string keys=bindings.Count==0?entry[1]:GuideKeys(mode,commands[i][j-1]);
+                if(i==3&&j==3)keys=keys.Replace(" / "," ");
+                int width=Math.Min(210,TextRenderer.MeasureText(keys,mono).Width);
+                Label(entry[0],new Rectangle(row.X,row.Y,row.Width-width-4,row.Height),light);
+                Label(keys,new Rectangle(row.Right-width,row.Y,width,row.Height),signal,mono,2,true);
             }
         }
         Seam(x+351,y+64,336);
         Rule(x+22,y+408,660);
-        Label("Esc or F1 to close",new Rectangle(x+22,y+415,660,27),muted,small,2);
+        Label(bindings.Count==0?"Esc or F1 to close":GuideKeys("Help","Escape F1"),new Rectangle(x+22,y+415,660,27),muted,small,2);
     }
 }

@@ -61,6 +61,13 @@ partial class Still {
             scaled?"On":"Off",
             File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"libwebpdecoder.dll"))?"Present":"Missing"
         };
+#if LINUX
+        supportInfo[2]=Environment.OSVersion.Version+" / x64";
+        supportInfo[5]="Software";
+        supportInfo[6]="System";
+        supportInfo[7]="libwebp.so.7";
+        reportFields[2]="Linux";reportFields[7]="WebP";
+#endif
         Invalidate();
     }
     static readonly string[] reportFields={"Build","Mode","Windows build","CLR","Language","GPU setting","DPI scaling setting","WebP DLL"};
@@ -73,6 +80,9 @@ partial class Still {
         Label(Local("About Still","Sobre o Still","Still について"),new Rectangle(x+110,y,212,27),signal,heading,2);
         y+=39;
         string[] titles={Local("Build","Versão","ビルド"),Local("Mode","Modo","モード"),"Windows","CLR",T("Language"),"GPU",Local("DPI scaling","Escala DPI","DPI倍率"),"WebP DLL"};
+#if LINUX
+        titles[2]="Linux";titles[3]="Mono";titles[5]="Renderer";titles[7]="WebP";
+#endif
         int step=Math.Min(34,(H-302)/8);
         for(int i=0;i<titles.Length;i++,y+=step){
             if(i%2==0)Box(new Rectangle(x,y,322,step),dark);

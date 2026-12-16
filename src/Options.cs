@@ -78,13 +78,16 @@ partial class Still:Form {
         }
         Apply();SaveConfig();UpdateIcon();
     }
+    bool clearRecentPending;
     int tab;
     void Options(){
         if(settings){EndOptions(true);return;}
-        DoubleBuffered=true;StopSlide();BeginPreferences();snapshot=new Dictionary<string,string>(cfg);settings=true;Invalidate();
+        clearRecentPending=false;DoubleBuffered=true;StopSlide();BeginPreferences();snapshot=new Dictionary<string,string>(cfg);settings=true;Invalidate();
     }
     void EndOptions(bool keep){
         about=false;supportInfo=null;
+        if(keep&&clearRecentPending){recent.Clear();Store("recent",recent);}
+        clearRecentPending=false;
         if(!keep)cfg=snapshot;
         settings=false;FinishPreferences(keep);ReleaseStartBuffer();Apply();if(keep){SaveConfig();if(!test&&On("single"))StartPipeServer();}UpdateIcon();Palette();
     }
@@ -218,6 +221,9 @@ partial class Still:Form {
             var a=line.Split('|');if(a.Length==1){section++;continue;}
             if(tab==3||tab==4||section!=(tab==5?4:tab))continue;
             string k=a[0];string v=cfg[k];
+#if LINUX
+            if(k=="gpu")continue;
+#endif
             if(snapshot[k]!=v)Box(new Rectangle(x+6,y+5,3,17),signal);
             if(y>148&&step>=30)Rule(x+15,y-(step-27)/2-1,322);
             int lw=Math.Min(122,TextRenderer.MeasureText(g,T(a[1]),font,new Size(124,27),TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width);
@@ -261,17 +267,24 @@ partial class Still:Form {
             Button(new Rectangle(x+15,y,159,27),Local("Import appearance","Importar aparência","外観を読み込む"),()=>Preset(false));
             Button(new Rectangle(x+178,y,159,27),Local("Export appearance","Exportar aparência","外観を書き出す"),()=>Preset(true));
         }
-        else if(tab==1)Button(new Rectangle(x+160,y,177,27),"Clear recent list",()=>{recent.Clear();Store("recent",recent);});
+        else if(tab==1)Button(new Rectangle(x+160,y,177,27),clearRecentPending?Local("Undo clear","Desfazer limpeza","消去を取り消す"):"Clear recent list",()=>{clearRecentPending=!clearRecentPending;Invalidate();},clearRecentPending);
         else if(tab==2)Button(new Rectangle(x+160,y,177,27),"Edit background…",()=>{EndOptions(true);BeginBackdrop();});
         else if(tab==5){
             int u=x+15;
             SystemRow(u,y,Local("Adaptive JPEG quality","JPEG adaptável","JPEG画質の自動調整"),smart,v=>smart=v);y+=step;
+#if LINUX
+            Label("Linux   /   Mono",new Rectangle(u,y,141,27),muted);
+            Button(new Rectangle(x+160,y,177,27),Local("Releases","Versões","リリース"),UpdateClick);y+=step;
+            Button(new Rectangle(u,y,141,27),Local("About Still","Sobre o Still","Still について"),OpenSupport);
+            Button(new Rectangle(x+160,y,177,27),"Set as default app…",()=>RunDesktop("gnome-control-center","default-apps"));
+#else
             SystemRow(u,y,Local("DPI scaling (restart)","Escala DPI (reinicie)","DPI倍率（要再起動）"),scaled,v=>scaled=v);y+=step;
             SystemRow(u,y,Local("Daily update check","Verificar atualizações","毎日更新を確認"),autoCheck,v=>{autoCheck=v;if(!v)autoInstall=false;});y+=step;
             SystemRow(u,y,Local("Auto update on exit","Atualizar ao sair","終了時に自動更新"),autoInstall,v=>{autoInstall=v;if(v)autoCheck=true;});y+=step;
             Button(new Rectangle(x+160,y,177,27),UpdateLabel(),UpdateClick);y+=step;
             Button(new Rectangle(u,y,141,27),Local("About Still","Sobre o Still","Still について"),OpenSupport);
             Button(new Rectangle(x+160,y,177,27),"Set as default app…",()=>Process.Start("ms-settings:defaultapps"));
+#endif
         }
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;
         Key(x+10,110,Local("Reset all","Restaurar tudo","全てリセット"),()=>{Defaults();autoInstall=autoCheck=scaled=smart=false;hiddenTools.Clear();order=defaults.Select(s=>s.Split(' ')).ToArray();bindings.Clear();Apply();Palette();});

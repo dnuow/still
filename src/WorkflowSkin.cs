@@ -21,7 +21,7 @@ partial class Still {
             return base.ProcessDialogKey(key);
         }
         protected override void OnMouseDown(MouseEventArgs e){
-            if(e.Y<32&&e.Button==MouseButtons.Left){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}
+            if(e.Y<32&&e.Button==MouseButtons.Left){DragBar(this);}
         }
         protected override void OnPaint(PaintEventArgs e){
             var p=e.Graphics;

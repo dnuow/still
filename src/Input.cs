@@ -21,7 +21,10 @@ partial class Still:Form {
     [DllImport("shell32.dll",CharSet=CharSet.Unicode)]static extern uint DragQueryFileW(IntPtr drop,uint i,System.Text.StringBuilder buffer,uint capacity);
     [DllImport("shell32.dll")]static extern void DragFinish(IntPtr drop);
     protected override void OnHandleCreated(EventArgs e){
-        base.OnHandleCreated(e);DragAcceptFiles(Handle,true);
+        base.OnHandleCreated(e);
+#if !LINUX
+        DragAcceptFiles(Handle,true);
+#endif
     }
     void DropFiles(IntPtr drop){
         var files=new List<string>();
@@ -39,10 +42,19 @@ partial class Still:Form {
     protected override CreateParams CreateParams{
         get{
             var cp=base.CreateParams;
+
+#if LINUX
+
+#else
             if(!test)cp.Style|=0x00040000|0x00010000|0x00020000;
+#endif
+
             return cp;
         }
     }
+#if !LINUX
+    static void DragBar(Form window){ReleaseCapture();SendMessage(window.Handle,0xA1,(IntPtr)2,IntPtr.Zero);}
+#endif
     bool liveResize;
     void ResizeFrame(bool sizingWindow){
         if(liveResize==sizingWindow)return;
@@ -56,6 +68,7 @@ partial class Still:Form {
         }
     }
     protected override void WndProc(ref Message m){
+#if !LINUX
         if(m.Msg==0x214)ResizeFrame(true); // WM_SIZING
         if(m.Msg==0x232){ // WM_EXITSIZEMOVE
             base.WndProc(ref m);
@@ -89,9 +102,15 @@ partial class Still:Form {
             int x=p.X<5?1:p.X>=W-5?2:0;
             if(p.Y<4||p.Y>=H-5||x!=0){m.Result=(IntPtr)(p.Y<4?12+x:p.Y>=H-5?15+x:9+x);return;}
         }
+#endif
         base.WndProc(ref m);
     }
     protected override void OnMouseDown(MouseEventArgs e){
+#if LINUX
+        if(e.Button==MouseButtons.Left&&LinuxEdge(e.Location)!=0){
+            StartWindowDrag(LinuxEdge(e.Location));return;
+        }
+#endif
         mouse=e.Location;Safe(()=>{
             string gesture=e.Button==MouseButtons.Left?(ModifierKeys==Keys.Alt?"AltDrag":ModifierKeys==Keys.Control?"CtrlClick":ModifierKeys==Keys.Shift?"ShiftClick":"LeftClick"):e.Button==MouseButtons.Right?"RightClick":e.Button==MouseButtons.Middle?"MiddleClick":e.Button.ToString();
             if((e.Button!=MouseButtons.Left||mouse.Y>=32&&(Over(mouse)==null||gallery&&painted.Contains(Over(mouse).tip))&&!settings&&!guide)&&Remap(gesture))return;
@@ -103,7 +122,7 @@ partial class Still:Form {
             if(e.Button==MouseButtons.Left){
                 var item=Over(mouse);
                 if(item!=null)item.click();
-                else if(mouse.Y<32){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}
+                else if(mouse.Y<32){DragBar(this);}
                 Invalidate();
             }
             return;
@@ -126,7 +145,7 @@ partial class Still:Form {
         var hit=Over(mouse);
         if(hit!=null){if(e.Button==MouseButtons.Left)hit.click();Invalidate();return;}
         if(!full&&!frameless&&e.Y<32){
-            if(e.Clicks==2)Maximise();else{ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}return;
+            if(e.Clicks==2)Maximise();else{DragBar(this);}return;
         }
         if(settings)return;
         if(gallery||photo==null)return;
@@ -138,10 +157,13 @@ partial class Still:Form {
         }
         if(e.Clicks==2)return;
         dividing=reference!=null&&Math.Abs(mouse.X-split*W)<10;
-        if(frameless&&fit&&!dividing){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);return;}
+        if(frameless&&fit&&!dividing){DragBar(this);return;}
         dragging=true;Capture=true;
     }
     void ReleaseDrag(){
+#if LINUX
+        windowDrag=0;
+#endif
         EndEditDrag();
         backDrag=null;scrollGrab=-1;adjusting=null;beforeTone=dragging=dividing=false;
         Invalidate();
@@ -179,6 +201,9 @@ partial class Still:Form {
         }
     }
     protected override void OnMouseMove(MouseEventArgs e){
+#if LINUX
+        if(LinuxMotion(e.Location))return;
+#endif
         var old=Over(mouse);Point prior=mouse;mouse=e.Location;
         if(dragFiles!=null){Safe(()=>DragOutside(mouse));return;}
         if(backDrag!=null){backDrag(mouse);return;}
@@ -298,6 +323,8 @@ partial class Still:Form {
             else if(k==Keys.D3)editTool=EditTool.Arrow;
             else if(k==Keys.D4)editTool=EditTool.Box;
             else if(k==Keys.D5)editTool=EditTool.Redact;
+            else if(k==Keys.D6)editTool=EditTool.Pixelate;
+            else if(k==Keys.D7)editTool=EditTool.Blur;
             else if(k==Keys.Left||k==Keys.Right)crop.X=Limit(crop.X+(k==Keys.Left?-step:step),0,edit.Width-crop.Width);
             else if(k==Keys.Up||k==Keys.Down)crop.Y=Limit(crop.Y+(k==Keys.Up?-step:step),0,edit.Height-crop.Height);
             Invalidate();return;

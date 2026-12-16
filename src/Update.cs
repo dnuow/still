@@ -58,8 +58,12 @@ partial class Still {
         return "STILL  "+product+(p==null||p.version<=new Version(product)?"":"   >   "+p.version)+(portable?"    /    PORTABLE":"");
     }
     void UpdateClick(){
+#if LINUX
+        Safe(()=>RunDesktop("xdg-open",ProjectUrl+"/releases/latest"));
+#else
         if(checking){if(updateClient!=null)updateClient.CancelAsync();return;}
         ShowUpdater(pendingUpdate);
+#endif
     }
     void ShowUpdater(Package package){
         using(var panel=new UpdatePanel(this)){
@@ -118,11 +122,15 @@ partial class Still {
         return client;
     }
     async void CheckRelease(bool manual){
+#if LINUX
+        await Task.CompletedTask;
+#else
         if(test||IsDisposed)return;
         if(manual){UpdateClick();return;}
         await Task.Delay(5000);
         if(IsDisposed||checking||pendingUpdate!=null||!ChecksEnabled||Read("update-day").Contains(UpdateDay))return;
         await FindUpdate(null);
+#endif
     }
     static string UpdateDay{get{return DateTime.UtcNow.ToString("yyyyMMdd");}}
     async Task FindUpdate(UpdatePanel panel){

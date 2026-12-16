@@ -94,6 +94,19 @@ sealed class GifPlayer:IDisposable {
             if(isWebp)return WebPicture.TryOpenAnimation(bytes);
             if(isPng)return ExtraFormats.TryOpenApng(bytes);
             if(bytes.Length<13||(long)BitConverter.ToUInt16(bytes,6)*BitConverter.ToUInt16(bytes,8)>135000000)return null;
+#if LINUX
+            // Mono requires a loop extension to expose the Time dimension.
+            // Read the real repeat limit from the unchanged original below.
+            if(LoopLimit(bytes)==0){
+                int start=13+((bytes[10]&128)==0?0:6<<(bytes[10]&7));
+                if(start>=bytes.Length)return null;
+                ms=new MemoryStream(bytes.Length+19);
+                ms.Write(bytes,0,start);
+                ms.Write(new byte[]{33,255,11,78,69,84,83,67,65,80,69,50,46,48,3,1,1,0,0},0,19);
+                ms.Write(bytes,start,bytes.Length-start);
+                ms.Position=0;
+            }else
+#endif
             ms=new MemoryStream(bytes);
             img=Image.FromStream(ms,false,false);
             if(!img.FrameDimensionsList.Length.Equals(0)){
@@ -114,6 +127,9 @@ sealed class GifPlayer:IDisposable {
                     }
                 }
             }catch(ArgumentException){}
+#if LINUX
+            LinuxImage.FrameDelays(bytes,msList);
+#endif
             return new GifPlayer(ms,img,count,msList,LoopLimit(bytes));
         }catch(Exception){
             if(img!=null)img.Dispose();

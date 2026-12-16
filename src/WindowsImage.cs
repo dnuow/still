@@ -46,7 +46,13 @@ internal static class WindowsImage {
     [DllImport("ole32.dll")]static extern int PropVariantClear(ref Prop pv);
     [DllImport("WindowsCodecs.dll",PreserveSig=false)]
     static extern void WICConvertBitmapSource(ref Guid format,Source source,out Source output);
+
+#if LINUX
+    static readonly Type ComFactory=null;
+#else
     static readonly Type ComFactory=Type.GetTypeFromCLSID(new Guid("cacaf262-9370-4615-a13b-9f5539da4c0a"));
+#endif
+
     static void Release(object obj){if(obj!=null)Marshal.ReleaseComObject(obj);}
     static int Orientation(Frame frame){
         Metadata reader=null;
@@ -71,6 +77,11 @@ internal static class WindowsImage {
         return new Size(Math.Max(1,(int)Math.Round(w*z)),Math.Max(1,(int)Math.Round(h*z)));
     }
     public static Bitmap Load(string path,int edge,out Size actual,bool allowPreview=true){
+#if LINUX
+        return LinuxImage.Load(path,edge,out actual);
+    }
+    static Bitmap LoadWic(string path,int edge,out Size actual,bool allowPreview){
+#endif
         using(var input=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
             var factory=(Factory)Activator.CreateInstance(ComFactory);
             Decoder decoder=null;Frame f=null;Scaler scaler=null;Source output=null,embedded=null;

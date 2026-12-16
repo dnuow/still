@@ -42,9 +42,13 @@ partial class Still {
         Assert(mem.Count==0&&mem.ReadLines("still.ini").Length==0,"Memory clear");
     }
     Color WindowStripe(int size){
+#if LINUX
+        using(var b=Icon.ToBitmap())
+#else
         var handle=SendMessage(Handle,0x7f,(IntPtr)size,IntPtr.Zero);
         Assert(handle!=IntPtr.Zero,"Window has no icon "+size);
         using(var b=Icon.FromHandle(handle).ToBitmap())
+#endif
             return b.GetPixel((int)(b.Width*.265625),b.Height/2);
     }
     static void DecoderChecks(){
@@ -137,7 +141,7 @@ partial class Still {
             StorageChecks();
             DecoderChecks();
             Directory.CreateDirectory("Set");
-            string path=Path.GetFullPath(@"Set\Field 1.png");
+            string path=Path.GetFullPath(Path.Combine("Set","Field 1.png"));
             if(cleanArgs.Length>1)File.Copy(cleanArgs[1],path);
             else using(var img=new Bitmap(1280,960))using(var p=Graphics.FromImage(img)){
                 p.Clear(Color.SteelBlue);p.FillEllipse(Brushes.Ivory,600,130,260,260);
@@ -218,7 +222,7 @@ partial class Still {
         wallTarget=1;Shot("Wallpaper");SaveCopy();Assert(notice=="Lock screen applied","Lock screen target");wallTarget=0;using(var wallOutput=Output())Assert(wallOutput.Size==DesktopSize,"Wallpaper dimensions");LeaveEdit(true);
         Compare();Rotate(false);Shot("Comparison");Assert(photo.Width==reference.Height,"Comparison");Compare();Rotate(true);
         using(var thumb=Raster(photo,140)){
-            for(int i=2;i<=1000;i++)Write(thumb,@"Set\Field "+i+".jpg");
+            for(int i=2;i<=1000;i++)Write(thumb,Path.Combine("Set","Field "+i+".jpg"));
         }
         var clock=Stopwatch.StartNew();Scan(Path.GetDirectoryName(path),true);await Until(()=>filtered.Length==1000);
         Shot("Gallery");Log("Scan + layout "+clock.ElapsedMilliseconds+" ms");
@@ -340,8 +344,12 @@ partial class Still {
         Shot("FitStart");LoadArt("-",true);Assert(art==null&&artSource=="-","Plain panel");
         LoadArt("",true);await Until(()=>art!=null&&artSource=="");
         Assert(art.GetPixel(0,0).B>200,"Wallpaper mode");
+#if LINUX
+        Assert(!File.Exists(DesktopPath())||Path.IsPathRooted(DesktopPath()),"Desktop wallpaper path");
+#else
         string win=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         Assert(WindowsDefault(Path.Combine(win,@"Web\Wallpaper\Windows\img0.jpg"))&&!WindowsDefault(path),"Stock wallpaper detection");
+#endif
         skyMode="sync";stockDesktop=true;LoadArt("",false);Shot("Stock");
         Assert(LogoOnly&&art==null&&ArtBounds.Width==ArtBounds.Height&&SkyColour==Rgb(0x82bfff),"Stock desktop square");
         LoadArt(path,true);await Until(()=>art!=null&&artSource==path);
@@ -601,6 +609,14 @@ partial class Still {
             SaveCleanCopy(".jpg",true);
             Assert(File.Exists(Path.Combine(data,"v2 - clean.jpg")),"Clean copy convert");
             Editor(false);
+            marks.Add(new EditMark{kind=EditTool.Redact,rect=new Rectangle(72,48,16,16)});
+            marks.Add(new EditMark{kind=EditTool.Pixelate,rect=new Rectangle(30,24,96,80)});
+            using(var mosaic=Output()){
+                var mixed=mosaic.GetPixel(58,70);
+                Assert(mixed.R>45&&mixed.R<250&&mixed==mosaic.GetPixel(62,70),"Pixelate blends across boundary "+mixed);
+                Assert(mosaic.GetPixel(80,55).ToArgb()==Color.Black.ToArgb(),"Redact stays opaque under Pixelate");
+            }
+            marks.Clear();
             PushUndo();bright=20;temp=35;
             marks.Add(new EditMark{kind=EditTool.Redact,rect=new Rectangle(60,40,80,80)});
             marks.Add(new EditMark{kind=EditTool.Arrow,color=EditorFx.InkColors[0],start=new Point(20,20),end=new Point(90,90)});
@@ -626,12 +642,17 @@ partial class Still {
             LeaveEdit(true);
             cfg["sharp"]="On";Zoom(10/scale,Center);Shot("PixelGrid");Fit();cfg["sharp"]="Off";
             SaveWindowBounds();Assert(store.Exists("window.txt"),"Window bounds persist");
+#if LINUX
+            Shot("SoftwareCanvas");
+            Assert(!UseGpu&&picture.Width>0,"Linux software canvas");
+#else
             using(var gpu=new GpuCanvas{Bounds=new Rectangle(0,0,240,160),Visible=true}){
                 Controls.Add(gpu);
                 Assert(gpu.RenderPhoto(sample,1,new Rectangle(0,0,240,160),new Rectangle(0,0,240,160),Color.Black,null,35,false),"Direct2D first frame");
                 Assert(gpu.RenderPhoto(sample,2,new Rectangle(10,10,220,140),new Rectangle(0,0,240,160),Color.Black,sample,35,true),"Direct2D in-place update + glow");
                 Controls.Remove(gpu);
             }
+#endif
             string motion=Path.Combine(data,"motion.png");
             File.WriteAllBytes(motion,Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAADwAAAAoCAIAAAAt2Q6oAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAA8AAAAKAAAAAAAAAAAAMgD6AAA+vPligAAAFhJREFUeJzVzkERADAIwLCu/j0zD3y4RkHe0CNBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEuR1YOMDtCEBT6b0xuoAAAAaZmNUTAAAAAEAAAA8AAAAKAAAAAAAAAAAAMgD6AAAYYAPXgAAAFxmZEFUAAAAAnic1c5BEQAwCMCwrv49Mw98uEZBHgw1EiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBEiRBXgc2PrIjAU80YaNiAAAAAElFTkSuQmCC"));
             Assert(GifPlayer.AnimatedPng(motion)&&!GifPlayer.AnimatedPng(sp),"PNG animation detection");
@@ -646,7 +667,7 @@ partial class Still {
             Assert(gallery&&sheet.Length==1&&sheet[0]==motion,"Return after move");
             LeaveSheet();
             Log("APNG navigation, moved files, redaction and mixed transforms OK");
-            Log("Still 2.2 Direct2D GPU canvas, editor, histogram, temperature, undo/redo, redact, frameless and grid OK");
+            Log("Canvas, editor, histogram, temperature, undo/redo, redact, frameless and grid OK");
         }
     }
     void InspectTest(){

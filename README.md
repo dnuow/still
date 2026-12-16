@@ -29,7 +29,7 @@
 - **Direct2D GPU Acceleration** — native `d2d1.dll` viewer canvas with VRAM texture caching, zero-alloc surround glow, in-place animation updates, and automatic GDI+ fallback.
 - **Instant Browsing** — 1-image background lookahead pre-decoding, streaming animated GIF / WebP / APNG playback, and bicubic gallery thumbnails (`Sharp` / `Full` / `Fast`).
 - **Wide Format Support** — PNG, APNG, JPEG (progressive preview), GIF, static & animated WebP, HEIC/HEIF/AVIF/JXL (via WIC), QOI, TGA, ICO/CUR, BMP, TIFF, and Camera RAW embedded JPEG previews (`.cr2`, `.nef`, `.arw`, `.dng`, `.orf`, `.rw2`).
-- **Non-Destructive Copy Editor** — screen-fitted high-FPS live preview, `Crop` / `Draw` / `Arrow` / `Box` / `Redact` markup tools with solid black redactions, RGB/Luma oscilloscope histogram, `Brightness` / `Contrast` / `Saturation` / `Temperature` / `Sharpen` / `Vignette` / `Straighten`, 1-click Looks, Undo/Redo, Quick Save, and Desktop / Lock Screen / Both per-monitor wallpaper targeting.
+- **Non-Destructive Copy Editor** — screen-fitted high-FPS live preview, `Crop` / `Draw` / `Arrow` / `Box` / `Redact` / `Pixelate` / `Blur`, RGB/Luma oscilloscope histogram, `Brightness` / `Contrast` / `Saturation` / `Temperature` / `Sharpen` / `Vignette` / `Straighten`, 1-click Looks, Undo/Redo, Quick Save, and Desktop / Lock Screen / Both per-monitor wallpaper targeting.
 - **Dynamic Accent Sync** — derives its accent colour and taskbar/shortcut icon directly from your desktop wallpaper or start-screen background.
 - **Portable Ready** — place `portable.txt` next to `Still.exe` (included in `Still-Portable-x64.zip`) to store all settings, favourites, and caches inside a local `Data\` folder.
 
@@ -38,7 +38,7 @@
 ## Quick controls
 
 - Press **Tab** for the gallery. Mark two images with **Ctrl+click** and press **A** to compare them.
-- Press **C** to edit. **1–5** select Crop, Draw, Arrow, Box and Redact. **Ctrl+Z** and **Ctrl+Y** undo and redo edits.
+- Press **C** to edit. Use Redact for an opaque cover. Pixelate and Blur are visual effects and may leave details recognisable. **Ctrl+Z** and **Ctrl+Y** undo and redo edits.
 - **Ctrl+Shift+S** saves an edited copy beside the original. Check the final framing before sharing a redacted image.
 - Press **F2** to customise the viewer. The Start tab opens background settings. Choose a picture or sky to try Dither, ASCII, Halftone or Scanlines.
 
@@ -78,7 +78,7 @@
 | **Viewer** | Star / Rename / Recycle | `F` / `F3` / `Del` |
 | **Animation** | Play / pause · step frames · speed | `P` (or `Space`) · `,` `.` · `[` `]` |
 | **Editor** | Crop / Wallpaper mode | `C` / `W` |
-| **Editor** | Tools (`Crop` / `Draw` / `Arrow` / `Box` / `Redact`) | `1` – `5` |
+| **Editor** | Tools (`Crop` / `Draw` / `Arrow` / `Box` / `Redact` / `Pixelate` / `Blur`) | `1` – `7` |
 | **Editor** | Rotate / Flip H / Flip V | `R` / `H` / `V` |
 | **Editor** | Undo / Redo · Save / Quick save | `Ctrl+Z` / `Ctrl+Y` · `Ctrl+S` / `Ctrl+Shift+S` |
 | **App** | Shortcuts / Customise | `F1` / `F2` |
@@ -128,3 +128,5 @@ To package the Inno Setup installer:
 ```powershell
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" Still.iss
 ```
+
+For the [Linux preview](linux/README.md), use the shared source build. [Historical Windows measurements](docs/benchmarks.md) describe specific runs, not a memory ceiling.

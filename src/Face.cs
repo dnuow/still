@@ -262,6 +262,9 @@ partial class Still:Form {
     }
     protected override void OnPaintBackground(PaintEventArgs e){}
     protected override void OnPaint(PaintEventArgs e){
+#if LINUX
+        if(g!=null)return; // Mono can synchronously repaint during a layout change.
+#endif
         if(W<=0||H<=0)return;
         var clip=e.ClipRectangle;
         if(HomeVisible&&!DoubleBuffered&&clip.Width>0&&clip.Height>0){
@@ -274,9 +277,12 @@ partial class Still:Form {
             }
         }else RenderStill(e.Graphics);
     }
+    // Draw the first picture before creating the Direct2D device.
+    // Subsequent paints (including playback and zoom) can use the GPU.
+    bool paintedPicture;
     bool UseGpu{
         get{
-            return !liveResize&&gpuView!=null&&gpuView.Active&&On("gpu")&&photo!=null&&!gallery&&!editing&&!settings&&!guide&&!backgroundOpen
+            return paintedPicture&&!liveResize&&gpuView!=null&&gpuView.Active&&On("gpu")&&photo!=null&&!gallery&&!editing&&!settings&&!guide&&!backgroundOpen
                 &&reference==null&&!showInfo&&!inspect&&notice.Length==0&&!(scale>=8&&On("sharp"));
         }
     }
@@ -324,7 +330,7 @@ partial class Still:Form {
                 if(gpuView.Bounds!=screen)gpuView.Bounds=screen;
                 if(!gpuView.Visible)gpuView.Visible=true;
                 PaintGpu(gpuView);
-            }else DrawPhoto();
+            }else{DrawPhoto();paintedPicture=true;}
             if(!full&&!frameless){Bars();if(ShowStrip)Strip();}
         }
         if(settings)DrawOptions();

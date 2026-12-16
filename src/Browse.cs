@@ -17,13 +17,13 @@ partial class Still:Form {
     int railFirst=-1,rowOffset,selectedIndex,cols=1,tileVersion;
     bool reverse;
     bool ShowStrip{get{return names.Length>1&&cfg["strip"]!="Off";}}
-    readonly Dictionary<string,Bitmap> thumbs=new Dictionary<string,Bitmap>(StringComparer.OrdinalIgnoreCase);
-    readonly HashSet<string> queued=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string,Bitmap> thumbs=new Dictionary<string,Bitmap>(PathComparer);
+    readonly HashSet<string> queued=new HashSet<string>(PathComparer);
     bool filling;
     int viewportVersion;
     void ToggleStrip(){ClearThumbs();tileVersion++;cfg["strip"]=cfg["strip"]=="Off"?"Top":"Off";SaveConfig();railFirst=-1;Invalidate();}
     void ForgetPaths(IEnumerable<string> paths){
-        var gone=new HashSet<string>(paths,StringComparer.OrdinalIgnoreCase);
+        var gone=new HashSet<string>(paths,PathComparer);
         if(backSheet!=null)backSheet=backSheet.Where(p=>!gone.Contains(p)).ToArray();
         ++scan;++serial;busy=false;requested=-1;tileVersion++;DropAhead();ClearThumbs();
         if(!gallery)return;
@@ -34,7 +34,7 @@ partial class Still:Form {
     }
     void ShowFolder(){if(pasted||names.Length==0||String.IsNullOrEmpty(file))Pick(true);else Sheet(names,Path.GetDirectoryName(file));}
     void Sheet(string[] items,string title){
-        FreeArt();DropAhead();ClearPicks();++serial;busy=false;requested=-1;StopSlide();if(gifTimer!=null)gifTimer.Stop();if(full)Fullscreen();
+        CancelSort();FreeArt();DropAhead();ClearPicks();++serial;busy=false;requested=-1;StopSlide();if(gifTimer!=null)gifTimer.Stop();if(full)Fullscreen();
         if(!gallery){painted.Clear();ClearThumbs();}
         DoubleBuffered=true;gallery=true;openingArgs=false;sheet=items;folder=title;filter="";reverse=false;Filter();
         selectedIndex=Math.Max(0,Array.IndexOf(filtered,file));
@@ -46,20 +46,62 @@ partial class Still:Form {
         BufferedGraphicsManager.Current.Invalidate();
     }
     void LeaveSheet(){
-        ClearPicks();gallery=false;++scan;++serial;busy=false;requested=-1;tileVersion++;
+        CancelSort();ClearPicks();gallery=false;++scan;++serial;busy=false;requested=-1;tileVersion++;
         sheet=filtered=new string[0];painted.Clear();ClearThumbs();
         if(photo==null&&launchedWithFile){Close();return;}
         SyncGifTimer();
         ReleaseStartBuffer();Invalidate();
     }
-    int sortBy;
-    void Filter(){
-        IEnumerable<string> q=filter==""?sheet:sheet.Where(f=>Path.GetFileName(f).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0);
-        if(sortBy==1)q=q.OrderByDescending(f=>{try{return File.GetLastWriteTimeUtc(f).Ticks;}catch(Exception){return 0L;}});
-        else if(sortBy==2)q=q.OrderByDescending(f=>{try{return new FileInfo(f).Length;}catch(Exception){return 0L;}});
-        filtered=filter==""&&sortBy==0&&!reverse?sheet:q.ToArray();
-        if(reverse)filtered=filtered.Reverse().ToArray();
-        pickAnchor=-1;selectedIndex=rowOffset=0;tileVersion++;Invalidate();
+    int sortBy,sortMode,sortGeneration;
+    string[] sorted,sortSource;
+    string[] OrderedSheet{get{return sortSource==sheet&&sortBy==sortMode&&sorted!=null?sorted:sheet;}}
+    string GalleryFocus{get{return selectedIndex>=0&&selectedIndex<filtered.Length?filtered[selectedIndex]:null;}}
+    string backFilter;
+    bool backReverse,backSelecting;
+    int backRow,backIndex;
+    string[] backPicks;
+    void RememberGallery(){
+        backSheet=sheet;backFolder=folder;backFilter=filter;backReverse=reverse;
+        backSelecting=selecting;backPicks=picks.ToArray();backRow=rowOffset;backIndex=selectedIndex;
+        CancelSort();
+    }
+    void RestoreGallery(string[] paths,string title,string focus){
+        Sheet(paths,title);
+        filter=backFilter??"";reverse=backReverse;selecting=backSelecting;
+        if(backPicks!=null){picks.UnionWith(backPicks);picks.IntersectWith(paths);}
+        backPicks=null;
+        Filter(focus);
+        if(selectedIndex==backIndex&&selectedIndex/cols>=backRow&&selectedIndex/cols<backRow+rows)rowOffset=backRow;
+    }
+    void CancelSort(){
+        Interlocked.Increment(ref sortGeneration);sorted=sortSource=null;
+    }
+    // Sort the folder once off the UI thread. Typing only filters the cached order.
+    async void SortFolder(){
+        CancelSort();
+        int generation=sortGeneration,mode=sortMode=sortBy;
+        var source=sortSource=sheet;
+        var result=await Task.Run(()=>{
+            var keys=new long[source.Length];
+            for(int i=0;i<keys.Length;i++){
+                if(Volatile.Read(ref sortGeneration)!=generation)return null;
+                try{keys[i]=mode==1?File.GetLastWriteTimeUtc(source[i]).Ticks:new FileInfo(source[i]).Length;}
+                catch(Exception){keys[i]=0;}
+            }
+            return Enumerable.Range(0,keys.Length).OrderByDescending(i=>keys[i]).Select(i=>source[i]).ToArray();
+        });
+        if(IsDisposed||!gallery||generation!=sortGeneration||source!=sheet||result==null)return;
+        string focus=GalleryFocus;
+        sorted=result;Filter(focus);
+    }
+    void Filter(string focus=null){
+        if(sortBy==0){if(sortSource!=null)CancelSort();}
+        else if(sortSource!=sheet||sortMode!=sortBy)SortFolder();
+        var items=OrderedSheet;
+        IEnumerable<string> q=filter==""?items:items.Where(f=>Path.GetFileName(f).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0);
+        filtered=filter==""&&!reverse?items:(reverse?q.Reverse():q).ToArray();
+        pickAnchor=-1;selectedIndex=focus==null?0:Math.Max(0,Array.IndexOf(filtered,focus));
+        rowOffset=selectedIndex/Math.Max(1,cols);tileVersion++;Invalidate();
     }
     int ThumbEdge(){
         if(cfg["thumbq"]=="Full")return 0;

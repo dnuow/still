@@ -9,7 +9,13 @@ using System.Runtime.InteropServices;
 
 // x64 libwebp 1.6.0, src/webp/decode.h. Supports static WebP and low-RAM streaming animated WebP.
 internal static class WebPicture {
+
+#if LINUX
+    const string Library="libwebp.so.7";
+#else
     const string Library="libwebpdecoder.dll";
+#endif
+
     [StructLayout(LayoutKind.Explicit,Size=240)]
     struct Config {
         [FieldOffset(40)] public int mode;

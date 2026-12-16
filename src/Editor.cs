@@ -84,16 +84,29 @@ partial class Still:Form {
             }
         }else if(editSharp!=null){editSharp.Dispose();editSharp=null;editSharpVal=-1;}
     }
+    // Borrow an unchanged source until a destructive rotation or flip.
+    Bitmap editSource;
+    void ReleaseEditPixels(){
+        DropEditCaches();
+        if(edit!=null&&edit!=editSource)edit.Dispose();
+        if(editSource!=null&&editSource!=photo)editSource.Dispose();
+        edit=editSource=null;
+    }
+    void DetachEdit(){
+        DropEditCaches();
+        if(edit==editSource)edit=(Bitmap)editSource.Clone();
+    }
     void RebuildEditBitmap(){
         DropEditCaches();
-        if(edit!=null)edit.Dispose();
-        edit=(Bitmap)photo.Clone();
+        if(edit!=null&&edit!=editSource)edit.Dispose();
+        edit=editSource;
+        if(editTurns!=0||editFlipX||editFlipY)DetachEdit();
         int t=((editTurns%4)+4)%4;
-        if(t==1)edit.RotateFlip(RotateFlipType.Rotate90FlipNone);
-        else if(t==2)edit.RotateFlip(RotateFlipType.Rotate180FlipNone);
-        else if(t==3)edit.RotateFlip(RotateFlipType.Rotate270FlipNone);
-        if(editFlipX)edit.RotateFlip(RotateFlipType.RotateNoneFlipX);
-        if(editFlipY)edit.RotateFlip(RotateFlipType.RotateNoneFlipY);
+        if(t==1)TransformBitmap(ref edit,RotateFlipType.Rotate90FlipNone);
+        else if(t==2)TransformBitmap(ref edit,RotateFlipType.Rotate180FlipNone);
+        else if(t==3)TransformBitmap(ref edit,RotateFlipType.Rotate270FlipNone);
+        if(editFlipX)TransformBitmap(ref edit,RotateFlipType.RotateNoneFlipX);
+        if(editFlipY)TransformBitmap(ref edit,RotateFlipType.RotateNoneFlipY);
     }
     void RestoreEdit(EditSnap s){
         bool geom=s.turns!=editTurns||s.flipX!=editFlipX||s.flipY!=editFlipY;
@@ -137,7 +150,9 @@ partial class Still:Form {
     void Editor(bool wall){
         if(full)Fullscreen();frameless=false;StopSlide();if(gifTimer!=null)gifTimer.Stop();serial++;busy=false;requested=-1;
         if(!editing){
-            FullPixels();edit=(Bitmap)photo.Clone();editing=true;
+            DropAhead();ClearThumbs();tileVersion++;
+            editSource=preview?ReadOriginal():photo;
+            edit=editSource;editing=true;
             bright=contrast=saturation=temp=sharpen=vignette=straighten=ratio=editTurns=editTab=0;
             wallFill=ink;contain=editFlipX=editFlipY=false;wallMonitor=-1;editTool=EditTool.Crop;activeLook="";
             string ext=pasted||String.IsNullOrEmpty(file)?"":Path.GetExtension(file).ToLowerInvariant();
@@ -154,8 +169,8 @@ partial class Still:Form {
     void LeaveEdit(bool discard){
         if(!editing)return;
         adjusting=null;beforeTone=false;editTool=EditTool.Crop;markRect=Rectangle.Empty;pendingSnap=null;
-        marks.Clear();strokeDraft.Clear();undoStack.Clear();redoStack.Clear();DropEditCaches();
-        if(edit!=null)edit.Dispose();edit=null;editing=false;sizing=false;dragging=false;
+        marks.Clear();strokeDraft.Clear();undoStack.Clear();redoStack.Clear();
+        ReleaseEditPixels();editing=false;sizing=false;dragging=false;
         SyncGifTimer();
         Invalidate();
     }
@@ -235,14 +250,76 @@ partial class Still:Form {
         }
         var state=p.Save();
         p.SetClip(dest,CombineMode.Intersect);
-        float cx=dest.X+dest.Width/2f,cy=dest.Y+dest.Height/2f;
-        float sc=EditorFx.StraightenScale(dest.Width,dest.Height,straighten);
+        // Crop is a viewport into the straightened image. Always rotate about
+        // the original centre, including when sampling a filtered selection.
+        p.TranslateTransform(dest.X,dest.Y);
+        p.ScaleTransform((float)dest.Width/srcCrop.Width,(float)dest.Height/srcCrop.Height);
+        p.TranslateTransform(-srcCrop.X,-srcCrop.Y);
+        float cx=src.Width/2f,cy=src.Height/2f;
+        float sc=EditorFx.StraightenScale(src.Width,src.Height,straighten);
         p.TranslateTransform(cx,cy);
         p.RotateTransform(straighten);
         p.ScaleTransform(sc,sc);
         p.TranslateTransform(-cx,-cy);
-        p.DrawImage(src,dest,srcCrop.X,srcCrop.Y,srcCrop.Width,srcCrop.Height,GraphicsUnit.Pixel,attr);
+        p.DrawImage(src,new Rectangle(0,0,src.Width,src.Height),0,0,src.Width,src.Height,GraphicsUnit.Pixel,attr);
         p.Restore(state);
+    }
+    // Bound mosaic scratch space to 256 x 256, even on large originals.
+    void PaintMarks(Graphics target,Rectangle area,Rectangle dest,ImageAttributes tone){
+        foreach(var m in marks){
+            if(IsFilter(m.kind))FilterSelection(target,m.rect,area,dest,tone,m.kind);
+            else if(m.kind!=EditTool.Redact)EditorFx.DrawMark(target,m,area,dest,edit,tone);
+        }
+    }
+    static bool IsFilter(EditTool tool){return tool==EditTool.Pixelate||tool==EditTool.Blur;}
+    void FilterSelection(Graphics target,Rectangle rect,Rectangle area,Rectangle dest,ImageAttributes tone,EditTool tool){
+        rect.Intersect(area);
+        if(rect.Width<=0||rect.Height<=0)return;
+        int step=Math.Max(tool==EditTool.Blur?6:12,(Math.Max(rect.Width,rect.Height)+255)/256);
+        int w=(rect.Width+step-1)/step,h=(rect.Height+step-1)/step;
+        using(var tiles=new Bitmap(w,h,PixelFormat.Format32bppPArgb)){
+            using(var p=Graphics.FromImage(tiles)){
+                p.InterpolationMode=InterpolationMode.HighQualityBilinear;
+                p.PixelOffsetMode=PixelOffsetMode.Half;
+                p.ScaleTransform((float)w/rect.Width,(float)h/rect.Height);
+                p.TranslateTransform(-rect.X,-rect.Y);
+                DrawStraightened(p,edit,area,area,tone);
+            }
+            double sx=(double)dest.Width/area.Width,sy=(double)dest.Height/area.Height;
+            var box=Rectangle.FromLTRB(dest.X+(int)Math.Floor((rect.Left-area.Left)*sx),
+                dest.Y+(int)Math.Floor((rect.Top-area.Top)*sy),
+                dest.X+(int)Math.Ceiling((rect.Right-area.Left)*sx),
+                dest.Y+(int)Math.Ceiling((rect.Bottom-area.Top)*sy));
+            var state=target.Save();
+            try{
+                if(tool==EditTool.Blur){
+                    EditorFx.BlurSelection(tiles);
+                    target.InterpolationMode=InterpolationMode.HighQualityBilinear;
+                    target.PixelOffsetMode=PixelOffsetMode.Half;
+                    using(var edges=new ImageAttributes()){
+                        edges.SetWrapMode(WrapMode.TileFlipXY);
+                        target.DrawImage(tiles,box,0,0,w,h,GraphicsUnit.Pixel,edges);
+                    }
+                    return;
+                }
+#if LINUX
+                // libgdiplus interpolates scaled image rectangles even in nearest mode.
+                target.SmoothingMode=SmoothingMode.None;
+                target.PixelOffsetMode=PixelOffsetMode.Default;
+                using(var brush=new SolidBrush(Color.Black)){
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                        int l=x*box.Width/w,t=y*box.Height/h;
+                        brush.Color=tiles.GetPixel(x,y);
+                        target.FillRectangle(brush,box.X+l,box.Y+t,(x+1)*box.Width/w-l,(y+1)*box.Height/h-t);
+                    }
+                }
+#else
+                target.InterpolationMode=InterpolationMode.NearestNeighbor;
+                target.PixelOffsetMode=PixelOffsetMode.Half;
+                target.DrawImage(tiles,box,0,0,w,h,GraphicsUnit.Pixel);
+#endif
+            }finally{target.Restore(state);}
+        }
     }
     Bitmap Output(){
         var size=OutputSize();
@@ -254,7 +331,7 @@ partial class Still:Form {
             p.InterpolationMode=InterpolationMode.HighQualityBicubic;p.PixelOffsetMode=PixelOffsetMode.Half;
             DrawStraightened(p,edit,r,crop,a);
             if(vignette>0)EditorFx.ApplyVignette(p,r,vignette);
-            foreach(var m in marks)if(m.kind!=EditTool.Redact)EditorFx.DrawMark(p,m,crop,r,edit,a);
+            PaintMarks(p,crop,r,a);
         }
         if(sharpen>0)EditorFx.ApplySharpen(dest,sharpen);
         if(marks.Any(m=>m.kind==EditTool.Redact))
@@ -321,7 +398,9 @@ partial class Still:Form {
             Directory.CreateDirectory(data);
             var path=Path.Combine(data,(wallTarget==1?"LockScreen-":"Wallpaper-")+Guid.NewGuid().ToString("N")+".jpg");
             using(var b=Output())Write(b,path);
-#if !TEST
+#if LINUX && !TEST
+            SetLinuxBackground(path);
+#elif !TEST
             if(wallTarget==0||wallTarget==2){
                 if(wallMonitor>=0){
                     if(!SetMonitorWallpaper(wallDevice,path))throw new IOException("Selected display unavailable. Choose a display again.");
@@ -396,7 +475,7 @@ partial class Still:Form {
                 PushUndo();marks.Add(new EditMark{kind=EditTool.Draw,color=inkColor,points=strokeDraft.ToArray()});
             }else if(editTool==EditTool.Arrow&&Math.Abs(markEnd.X-markStart.X)+Math.Abs(markEnd.Y-markStart.Y)>=6){
                 PushUndo();marks.Add(new EditMark{kind=EditTool.Arrow,color=inkColor,start=markStart,end=markEnd});
-            }else if((editTool==EditTool.Box||editTool==EditTool.Redact)&&markRect.Width>=4&&markRect.Height>=4){
+            }else if((editTool==EditTool.Box||editTool==EditTool.Redact||IsFilter(editTool))&&markRect.Width>=4&&markRect.Height>=4){
                 PushUndo();marks.Add(new EditMark{kind=editTool,color=inkColor,rect=markRect});
             }
         }else if(editing&&pendingSnap!=null){
@@ -504,6 +583,7 @@ partial class Still:Form {
             }
         }
     }
+    void ClearMarks(){PushUndo();marks.Clear();Invalidate();}
     void PaintEdit(){
         EnsureWorkPreview();
         Bitmap live=beforeTone?editWork:(editSharp??editWork);
@@ -515,7 +595,9 @@ partial class Still:Form {
             editTurns=bright=contrast=saturation=temp=sharpen=vignette=straighten=ratio=0;
             marks.Clear();activeLook="";RebuildEditBitmap();ResetCrop();
             beforeWall=new Rectangle(Point.Empty,edit.Size);restoreWidth="";});
-        Label(Path.GetFileName(file),new Rectangle(x+8,39,Math.Max(40,W-260-x),27),light);
+        bool compactClear=marks.Count>0&&W<950;
+        Label(Path.GetFileName(file),new Rectangle(x+8,39,Math.Max(40,W-260-x-(compactClear?84:0)),27),light);
+        if(compactClear)Key(W-334,80,T("Clear ")+marks.Count,ClearMarks,"","Clear all drawings & redactions");
         Key(W-248,109,"Crop",()=>Editor(false),"crop","",!wallMode);Key(W-136,122,"Wallpaper",()=>Editor(true),"desk","",wallMode);
         Box(new Rectangle(0,74,W-256,H-74),ink);
         var stage=new Rectangle(26,98,W-308,H-167);
@@ -532,7 +614,8 @@ partial class Still:Form {
         using(var a=beforeTone?new ImageAttributes():Tone()){
             DrawStraightened(g,live,page,new Rectangle(0,0,live.Width,live.Height),a);
             if(!beforeTone&&vignette>0)EditorFx.ApplyVignette(g,page,vignette);
-            foreach(var m in marks)if(m.kind!=EditTool.Redact)EditorFx.DrawMark(g,m,fullImg,page,edit,a);
+            PaintMarks(g,fullImg,page,a);
+            if(dragging&&IsFilter(editTool))FilterSelection(g,markRect,fullImg,page,a,editTool);
             foreach(var m in marks)if(m.kind==EditTool.Redact)EditorFx.DrawMark(g,m,fullImg,page,edit,a);
             if(dragging&&editTool!=EditTool.Crop){
                 Color ic=drawingInk;
@@ -584,10 +667,14 @@ partial class Still:Form {
                 }
                 Label("Apply to",new Rectangle(x,167,108,20),muted);
                 int displays=Screen.AllScreens.Length;
+#if LINUX
+                Label("GNOME",new Rectangle(x+115,165,112,22),muted);
+#else
                 if(displays>1&&wallTarget!=1){
                     string monLabel=wallMonitor<0?"All displays":T("Display ")+(wallMonitor+1);
                     Button(new Rectangle(x+115,165,112,22),monLabel,()=>{wallMonitor=wallMonitor+1>=displays?-1:wallMonitor+1;wallDevice=wallMonitor<0?null:Screen.AllScreens[wallMonitor].DeviceName;ResetCrop();},wallMonitor>=0,"Target monitor for desktop wallpaper");
                 }
+#endif
                 Button(new Rectangle(x,190,74,26),"Desktop",()=>{wallTarget=0;ResetCrop();},wallTarget==0,"Desktop wallpaper only");
                 Button(new Rectangle(x+77,190,74,26),"Lock",()=>{wallTarget=1;ResetCrop();},wallTarget==1,"Lock screen only");
                 Button(new Rectangle(x+154,190,74,26),"Both",()=>{wallTarget=2;ResetCrop();},wallTarget==2,"Desktop and lock screen");
@@ -643,16 +730,19 @@ partial class Still:Form {
             Primary(new Rectangle(x,H-57,228,40),"Save a copy…",SaveCopy,"Ctrl+S");
         }
         Plate(new Rectangle(0,H-41,W-256,41));barY=H-34;
-        int bx=Key(10,37,"",()=>Rotate(true),"rotateL","Rotate left   Shift+R");
-        bx=Key(bx,37,"",()=>Rotate(false),"rotate","Rotate right   R");
+        int turnWidth=W<870?27:37;
+        int bx=Key(6,turnWidth,"",()=>Rotate(true),"rotateL","Rotate left   Shift+R");
+        bx=Key(bx,turnWidth,"",()=>Rotate(false),"rotate","Rotate right   R");
         Seam(bx+2,barY+4,19);bx+=8;
-        int plus=W>=960?15:2;
+        int plus=W>=1010?13:W>=870?1:-4;
         bx=Key(bx,54+plus,"Crop",()=>{editTool=EditTool.Crop;Invalidate();},"","Crop & frame",editTool==EditTool.Crop);
         Seam(bx+4,barY+4,19);bx+=11;
         bx=Key(bx,54+plus,"Draw",()=>{editTool=EditTool.Draw;Invalidate();},"","Freehand draw over image",editTool==EditTool.Draw);
         bx=Key(bx,58+plus,"Arrow",()=>{editTool=EditTool.Arrow;Invalidate();},"","Draw pointer arrow",editTool==EditTool.Arrow);
         bx=Key(bx,46+plus,"Box",()=>{editTool=EditTool.Box;Invalidate();},"","Draw highlight box",editTool==EditTool.Box);
         bx=Key(bx,62+plus,"Redact",()=>{editTool=EditTool.Redact;Invalidate();},"","Cover with solid black",editTool==EditTool.Redact);
+        bx=Key(bx,76+plus,"Pixelate",()=>{editTool=EditTool.Pixelate;Invalidate();},"","Drag to pixelate",editTool==EditTool.Pixelate);
+        bx=Key(bx,68+plus,"Blur",()=>{editTool=EditTool.Blur;Invalidate();},"","Drag to blur",editTool==EditTool.Blur);
         if(editTool==EditTool.Draw||editTool==EditTool.Arrow||editTool==EditTool.Box){
             var sw=new Rectangle(bx+2,barY,27,27);
             Button(sw,"",()=>{var c=PickColour(drawingInk.ToArgb()&0xffffff);if(c.HasValue)drawingInk=Rgb(c.Value);Invalidate();},false,"Choose ink colour");
@@ -660,9 +750,9 @@ partial class Still:Form {
             Edge(Rectangle.Inflate(sw,-6,-6),ink);
             bx+=32;
         }
-        if(marks.Count>0)bx=Key(bx+6,68,T("Clear ")+marks.Count,()=>{PushUndo();marks.Clear();Invalidate();},"","Clear all drawings & redactions");
+        if(marks.Count>0&&!compactClear)bx=Key(bx+6,Math.Min(80,W-270-bx),W-270-bx<74?T("Clear"):T("Clear ")+marks.Count,ClearMarks,"","Clear all drawings & redactions");
         if(W-268-bx>110){
-            string hintTxt=editTool==EditTool.Draw?"Drag to draw   ·   Ctrl+Z to undo":editTool==EditTool.Arrow?"Drag to draw arrow":editTool==EditTool.Box?"Drag to draw box":editTool==EditTool.Redact?"Drag to cover in black":beforeTone?"Original colours":"Drag to crop   ·   Wheel to resize";
+            string hintTxt=editTool==EditTool.Draw?"Drag to draw   ·   Ctrl+Z to undo":editTool==EditTool.Arrow?"Drag to draw arrow":editTool==EditTool.Box?"Drag to draw box":editTool==EditTool.Redact?"Drag to cover in black":editTool==EditTool.Pixelate?"Drag to pixelate":editTool==EditTool.Blur?"Drag to blur":beforeTone?"Original colours":"Drag to crop   ·   Wheel to resize";
             Label(hintTxt,new Rectangle(bx+8,barY,W-268-bx,27),muted,W<960?small:font);
         }
     }

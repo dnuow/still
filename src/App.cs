@@ -36,6 +36,13 @@ partial class Still:Form {
     GpuCanvas gpuView;
     int photoVer;
     bool gallery,full,editing,settings,pasted,sliding;
+#if LINUX
+    const StringComparison PathComparison=StringComparison.Ordinal;
+    static readonly StringComparer PathComparer=StringComparer.Ordinal;
+#else
+    const StringComparison PathComparison=StringComparison.OrdinalIgnoreCase;
+    static readonly StringComparer PathComparer=StringComparer.OrdinalIgnoreCase;
+#endif
     int current,serial,scan,requested=-1;
     readonly Timer toast=new Timer{Interval=3300},slide=new Timer(),debounce=new Timer{Interval=230};
     readonly SemaphoreSlim decoding=new SemaphoreSlim(1);
@@ -63,7 +70,16 @@ partial class Still:Form {
         }catch(Exception){}
         return false;
     }
+#if !LINUX
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+    static extern bool WaitNamedPipe(string name,uint timeout);
+#endif
     static bool TryForwardInstance(string[] args){
+#if !LINUX
+        // No listener: avoid paying the connection timeout on every cold launch.
+        // A busy listener still gets the normal retry window.
+        if(!WaitNamedPipe(@"\\.\pipe\"+PipeName,1)&&Marshal.GetLastWin32Error()==2)return false;
+#endif
         try{
             using(var client=new NamedPipeClientStream(".",PipeName,PipeDirection.Out)){
                 client.Connect(45);
@@ -100,6 +116,53 @@ partial class Still:Form {
             }
         });
     }
+    sealed class EarlyResult {
+        public Bitmap bitmap;
+        public GifPlayer anim;
+        public Size actual;
+        public DateTime stamp;
+        public int budget;
+    }
+    static string earlyPath;
+    static Task<EarlyResult> earlyTask;
+    static void StartEarlyDecode(string[] args){
+        if(args==null||args.Length==0)return;
+        bool crop=args.Length==2&&args[0]=="--edit";
+        if(!crop&&args.Length!=1)return;
+        string target=crop?args[1]:args[0];
+        if(String.IsNullOrEmpty(target)||Directory.Exists(target)||!File.Exists(target))return;
+        string fullPath=Path.GetFullPath(target);
+        int budget=crop?0:-1200000;
+        if(!crop){
+            try{
+                string ini=Path.Combine(home,"still.ini");
+                if(File.Exists(ini))foreach(var line in File.ReadAllLines(ini))if(line=="eco=Off"){budget=0;break;}
+            }catch(Exception){}
+        }
+        earlyPath=fullPath;
+        earlyTask=Task.Run(()=>{
+            try{
+                var mod=File.GetLastWriteTimeUtc(fullPath);
+                var anim=GifPlayer.TryOpen(fullPath);
+                if(anim!=null){
+                    try{return new EarlyResult{bitmap=anim.Render(),anim=anim,actual=anim.Size,stamp=mod,budget=budget};}
+                    catch{anim.Dispose();throw;}
+                }
+                Size act;
+                var bmp=Decode(fullPath,budget,out act);
+                return new EarlyResult{bitmap=bmp,actual=act,stamp=mod,budget=budget};
+            }catch(Exception){return null;}
+        });
+    }
+    static void DiscardEarly(){
+        var pre=earlyTask;earlyTask=null;earlyPath=null;
+        if(pre!=null)pre.ContinueWith(t=>{
+            if(t.Status==TaskStatus.RanToCompletion&&t.Result!=null){
+                if(t.Result.bitmap!=null)t.Result.bitmap.Dispose();
+                if(t.Result.anim!=null)t.Result.anim.Dispose();
+            }
+        });
+    }
     [STAThread]static int Main(string[] args){
 #if !TEST
         AppDomain.CurrentDomain.UnhandledException+=delegate(object sender,UnhandledExceptionEventArgs e){
@@ -112,9 +175,14 @@ partial class Still:Form {
             }
         };
         if(SingleWindowEnabled()&&TryForwardInstance(args))return 0;
+        StartEarlyDecode(args);
 #endif
+
+#if !LINUX
         DisplayMode();
         SetCurrentProcessExplicitAppUserModelID("Still.ImageViewer");
+#endif
+
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
 #if TEST
         return Check(args);
@@ -124,7 +192,12 @@ partial class Still:Form {
 #endif
     }
     protected override bool ShowWithoutActivation{get{return test;}}
-    bool launchedWithFile,openingArgs;
+    bool launchedWithFile,openingArgs,homeLoaded;
+    void EnsureHomeLoaded(){
+        if(homeLoaded)return;
+        homeLoaded=true;
+        ReadArt();DetectDesktop();ReadBackdrop();
+    }
     Still(string[] args,bool testing,IStorage storage=null){
         test=testing;launchedWithFile=!testing&&args.Length>0;openingArgs=args.Length>0;
         if(test){data=Environment.CurrentDirectory;wallPath=Path.Combine(data,"TranscodedWallpaper");}
@@ -137,31 +210,62 @@ partial class Still:Form {
         else ReadWindowBounds();
         Resize+=delegate{SyncGifTimer();};
         ResizeRedraw=true;KeyPreview=true;
+
+#if LINUX
+        LinuxEvents();
+#else
         if(!test){gpuView=new GpuCanvas{OnRender=PaintGpu};Controls.Add(gpuView);}
+#endif
+
         // Use the compiler's embedded icon directly, without asking Explorer to resolve a file type.
+
+#if LINUX
+        wallPath=test?wallPath:DesktopPath();
+#else
         var icon=LoadIcon(Marshal.GetHINSTANCE(typeof(Still).Module),(IntPtr)32512);
         if(icon!=IntPtr.Zero)Icon=Icon.FromHandle(icon);
-        ReadConfig();ReadWorkflow();ReadArt();DetectDesktop();ReadBackdrop();SeedTone();
-        if(!test)UpdateIcon();
+#endif
+
+        ReadConfig();ReadWorkflow();
+        if(!launchedWithFile){EnsureHomeLoaded();}
+        else if(cfg["syncsrc"]=="App background"){ReadBackdrop();}
+        SeedTone();
+        if(!test&&!launchedWithFile)UpdateIcon();
         toast.Tick+=delegate{toast.Stop();notice="";Invalidate();};
         slide.Tick+=delegate{if(!busy)Next(1);};
         debounce.Tick+=delegate{debounce.Stop();Palette();if(artDirty){artDirty=false;ArtChanged();}};
         Shown+=delegate{
-            Watch();if(autoCheck)CheckRelease(false);
             if(!test&&On("single"))StartPipeServer();
-            if(!On("sync"))UpdateIcon();
             bool crop=args.Length==2&&args[0]=="--edit";
             if(args.Length>0){Safe(()=>Open(crop?args.Skip(1).ToArray():args,crop));if(!busy&&photo==null&&!gallery){openingArgs=false;Invalidate();}}
+            if(launchedWithFile){
+                // Keep shell integration and network checks off the first paint path.
+                var startup=new Timer{Interval=300};
+                startup.Tick+=delegate{
+                    if(openingArgs||busy)return;
+                    startup.Dispose();
+                    StartServices();
+                };
+                FormClosed+=delegate{startup.Dispose();};
+                startup.Start();
+            }else StartServices();
         };
         FormClosed+=delegate{
+            DiscardEarly();
             if(!test)SaveWindowBounds();
             if(pipeCancel!=null){pipeCancel.Cancel();pipeCancel.Dispose();pipeCancel=null;}
             if(themedIcon!=null){Icon=null;themedIcon.Dispose();themedIcon=null;}
-            ++serial;++scan;++tileVersion;toast.Dispose();slide.Dispose();debounce.Dispose();
+            CancelSort();++serial;++scan;++tileVersion;toast.Dispose();slide.Dispose();debounce.Dispose();
             if(watcher!=null)watcher.Dispose();
             if(gpuView!=null){gpuView.Dispose();gpuView=null;}
             FreeArt();if(backTimer!=null)backTimer.Dispose();if(revealTimer!=null)revealTimer.Dispose();if(gifTimer!=null)gifTimer.Dispose();if(artGifTimer!=null)artGifTimer.Dispose();ClearThumbs();ReleasePictures();fillBrush.Dispose();linePen.Dispose();glyphPen.Dispose();tagFormat.Dispose();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();
         };
+    }
+    void StartServices(){
+        EnsureHomeLoaded();
+        Watch();
+        if(!On("sync")||themedIcon==null&&!test)UpdateIcon();
+        if(autoCheck)CheckRelease(false);
     }
     void ReadWindowBounds(){
         var a=Read("window.txt");
@@ -304,7 +408,7 @@ partial class Still:Form {
         var list=paths.Where(x=>paths.Length==1||extensions.Contains(Path.GetExtension(x).ToLowerInvariant())).Select(Path.GetFullPath).ToArray();
         if(list.Length==0){Say("No supported pictures");return;}
         if(paths.Length==1&&!gallery&&!pasted&&names.Length>1){
-            int found=Array.FindIndex(names,f=>String.Equals(f,list[0],StringComparison.OrdinalIgnoreCase));
+            int found=Array.FindIndex(names,f=>String.Equals(f,list[0],PathComparison));
             if(found>=0){Request(names,found,crop);return;}
         }
         Request(list,0,crop,paths.Length==1);
@@ -316,11 +420,17 @@ partial class Still:Form {
             var paths=await Task.Run(()=>{
                 var a=Directory.EnumerateFiles(dir).TakeWhile(x=>id==Volatile.Read(ref scan)).Where(x=>extensions.Contains(Path.GetExtension(x),StringComparer.OrdinalIgnoreCase)).ToArray();
                 if(id!=scan)return a;
+
+#if LINUX
+                Array.Sort(a,NaturalOrder);return a;
+#else
                 Array.Sort(a,StrCmpLogicalW);return a;
+#endif
+
             });
             if(IsDisposed||id!=scan)return;
             if(show){notice="";Sheet(paths,dir);return;}
-            int at=Array.FindIndex(paths,x=>String.Equals(x,file,StringComparison.OrdinalIgnoreCase));
+            int at=Array.FindIndex(paths,x=>String.Equals(x,file,PathComparison));
             if(at<0)return;
             names=paths;current=at;railFirst=-1;Invalidate();
             if(gallery&&folder==dir)Sheet(paths,dir);
@@ -330,11 +440,15 @@ partial class Still:Form {
     Size native;
     DateTime stamp;
     bool preview;
-    void FullPixels(){
-        if(!preview)return;
+    Bitmap ReadOriginal(){
         if(File.GetLastWriteTimeUtc(file)!=stamp)throw new IOException("Picture changed. Press F5 to reload.");
         var next=Decode(file,0);
         if(next.Size!=native){next.Dispose();throw new IOException("Picture changed. Press F5 to reload.");}
+        return next;
+    }
+    void FullPixels(){
+        if(!preview)return;
+        var next=ReadOriginal();
         if(photo!=reference)photo.Dispose();
         photo=next;photoVer++;preview=false;Arrange();Invalidate();
     }
@@ -378,12 +492,13 @@ partial class Still:Form {
         int n=(current+lastDir+names.Length)%names.Length;
         if(n==current)return;
         string path=names[n];
-        if(String.Equals(path,aheadPath,StringComparison.OrdinalIgnoreCase))return;
+        if(String.Equals(path,aheadPath,PathComparison))return;
         string ext=Path.GetExtension(path).ToLowerInvariant();
         if(ext==".gif"||ext==".webp"||ext==".apng")return;
         DropAhead();
         int id=++aheadId;
         int edge=FitBudget();
+        if(edge==0)return; // Never speculate with an unlimited full-resolution decode.
         Bitmap next=null;Size actual=Size.Empty;DateTime mod=DateTime.MinValue;
         try{
             prefetchBusy=true;mod=File.GetLastWriteTimeUtc(path);
@@ -393,13 +508,14 @@ partial class Still:Form {
             aheadPath=path;aheadBitmap=next;aheadActual=actual;aheadStamp=mod;next=null;
         }catch(Exception){if(next!=null)next.Dispose();}finally{prefetchBusy=false;}
     }
-    async void Request(string[] list,int n,bool crop=false,bool discover=false){
+    async void Request(string[] list,int n,bool crop=false,bool discover=false,bool comparePair=false){
         if(n<0||n>=list.Length)return;
         int id=++serial;requested=n;busy=true;
         string path=list[n];Invalidate();
         if(decoding.CurrentCount==0){
-            pendingOpen=()=>Request(list,n,crop,discover);return;
+            pendingOpen=()=>Request(list,n,crop,discover,comparePair);return;
         }
+        Bitmap left=null;
         await decoding.WaitAsync();
         try{
             if(IsDisposed||id!=serial)return;
@@ -407,9 +523,26 @@ partial class Still:Form {
             var modified=File.GetLastWriteTimeUtc(path);
             GifPlayer anim=null;
             Bitmap b=null;int budget=crop?0:FitBudget();
-            if(!crop&&aheadBitmap!=null&&String.Equals(path,aheadPath,StringComparison.OrdinalIgnoreCase)&&modified==aheadStamp){
+            if(comparePair){
+                left=await Task.Run(()=>Decode(list[0],budget));
+                if(IsDisposed||id!=serial)return;
+            }
+            var pre=earlyTask;string prePath=earlyPath;earlyTask=null;earlyPath=null;
+            if(pre!=null){
+                var res=await pre;
+                if(res!=null){
+                    if(!IsDisposed&&id==serial&&!comparePair&&String.Equals(path,prePath,PathComparison)&&res.stamp==modified&&(res.budget==0||!crop)){
+                        b=res.bitmap;anim=res.anim;actual=res.actual;
+                    }else{
+                        if(res.bitmap!=null)res.bitmap.Dispose();
+                        if(res.anim!=null)res.anim.Dispose();
+                    }
+                }
+            }
+            if(IsDisposed||id!=serial){if(b!=null)b.Dispose();if(anim!=null)anim.Dispose();return;}
+            if(b==null&&!crop&&aheadBitmap!=null&&String.Equals(path,aheadPath,PathComparison)&&modified==aheadStamp){
                 b=aheadBitmap;actual=aheadActual;aheadBitmap=null;aheadPath=null;
-            }else{
+            }else if(b==null){
                 b=await Task.Run(()=>{
                     anim=GifPlayer.TryOpen(path);
                     if(anim!=null){try{actual=anim.Size;return anim.Render();}catch{anim.Dispose();throw;}}
@@ -417,6 +550,10 @@ partial class Still:Form {
                 });
             }
             if(IsDisposed||id!=serial){b.Dispose();if(anim!=null)anim.Dispose();return;}
+            if(left!=null){
+                if(reference!=null&&reference!=photo)reference.Dispose();
+                reference=left;left=null;refTitle=Path.GetFileName(list[0]);split=.5;
+            }
             scan++;ShowPhoto(b,path,list,n,false);native=actual;stamp=modified;preview=anim==null&&b.Size!=actual;
             if(anim!=null)StartGif(anim);
             if(crop)Editor(false);else if(inspect)FullPixels();
@@ -425,6 +562,7 @@ partial class Still:Form {
         }catch(Exception e){if(!IsDisposed&&id==serial)Say(T("Cannot open ")+Path.GetFileName(path)+"   "+e.GetBaseException().Message);}
         finally{
             if(id==serial){busy=false;openingArgs=false;requested=-1;if(!IsDisposed)Invalidate();}
+            if(left!=null)left.Dispose();
             decoding.Release();
             var run=pendingOpen;pendingOpen=null;
             if(run!=null&&busy&&!IsDisposed)run();
@@ -441,8 +579,8 @@ partial class Still:Form {
     string[] backSheet;
     string backFolder="";
     void ShowPhoto(Bitmap b,string path,string[] list,int n,bool memory){
-        if(gallery){backSheet=sheet;backFolder=folder;}
-        else if(photo==null){backSheet=null;backFolder="";}
+        if(gallery){RememberGallery();}
+        else if(photo==null){backPicks=null;backSheet=null;backFolder="";}
         FreeArt();StopGif();DoubleBuffered=true;
         LeaveEdit(true);
         if(!gallery&&(list.Length<=1||cfg["strip"]=="Off"))ClearThumbs();
@@ -458,7 +596,7 @@ partial class Still:Form {
     }
     void LeavePhoto(){
         ++serial;++scan;busy=false;requested=-1;
-        string[] prevSheet=backSheet;string prevFolder=backFolder;
+        string[] prevSheet=backSheet;string prevFolder=backFolder,previous=file;
         backSheet=null;backFolder="";
         StopSlide();inspect=false;frameless=false;
         ReleasePictures();
@@ -466,11 +604,12 @@ partial class Still:Form {
         file="";names=new string[0];current=0;pasted=false;bytes=0;
         if(prevSheet!=null&&prevSheet.Length>0){
             Text="Still — "+prevFolder;
-            Sheet(prevSheet,prevFolder);
+            RestoreGallery(prevSheet,prevFolder,previous);
             ScanMissing(prevSheet);
         }else if(launchedWithFile){
             Close();
         }else{
+            EnsureHomeLoaded();
             Text="Still";
             ReleaseStartBuffer();
             Invalidate();
@@ -480,10 +619,11 @@ partial class Still:Form {
         int id=scan;
         var missing=await Task.Run(()=>original.Where(p=>!File.Exists(p)).ToArray());
         if(IsDisposed||!gallery||scan!=id||sheet!=original||missing.Length==0)return;
-        var gone=new HashSet<string>(missing,StringComparer.OrdinalIgnoreCase);
+        var gone=new HashSet<string>(missing,PathComparer);
+        string focus=GalleryFocus;
         sheet=original.Where(p=>!gone.Contains(p)).ToArray();
         picks.ExceptWith(gone);
-        Filter();
+        Filter(focus);
     }
     void ReleasePictures(){
         StopGif();DropAhead();
@@ -491,7 +631,7 @@ partial class Still:Form {
         if(photo!=null&&photo!=reference)photo.Dispose();
         if(reference!=null)reference.Dispose();
         if(glow!=null)glow.Dispose();
-        if(edit!=null&&edit!=photo)edit.Dispose();
+        ReleaseEditPixels();
     }
     void Play(){
         sliding=!sliding&&names.Length>1;

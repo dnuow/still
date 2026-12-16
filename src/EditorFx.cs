@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
-internal enum EditTool { Crop, Draw, Arrow, Box, Redact }
+internal enum EditTool { Crop, Draw, Arrow, Box, Redact, Pixelate, Blur }
 
 internal struct EditMark {
     public EditTool kind;
@@ -16,6 +16,37 @@ internal struct EditMark {
 }
 
 internal static class EditorFx {
+    // Separable binomial filter on the bounded, premultiplied selection.
+    // Reuse both rows of scratch storage across marks and drag frames.
+    static readonly int[] kernel={1,6,15,20,15,6,1};
+    [ThreadStatic] static byte[] blurInput,blurTemp;
+    internal static void BlurSelection(Bitmap sample){
+        int w=sample.Width,h=sample.Height;
+        int bytes=w*h*4;
+        if(blurInput==null||blurInput.Length<bytes){
+            blurInput=new byte[bytes];blurTemp=new byte[bytes];
+        }
+        var data=sample.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadWrite,PixelFormat.Format32bppPArgb);
+        try{
+            for(int y=0;y<h;y++)Marshal.Copy(IntPtr.Add(data.Scan0,y*data.Stride),blurInput,y*w*4,w*4);
+            BlurRows(blurInput,blurTemp,w,h);
+            BlurRows(blurTemp,blurInput,h,w);
+            for(int y=0;y<h;y++)Marshal.Copy(blurInput,y*w*4,IntPtr.Add(data.Scan0,y*data.Stride),w*4);
+        }finally{sample.UnlockBits(data);}
+    }
+    // Transpose on write so the second pass filters the other axis.
+    static void BlurRows(byte[] from,byte[] to,int w,int h){
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int b=0,g=0,r=0,a=0;
+            for(int k=0;k<kernel.Length;k++){
+                int i=4*(y*w+Math.Max(0,Math.Min(w-1,x+k-3))),weight=kernel[k];
+                b+=from[i]*weight;g+=from[i+1]*weight;r+=from[i+2]*weight;a+=from[i+3]*weight;
+            }
+            int pos=4*(x*h+y);
+            to[pos]=(byte)((b+32)>>6);to[pos+1]=(byte)((g+32)>>6);
+            to[pos+2]=(byte)((r+32)>>6);to[pos+3]=(byte)((a+32)>>6);
+        }
+    }
     internal static readonly Color[] InkColors={
         Color.FromArgb(232,72,85),   // Signal Red
         Color.FromArgb(242,193,78),  // Amber

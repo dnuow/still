@@ -15,7 +15,7 @@ partial class Still {
         string common="F1 F2 Control+Oemcomma Escape Control+O Control+Shift+O Control+V Control+L Control+H";
         string all=mode=="Help"?"F1 Escape":mode=="Settings"?"F2 Escape Enter":mode=="Background"?"Escape Enter Space":
           common+(mode=="Viewer"?" Control+C Control+S Left Right PageUp PageDown Home End Tab Space Shift+Space F P Oemcomma OemPeriod OemOpenBrackets OemCloseBrackets O F3 G R Shift+R A H V T M Delete I B C W F5 Enter F11 D0 NumPad0 D1 NumPad1 Oemplus Add OemMinus Subtract":
-          mode=="Editor"?" Control+Z Control+Shift+Z Control+Y Control+C Control+S Control+Shift+S R Shift+R H V C W D1 D2 D3 D4 D5 Left Right Up Down Shift+Left Shift+Right Shift+Up Shift+Down Enter Back":
+          mode=="Editor"?" Control+Z Control+Shift+Z Control+Y Control+C Control+S Control+Shift+S R Shift+R H V C W D1 D2 D3 D4 D5 D6 D7 Left Right Up Down Shift+Left Shift+Right Shift+Up Shift+Down Enter Back":
           mode=="Gallery"?" Control+A Control+C Control+S Space Shift+Space Tab Back Enter A Left Right Up Down PageDown PageUp Home End Delete":" Enter T");
         return all.Split(' ').Concat(gestures.Where(g=>
             g=="ShiftClick"?mode=="Gallery":
@@ -85,8 +85,8 @@ partial class Still {
         return a.Replace("Control+","Ctrl+").Replace("Oemcomma",",").Replace("OemPeriod",".").Replace("OemOpenBrackets","[").Replace("OemCloseBrackets","]").Replace("Oemplus","+").Replace("OemMinus","−");
     }
     string BindingName(string code,string mode){
-        if(mode=="Editor"&&code.Length==2&&code[0]=='D'&&code[1]>='1'&&code[1]<='5')
-            return T(new[]{"Crop","Draw","Arrow","Box","Redact"}[code[1]-'1']);
+        if(mode=="Editor"&&code.Length==2&&code[0]=='D'&&code[1]>='1'&&code[1]<='7')
+            return T(new[]{"Crop","Draw","Arrow","Box","Redact","Pixelate","Blur"}[code[1]-'1']);
         if(mode=="Gallery"&&code=="Control+S")return T("Export copies");
         switch(code){
             case "Control+O":return T("Open image");case "Control+Shift+O":return T("Open folder");case "Control+V":return T("Paste image");
@@ -204,10 +204,11 @@ partial class Still {
     void PickScope(int index){
         scope=index;selectedAction=firstAction=0;scopeActions=Actions(modes[index]);Invalidate();
     }
-    string Assigned(string action){
-        string prefix=modes[scope]+"/";
+    string Assigned(string action){return Assigned(action,modes[scope]);}
+    string Assigned(string action,string mode){
+        string prefix=mode+"/";
         foreach(var p in bindings)if(p.Key.StartsWith(prefix)&&p.Value==action)return p.Key.Substring(prefix.Length);
-        return Mapped(modes[scope],action)==action?action:"—";
+        return Mapped(mode,action)==action?action:"—";
     }
     void AssignShortcut(string code){
         string a=scopeActions[selectedAction],prior=Assigned(a),prefix=modes[scope]+"/";

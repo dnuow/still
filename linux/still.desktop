@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Still
+GenericName=Image Viewer
+Exec=still %f
+Icon=still
+Terminal=false
+Categories=Graphics;Viewer;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;image/x-icon;

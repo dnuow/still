@@ -33,9 +33,15 @@ partial class Still {
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]
     static extern bool EnumDisplaySettings(string device,int index,ref DisplaySettings mode);
     static Rectangle PhysicalBounds(Screen monitor){
+
+#if LINUX
+        return monitor.Bounds;
+#else
         var mode=new DisplaySettings{size=220};
         return EnumDisplaySettings(monitor.DeviceName,-1,ref mode)&&mode.width>0&&mode.height>0?
             new Rectangle(mode.x,mode.y,mode.width,mode.height):monitor.Bounds;
+#endif
+
     }
     static Rectangle FitWindow(Rectangle r,Rectangle area){
         int w=Math.Min(area.Width,r.Width),h=Math.Min(area.Height,r.Height);

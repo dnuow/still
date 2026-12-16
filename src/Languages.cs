@@ -9,7 +9,10 @@ partial class Still {
     Dictionary<string,string> language;
     void ApplyLanguage(){
         string name=cfg["language"];
-        language=name=="English"?null:Translations.Get(name);
+        // Already formatted notices may contain dynamic filenames and old translations.
+        var nextLanguage=name=="English"?null:Translations.Get(name);
+        if(language!=nextLanguage)notice="";
+        language=nextLanguage;
     }
     static class Translations {
         static readonly string[,] rows={
@@ -183,6 +186,8 @@ partial class Still {
             {"Draw pointer arrow", "Desenhar seta", "矢印を描く"},
             {"Box", "Caixa", "枠"},
             {"Draw highlight box", "Desenhar retângulo", "枠を描く"},
+            {"Drag to blur", "Arraste para desfocar", "ドラッグでぼかす"},
+            {"Drag to pixelate", "Arraste para pixelizar", "ドラッグでモザイクをかける"},
             {"Redact", "Ocultar", "墨消し"},
             {"Cover with solid black", "Cobrir com preto sólido", "黒で塗りつぶす"},
             {"Choose ink colour", "Trocar cor", "描画色を切り替え"},

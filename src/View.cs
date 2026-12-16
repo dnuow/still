@@ -179,21 +179,30 @@ partial class Still:Form {
             marks[i]=m;
         }
     }
+    static void TransformBitmap(ref Bitmap bitmap,RotateFlipType mode){
+#if LINUX
+        // libgdiplus has inconsistent in-place transforms on alpha surfaces.
+        LinuxImage.Transform(ref bitmap,mode);
+#else
+        bitmap.RotateFlip(mode);
+#endif
+    }
     void Rotate(bool left){
         if(editing){
             PushUndo();
             editTurns=(editTurns+(left?3:1))%4;
             // History rebuilds rotations first, so swap the reflection axes.
             bool fx=editFlipX;editFlipX=editFlipY;editFlipY=fx;
+            DetachEdit();
             TransformMarks(p=>left?new Point(p.Y,edit.Width-p.X):new Point(edit.Height-p.Y,p.X));
-            edit.RotateFlip(left?RotateFlipType.Rotate270FlipNone:RotateFlipType.Rotate90FlipNone);
+            TransformBitmap(ref edit,left?RotateFlipType.Rotate270FlipNone:RotateFlipType.Rotate90FlipNone);
             DropEditCaches();
             if(wallMode){beforeWall=new Rectangle(0,0,edit.Width,edit.Height);restoreWidth="";}
             ResetCrop();return;
         }
         FullPixels();
         if(photo==reference)photo=(Bitmap)photo.Clone();
-        photo.RotateFlip(left?RotateFlipType.Rotate270FlipNone:RotateFlipType.Rotate90FlipNone);
+        TransformBitmap(ref photo,left?RotateFlipType.Rotate270FlipNone:RotateFlipType.Rotate90FlipNone);
         photoVer++;
         if(gif!=null)gif.Rotate(left);
         native=photo.Size;
@@ -205,13 +214,14 @@ partial class Still:Form {
         if(editing){
             PushUndo();
             if(vertical)editFlipY=!editFlipY;else editFlipX=!editFlipX;
+            DetachEdit();
             TransformMarks(p=>vertical?new Point(p.X,edit.Height-p.Y):new Point(edit.Width-p.X,p.Y));
             straighten=-straighten;
-            edit.RotateFlip(mode);DropEditCaches();Invalidate();return;
+            TransformBitmap(ref edit,mode);DropEditCaches();Invalidate();return;
         }
         FullPixels();
         if(photo==reference)photo=(Bitmap)photo.Clone();
-        photo.RotateFlip(mode);
+        TransformBitmap(ref photo,mode);
         photoVer++;
         if(gif!=null)gif.Flip(vertical);
         if(glow!=null){glow.Dispose();glow=null;}
@@ -248,8 +258,14 @@ partial class Still:Form {
         public IntPtr hwnd; public uint wFunc; public string pFrom; public string pTo;
         public ushort fFlags; public bool fAnyOperationsAborted; public IntPtr hNameMappings; public string lpszProgressTitle;
     }
+
+#if LINUX
+
+#else
     [DllImport("shell32.dll",CharSet=CharSet.Unicode)]
     static extern int SHFileOperation(ref SHFILEOPSTRUCT op);
+#endif
+
     void RenameCurrent(){
         if(photo==null||pasted||editing||String.IsNullOrEmpty(file)||!File.Exists(file))return;
         string dir=Path.GetDirectoryName(file),ext=Path.GetExtension(file),stem=Path.GetFileNameWithoutExtension(file);
@@ -270,7 +286,8 @@ partial class Still:Form {
             if(File.Exists(target)){Say("A file with that name already exists");return;}
             string old=file;
             File.Move(old,target);
-            if(backSheet!=null)backSheet=backSheet.Select(p=>String.Equals(p,old,StringComparison.OrdinalIgnoreCase)?target:p).ToArray();
+            if(backPicks!=null)backPicks=backPicks.Select(p=>PathComparer.Equals(p,old)?target:p).ToArray();
+            if(backSheet!=null)backSheet=backSheet.Select(p=>String.Equals(p,old,PathComparison)?target:p).ToArray();
             DropAhead();ClearThumbs();tileVersion++;
             file=target;
             if(current>=0&&current<names.Length)names[current]=target;
@@ -294,13 +311,13 @@ partial class Still:Form {
         if(String.IsNullOrEmpty(dir)||!Directory.Exists(dir))return;
         lastTransferDir=dir;
         string src=file,dest=UniqueDest(dir,Path.GetFileName(src));
-        if(String.Equals(Path.GetDirectoryName(src),dir,StringComparison.OrdinalIgnoreCase)&&move){Say("Already in that folder");return;}
+        if(String.Equals(Path.GetDirectoryName(src),dir,PathComparison)&&move){Say("Already in that folder");return;}
         if(move){
             File.Move(src,dest);
             ForgetPaths(new[]{src});
             int fi=favourites.IndexOf(src);if(fi>=0){favourites[fi]=dest;Store("favourites",favourites);}
             int ri=recent.IndexOf(src);if(ri>=0){recent[ri]=dest;Store("recent",recent);}
-            var remaining=names.Where(n=>!String.Equals(n,src,StringComparison.OrdinalIgnoreCase)).ToArray();
+            var remaining=names.Where(n=>!String.Equals(n,src,PathComparison)).ToArray();
             if(remaining.Length==0){
                 StopSlide();ReleasePictures();photo=glow=reference=edit=null;file="";names=new string[0];current=0;
                 Text="Still";ReleaseStartBuffer();Invalidate();
@@ -317,7 +334,7 @@ partial class Still:Form {
         var op=new SHFILEOPSTRUCT{hwnd=Handle,wFunc=3,pFrom=victim+"\0\0",fFlags=0x40|0x10|0x04};
         if(SHFileOperation(ref op)!=0||op.fAnyOperationsAborted){Say("Could not move to Recycle Bin");return;}
         ForgetPaths(new[]{victim});
-        var remaining=names.Where(n=>!String.Equals(n,victim,StringComparison.OrdinalIgnoreCase)).ToArray();
+        var remaining=names.Where(n=>!String.Equals(n,victim,PathComparison)).ToArray();
         if(remaining.Length==0){
             StopSlide();ReleasePictures();photo=glow=reference=edit=null;file="";names=new string[0];current=0;
             Text="Still";ReleaseStartBuffer();Invalidate();
@@ -326,7 +343,13 @@ partial class Still:Form {
         }
         Say("Moved to Recycle Bin");
     }
+
+#if LINUX
+    void Reveal(){if(!pasted)RunDesktop("xdg-open",Path.GetDirectoryName(file));}
+#else
     void Reveal(){if(!pasted)Process.Start("explorer.exe","/select,\""+file+"\"");}
+#endif
+
     void CopyPhoto(){
         if(editing){using(var b=Output())Clipboard.SetImage(b);}
         else{FullPixels();Clipboard.SetImage(photo);}Say("Image copied");
