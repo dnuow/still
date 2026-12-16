@@ -20,7 +20,12 @@ partial class Still:Form {
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool SystemParametersInfoW(uint action,uint param,string file,uint flags);
     const string Types="*.png;*.apng;*.jpg;*.jpeg;*.jpe;*.jfif;*.bmp;*.dib;*.gif;*.tif;*.tiff;*.webp;*.heic;*.heif;*.avif;*.jxl;*.jxr;*.wdp;*.hdp;*.dds;*.tga;*.qoi;*.cr2;*.nef;*.arw;*.dng;*.orf;*.rw2;*.ico;*.cur";
     static readonly string[] extensions=Types.Replace("*","").Split(';');
-    static readonly string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Still");
+    static string ResolveHome(){
+        string dir=AppDomain.CurrentDomain.BaseDirectory;
+        if(File.Exists(Path.Combine(dir,"portable.txt")))return Path.Combine(dir,"Data");
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Still");
+    }
+    static readonly string home=ResolveHome();
     static readonly string wallpaper=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Microsoft\Windows\Themes\TranscodedWallpaper");
     string data=home,wallPath=wallpaper;
     IStorage store;
