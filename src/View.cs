@@ -334,8 +334,8 @@ partial class Still:Form {
         if(full)Fullscreen();else{MaximizedBounds=Screen.FromControl(this).WorkingArea;WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;}
     }
     void Fullscreen(){
-        if(full){Bounds=restore;WindowState=previous;}
-        else{previous=WindowState;WindowState=FormWindowState.Normal;restore=Bounds;Bounds=Screen.FromControl(this).Bounds;}
+        if(full){Bounds=FitWindow(restore,Screen.FromRectangle(restore).WorkingArea);WindowState=previous;}
+        else{var monitor=Screen.FromControl(this);previous=WindowState;WindowState=FormWindowState.Normal;restore=Bounds;Bounds=monitor.Bounds;}
         full=!full;Invalidate();
     }
 

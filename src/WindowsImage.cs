@@ -63,7 +63,10 @@ internal static class WindowsImage {
     }
     internal static Size Target(int w,int h,int edge){
         double z=1;
-        if(edge<0)z=Math.Min(1,Math.Min(2400d/Math.Max(w,h),Math.Sqrt(1550000d/w/h)));
+        if(edge<0){
+            double pixels=edge==-1?1550000d:Math.Min(1550000d,-(double)edge);
+            z=Math.Min(1,Math.Min(2400d/Math.Max(w,h),Math.Sqrt(pixels/w/h)));
+        }
         if(edge>0)z=Math.Min(1,edge/(double)Math.Max(w,h));
         return new Size(Math.Max(1,(int)Math.Round(w*z)),Math.Max(1,(int)Math.Round(h*z)));
     }

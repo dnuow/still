@@ -83,6 +83,13 @@ sealed class GifPlayer:IDisposable {
             bool isWebp=WebPicture.IsWebP(head,got);
             bool isPng=got>=8&&head[0]==137&&head[1]==80&&head[2]==78&&head[3]==71;
             if(!isGif&&!isWebp&&(!isPng||!AnimatedPng(path)))return null;
+            if(isWebp){
+                // Only an extended WebP with the animation flag needs the frame parser.
+                using(var stream=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
+                    stream.Position=12;
+                    if(stream.Read(head,0,9)!=9||head[0]!='V'||head[1]!='P'||head[2]!='8'||head[3]!='X'||(head[8]&2)==0)return null;
+                }
+            }
             var bytes=File.ReadAllBytes(path);
             if(isWebp)return WebPicture.TryOpenAnimation(bytes);
             if(isPng)return ExtraFormats.TryOpenApng(bytes);

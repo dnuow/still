@@ -45,6 +45,13 @@ partial class Still:Form {
     }
     protected override void WndProc(ref Message m){
         if(!test){
+            if(m.Msg==0x7e&&IsHandleCreated&&!Disposing)BeginInvoke(new Action(()=>{
+                if(IsDisposed)return;
+                var display=Screen.FromControl(this);MaximizedBounds=display.WorkingArea;
+                if(full)Bounds=display.Bounds;
+                else if(WindowState==FormWindowState.Normal)Bounds=FitWindow(Bounds,display.WorkingArea);
+                if(editing&&wallMode)ResetCrop();
+            }));
             if(m.Msg==0x83&&m.WParam!=IntPtr.Zero){
                 if(WindowState==FormWindowState.Maximized&&!full){
                     var wa=Screen.FromHandle(Handle).WorkingArea;
@@ -67,7 +74,11 @@ partial class Still:Form {
         base.WndProc(ref m);
     }
     protected override void OnMouseDown(MouseEventArgs e){
-        mouse=e.Location;Safe(()=>Press(e));
+        mouse=e.Location;Safe(()=>{
+            string gesture=e.Button==MouseButtons.Left?(ModifierKeys==Keys.Alt?"AltDrag":ModifierKeys==Keys.Control?"CtrlClick":ModifierKeys==Keys.Shift?"ShiftClick":"LeftClick"):e.Button==MouseButtons.Right?"RightClick":e.Button==MouseButtons.Middle?"MiddleClick":e.Button.ToString();
+            if((e.Button!=MouseButtons.Left||mouse.Y>=32&&(Over(mouse)==null||gallery&&painted.Contains(Over(mouse).tip))&&!settings&&!guide)&&Remap(gesture))return;
+            if(!PrepareDrag(e))Press(e);
+        });
     }
     void Press(MouseEventArgs e){
         if(backgroundOpen){
@@ -107,7 +118,7 @@ partial class Still:Form {
         if(inspect||ModifierKeys==Keys.Control){
             FullPixels();var v=Pixel(mouse);if(v!=""){Clipboard.SetText(v.Substring(0,7));Say("Copied "+v.Substring(0,7));}return;
         }
-        if(e.Clicks==2){Fullscreen();return;}
+        if(e.Clicks==2)return;
         dividing=reference!=null&&Math.Abs(mouse.X-split*W)<10;
         if(frameless&&fit&&!dividing){ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);return;}
         dragging=true;Capture=true;
@@ -119,15 +130,15 @@ partial class Still:Form {
     }
     protected override void OnMouseCaptureChanged(EventArgs e){
         base.OnMouseCaptureChanged(e);
-        if(!Capture){artPressed=false;ReleaseDrag();}
+        if(!Capture){pendingClick=null;dragFiles=null;artPressed=false;ReleaseDrag();}
     }
     protected override void OnMouseDoubleClick(MouseEventArgs e){
-        if(e.Button!=MouseButtons.Left||photo==null||gallery||editing||settings||guide||backgroundOpen||!screen.Contains(e.Location))return;
-        if(cfg["dblclick"]=="Off")return;
+        if(e.Button!=MouseButtons.Left||settings||guide||backgroundOpen||e.Y<32)return;
+        if(Remap("DoubleClick")||photo==null||gallery||editing||!screen.Contains(e.Location)||cfg["dblclick"]=="Off")return;
         if(cfg["dblclick"]=="Fullscreen")Fullscreen();
         else if(fit)Zoom(1/scale,e.Location);else Fit();
     }
-    protected override void OnMouseUp(MouseEventArgs e){if(artPressed){FinishArt(e.Location);return;}Capture=false;ReleaseDrag();}
+    protected override void OnMouseUp(MouseEventArgs e){if(dragFiles!=null){var click=pendingClick;pendingClick=null;dragFiles=null;Capture=false;if(click!=null)Safe(click);Invalidate();return;}if(artPressed){FinishArt(e.Location);return;}Capture=false;ReleaseDrag();}
     protected override void OnMouseLeave(EventArgs e){
         base.OnMouseLeave(e);
         if(!Capture){
@@ -147,6 +158,7 @@ partial class Still:Form {
     }
     protected override void OnMouseMove(MouseEventArgs e){
         var old=Over(mouse);Point prior=mouse;mouse=e.Location;
+        if(dragFiles!=null){Safe(()=>DragOutside(mouse));return;}
         if(backDrag!=null){backDrag(mouse);return;}
         if(artPressed){DragArt(mouse);return;}
         if(scrollGrab>=0){DragScroll(mouse.Y);return;}
@@ -171,17 +183,21 @@ partial class Still:Form {
         if(inspect)Invalidate(new Rectangle(8,screen.Bottom-48,225,40));
     }
     protected override void OnMouseWheel(MouseEventArgs e){
+        mouse=e.Location;bool ctrl=ModifierKeys==Keys.Control;
+        Safe(()=>{if(!Remap((ctrl?"Ctrl":"")+(e.Delta>0?"WheelUp":"WheelDown")))Wheel(e,ctrl);});
+    }
+    void Wheel(MouseEventArgs e,bool ctrl){
         if(backgroundOpen){back.zoom=Limit(back.zoom+Math.Sign(e.Delta)*10,100,400);Invalidate();return;}
         if(guide||settings||batch!=null)return;
         int dir=e.Delta>0?-1:1;
-        if(gallery){if(ModifierKeys==Keys.Control)ResizeTiles(-32*dir);else ScrollSheet(dir);return;}
+        if(gallery){if(ctrl)ResizeTiles(-32*dir);else ScrollSheet(dir);return;}
         if(photo==null)return;
         if(editing){if(e.X<W-256)ScaleCrop(e.Delta);return;}
         if(rail.Contains(e.Location))ScrollRail(dir*3);
-        else if(cfg["wheel"]=="Browse"&&ModifierKeys!=Keys.Control)Next(dir);
+        else if(cfg["wheel"]=="Browse"&&!ctrl)Next(dir);
         else Safe(()=>Zoom(Math.Pow(1+Number("step")*.01,e.Delta/120d),e.Location));
     }
-    protected override void OnKeyDown(KeyEventArgs e){Safe(()=>KeyAction(e));}
+    protected override void OnKeyDown(KeyEventArgs e){Safe(()=>{if(bindings.Count>0&&!sizing&&Remap(Chord(e.KeyData)))e.SuppressKeyPress=true;else KeyAction(e);});}
     protected override bool IsInputKey(Keys key){return true;}
     protected override void OnKeyPress(KeyPressEventArgs e){
         if(backgroundOpen||guide||batch!=null||settings||Char.IsControl(e.KeyChar))return;
@@ -303,7 +319,7 @@ partial class Still:Form {
     void MenuAt(Point p){
         var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=signal}};
         Action<string,string,Action> add=(label,key,click)=>{
-            var item=new ToolStripMenuItem(T(label)){ShortcutKeyDisplayString=key,ForeColor=light,Padding=new Padding(10,4,12,4)};
+            var item=new ToolStripMenuItem(T(label)){ShortcutKeyDisplayString=Shortcut(key),ForeColor=light,Padding=new Padding(10,4,12,4)};
             item.Click+=delegate{Safe(click);};menu.Items.Add(item);
         };
         add("Open images…","Ctrl+O",()=>Pick(false));add("Open folder…","Ctrl+Shift+O",()=>Pick(true));add("Paste","Ctrl+V",Paste);
@@ -351,6 +367,10 @@ partial class Still:Form {
                 if(!pasted)add("Use as start picture","",()=>{artSource=file;artX=artY=500;SaveArt();Say("Start picture saved");});
                 add("Full screen","F11",Fullscreen);
             }else add("Back to viewer","Esc",()=>LeaveEdit(true));
+        }
+        if(!gallery&&!editing&&photo!=null&&!pasted&&RegexJpeg(file)){
+            add(Local("Rotate original JPEG copy →","Girar cópia JPEG →","元JPEGを右回転して保存"),"",()=>JpegCopy(false));
+            add(Local("Rotate original JPEG copy ←","Girar cópia JPEG ←","元JPEGを左回転して保存"),"",()=>JpegCopy(true));
         }
         menu.Items.Add(new ToolStripSeparator());add("Customise…","F2",Options);add("Keyboard shortcuts","F1",HelpKeys);
         menu.Closed+=delegate{BeginInvoke(new Action(menu.Dispose));};menu.Show(this,p);

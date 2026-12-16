@@ -100,7 +100,7 @@ partial class Still {
     static int Check(string[] args){
         try{
             saveShots=args.Contains("--shots");
-            var cleanArgs=args.Where(a=>a!="--shots").ToArray();
+            var cleanArgs=args.Where(a=>a!="--shots"&&a!="--stress").ToArray();
             StorageChecks();
             DecoderChecks();
             Directory.CreateDirectory("Set");
@@ -323,7 +323,58 @@ partial class Still {
             cfg["language"]="English";Apply();SaveConfig();
         }
         Log("Language preview, help, cancel and persistence OK");
+        if(Environment.GetCommandLineArgs().Contains("--stress"))await Stress();
     }
+    async Task Stress(){
+        foreach(var monitor in Screen.AllScreens)Log("Display "+PhysicalBounds(monitor));
+        Workflow();
+        Assert(FitWindow(new Rectangle(-500,200,1000,740),new Rectangle(-1080,0,1080,800))==new Rectangle(-1000,60,1000,740),"Negative monitor restore");
+        var rng=new Random(326);
+        using(var b=new Bitmap(96,64)){
+            for(int y=0;y<b.Height;y++)for(int x=0;x<b.Width;x++)b.SetPixel(x,y,Color.FromArgb(rng.Next(256),rng.Next(256),rng.Next(256)));
+            Write(b,"aligned.jpg");
+            Assert(SmartQuality(b,80)<=80,"Adaptive cap");
+        }
+        RotateJpeg("aligned.jpg","right.jpg",false);RotateJpeg("right.jpg","back.jpg",true);
+        using(var a=new Bitmap("aligned.jpg"))using(var b=new Bitmap("back.jpg"))
+            for(int y=0;y<a.Height;y++)for(int x=0;x<a.Width;x++)Assert(a.GetPixel(x,y)==b.GetPixel(x,y),"JPEG round trip");
+        Log("JPEG rotation round trip exact");
+        var preset=ThemeLines();
+        Assert(!preset.Any(x=>x.Contains("path=")||x.Contains("folder=")),"Preset path leak");
+        string face=cfg["font"];cfg["font"]="Arial";ImportTheme(preset);Assert(cfg["font"]==face,"Theme restore");
+        bindings["Viewer/F8"]="F";SaveWorkflow();bindings.Clear();ReadWorkflow();Assert(Mapped("Viewer","F8")=="F","Shortcut restore");bindings.Clear();
+        foreach(var m in modes)foreach(var a in Actions(m))if(!gestures.Contains(a))Assert(Chord(ParseKey(a))==a,"Invalid key "+a);
+        var damaged=new System.Collections.Generic.List<string>();
+        foreach(var ext in new[]{".png",".gif",".jpg",".tif",".qoi",".webp",".bmp",".apng",".ico",".avif"}){
+            string name="bad"+ext;damaged.Add(name);
+            File.WriteAllBytes(name,new byte[]{1,2,3,4});
+        }
+        File.WriteAllBytes("short.jpg",File.ReadAllBytes("aligned.jpg").Take(48).ToArray());damaged.Add("short.jpg");
+        foreach(var path in damaged){Request(new[]{path},0);await Until(()=>!busy);Assert(notice.StartsWith("Cannot open"),"Reject "+path);}
+        string dir=Directory.CreateDirectory("Mass").FullName;
+        var bytes=File.ReadAllBytes("aligned.jpg");
+        await Task.Run(()=>{for(int i=0;i<10000;i++)File.WriteAllBytes(Path.Combine(dir,i+".jpg"),bytes);});
+        var clock=Stopwatch.StartNew();Scan(dir,true);await Until(()=>filtered.Length==10000);
+        Log("10,000 files indexed in "+clock.ElapsedMilliseconds+" ms");
+        var files=filtered;
+        for(int i=0;i<80;i++){MoveSelection(rng.Next(files.Length));Refresh();}
+        MoveSelection(9999);Shot("Stress");await Until(()=>queued.Count==0);
+        Assert(thumbs.Count<=visibleTiles&&thumbs.ContainsKey(files[9999]),"Stale viewport");
+        for(int i=0;i<2000;i++)Request(files,i);
+        await Until(()=>!busy);Assert(file==files[1999],"Latest request wins");
+        StartPipeServer();await Task.Delay(120);
+        clock.Restart();
+        Assert(await Task.Run(()=>TryForwardInstance(new[]{files[2050]})),"Single window file forwarding");
+        await Until(()=>!busy&&file==files[2050]);
+        Assert(file==files[2050]&&names==files,"Warm open");
+        Log("11 damaged files, 80 jumps, 2000 opens OK. Warm open "+clock.ElapsedMilliseconds+" ms (15 ms polling)");
+        bindings["Viewer/F8"]="G";
+        string strip=cfg["strip"];
+        OnKeyDown(new KeyEventArgs(Keys.F8));Assert(cfg["strip"]!=strip,"Mapped shortcut");
+        OnKeyDown(new KeyEventArgs(Keys.F8));bindings.Clear();
+        LeavePhoto();if(gallery)LeaveSheet();
+    }
+
     void EffectChecks(){
         var old=Backdrop.Parse(new[]{"pixel=on","cell=3"});
         Assert(old.pixel&&old.cell==3&&old.effect==1&&!old.fade,"Migrate previous filter");

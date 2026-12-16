@@ -62,6 +62,8 @@ class Installed {
             bool ok=false;
             using(var w=(Form)Activator.CreateInstance(type,BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{args.Length==2?new[]{args[1]}:new string[0],true,null},null)){
                 type.GetField("wallPath",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(w,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"Microsoft\Windows\Themes\TranscodedWallpaper"));
+                string tiles=Environment.GetEnvironmentVariable("STILL_TEST_TILES");
+                if(tiles!=null)((System.Collections.IDictionary)Read(w,"cfg"))["tiles"]=tiles;
                 w.Shown+=async delegate{
                     try{
                         var p=Process.GetCurrentProcess();

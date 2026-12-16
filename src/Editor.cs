@@ -161,9 +161,9 @@ partial class Still:Form {
             var all=Screen.AllScreens;
             if(wallMonitor>=0&&wallTarget!=1){
                 var s=all.FirstOrDefault(m=>m.DeviceName==wallDevice);
-                if(s!=null)return s.Bounds.Size;
+                if(s!=null)return PhysicalBounds(s).Size;
             }
-            return Screen.PrimaryScreen.Bounds.Size;
+            return PhysicalBounds(Screen.PrimaryScreen).Size;
         }
     }
     [ComImport,Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -188,7 +188,7 @@ partial class Still:Form {
                     var id=dw.GetMonitorDevicePathAt(i);
                     if(String.IsNullOrEmpty(id))continue;
                     MonitorRect r;dw.GetMonitorRECT(id,out r);
-                    if(Rectangle.FromLTRB(r.left,r.top,r.right,r.bottom)!=target.Bounds)continue;
+                    if(Rectangle.FromLTRB(r.left,r.top,r.right,r.bottom)!=PhysicalBounds(target))continue;
                     dw.SetWallpaper(id,path);
                     return true;
                 }
@@ -267,7 +267,8 @@ partial class Still:Form {
                 if(ext==".png")b.Save(output,ImageFormat.Png);
                 else if(ext==".jpg"||ext==".jpeg"){
                     using(var args=new EncoderParameters(1)){
-                        args.Param[0]=new EncoderParameter(System.Drawing.Imaging.Encoder.Quality,(long)(quality==0?Number("jpeg"):quality));
+                        int limit=quality==0?Number("jpeg"):quality;
+                        args.Param[0]=new EncoderParameter(System.Drawing.Imaging.Encoder.Quality,(long)(smart?SmartQuality(b,limit):limit));
                         b.Save(output,ImageCodecInfo.GetImageEncoders().First(x=>x.FormatID==ImageFormat.Jpeg.Guid),args);
                     }
                 }else throw new IOException("Choose PNG or JPEG");

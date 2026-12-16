@@ -19,8 +19,9 @@ partial class Still:Form {
     bool ShowStrip{get{return names.Length>1&&cfg["strip"]!="Off";}}
     readonly Dictionary<string,Bitmap> thumbs=new Dictionary<string,Bitmap>(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<string> queued=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    readonly SemaphoreSlim thumbWorker=new SemaphoreSlim(1);
-    void ToggleStrip(){cfg["strip"]=cfg["strip"]=="Off"?"Top":"Off";SaveConfig();railFirst=-1;Invalidate();}
+    bool filling;
+    int viewportVersion;
+    void ToggleStrip(){ClearThumbs();tileVersion++;cfg["strip"]=cfg["strip"]=="Off"?"Top":"Off";SaveConfig();railFirst=-1;Invalidate();}
     void ForgetPaths(IEnumerable<string> paths){
         var gone=new HashSet<string>(paths,StringComparer.OrdinalIgnoreCase);
         if(backSheet!=null)backSheet=backSheet.Where(p=>!gone.Contains(p)).ToArray();
@@ -56,40 +57,49 @@ partial class Still:Form {
         IEnumerable<string> q=filter==""?sheet:sheet.Where(f=>Path.GetFileName(f).IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0);
         if(sortBy==1)q=q.OrderByDescending(f=>{try{return File.GetLastWriteTimeUtc(f).Ticks;}catch(Exception){return 0L;}});
         else if(sortBy==2)q=q.OrderByDescending(f=>{try{return new FileInfo(f).Length;}catch(Exception){return 0L;}});
-        filtered=q.ToArray();
+        filtered=filter==""&&sortBy==0&&!reverse?sheet:q.ToArray();
         if(reverse)filtered=filtered.Reverse().ToArray();
         pickAnchor=-1;selectedIndex=rowOffset=0;tileVersion++;Invalidate();
     }
     int ThumbEdge(){
         if(cfg["thumbq"]=="Full")return 0;
-        if(cfg["thumbq"]=="Sharp")return gallery?Number("tiles")+16:Number("rail")+48;
+        if(cfg["thumbq"]=="Sharp")return gallery?Number("tiles"):Number("rail")+20;
         return Math.Min(144,Number("tiles"));
     }
-    void ClearThumbs(){foreach(var thumb in thumbs.Values)if(thumb!=null)thumb.Dispose();thumbs.Clear();}
-    async void QueueThumb(string path){
-        if(!queued.Add(path))return;
-        int id=tileVersion,edge=ThumbEdge();
-        await thumbWorker.WaitAsync();
-        try{
-            if(IsDisposed||id!=tileVersion)return;
-            Bitmap b=null;
-            int cap=gallery?Number("tiles")*2:Number("rail")*2;
-            try{b=await Task.Run(()=>{
-                var raw=Decode(path,edge);
-                if(edge!=0||Math.Max(raw.Width,raw.Height)<=cap)return raw;
-                using(raw)return Raster(raw,cap);
-            });}catch(Exception){}
-            if(IsDisposed||id!=tileVersion){if(b!=null)b.Dispose();return;}
-            while(thumbs.Count>=visibleTiles+2){
-                var victim=thumbs.FirstOrDefault(x=>!painted.Contains(x.Key));
-                if(victim.Key==null)break;
-                if(victim.Value!=null)victim.Value.Dispose();thumbs.Remove(victim.Key);
-            }
-            thumbs[path]=b;
-        }finally{
-            queued.Remove(path);thumbWorker.Release();
-            if(!IsDisposed)Invalidate();
+    void ClearThumbs(){foreach(var thumb in thumbs.Values)if(thumb!=null)thumb.Dispose();thumbs.Clear();queued.Clear();}
+    // Rebuild pending work from the viewport. Only one decoder can outlive a scroll.
+    void FinishTiles(){
+        foreach(var key in thumbs.Keys.Where(k=>!painted.Contains(k)).ToArray()){
+            if(thumbs[key]!=null)thumbs[key].Dispose();
+            thumbs.Remove(key);
         }
+        viewportVersion=tileVersion;queued.Clear();
+        foreach(var path in painted)if(!thumbs.ContainsKey(path))queued.Add(path);
+        if(!filling&&queued.Count>0)FillTiles();
+    }
+    async void FillTiles(){
+        filling=true;
+        try{
+            var clock=Stopwatch.StartNew();
+            while(!IsDisposed&&queued.Count>0){
+                string path=queued.First();
+                int edge=ThumbEdge(),cap=gallery?Number("tiles")*2:Number("rail")*2,id=tileVersion;
+                Bitmap b=null;
+                try{b=await Task.Run(()=>{
+                    var raw=Decode(path,edge);
+                    if(edge!=0||Math.Max(raw.Width,raw.Height)<=cap)return raw;
+                    using(raw)return Raster(raw,cap);
+                });}catch(Exception){}
+                if(IsDisposed||id!=tileVersion||!queued.Remove(path)){
+                    if(b!=null)b.Dispose();
+                    if(IsDisposed)return;
+                    if(viewportVersion!=tileVersion){queued.Clear();Invalidate();return;}
+                    continue;
+                }
+                thumbs[path]=b;
+                if(clock.ElapsedMilliseconds>=45||queued.Count==0){Invalidate();clock.Restart();}
+            }
+        }finally{filling=false;}
     }
     readonly HashSet<string> painted=new HashSet<string>();
     int visibleTiles,hoveredTile=-1;
@@ -105,7 +115,7 @@ partial class Still:Form {
         Bitmap source;
         if(!thumbs.TryGetValue(path,out source)){
             Well(new Rectangle(area.X+area.Width/2-11,area.Y+area.Height/2-2,22,4));
-            QueueThumb(path);
+
         }
         else if(source!=null){
             var prevInterp=g.InterpolationMode;var prevOffset=g.PixelOffsetMode;
@@ -165,6 +175,7 @@ partial class Still:Form {
             int cell=names.Length<count?w:(i+1)*span/count-i*span/count;
             Thumb(names[n],new Rectangle(35+x,rail.Y+6,cell-4,rail.Height-12),n==current,()=>Request(names,n),false);
         }
+        FinishTiles();
         Line(0,rail.Bottom-1,W,rail.Bottom-1,ink);
     }
     void ScrollRail(int d){railFirst=Math.Max(0,railFirst+d);tileVersion++;Invalidate();}
@@ -206,6 +217,7 @@ partial class Still:Form {
             int n=k+rowOffset*cols;
             Thumb(filtered[n],new Rectangle(10+k%cols*w,82+k/cols*height,w-6,height-6),selectedIndex==n,()=>TileClick(n,ModifierKeys),true,n);
         }
+        FinishTiles();
         if(max>0){
             int range=H-122,thumb=Math.Max(15,range*rows/(max+rows));
             Box(new Rectangle(W-11,80,5,range),ink);Box(new Rectangle(W-11,80+(range-thumb)*rowOffset/max,5,thumb),accent);
@@ -222,7 +234,7 @@ partial class Still:Form {
         int first=rowOffset*cols;
         int focus=selectedIndex>=first&&selectedIndex<first+cols*rows?selectedIndex:first;
         cfg["tiles"]=Limit(Number("tiles")+d,112,304).ToString();SaveConfig();
-        if(d>0)ClearThumbs();
+        ClearThumbs();
         rowOffset=focus/Math.Max(1,(W-26)/Number("tiles"));tileVersion++;Invalidate();
     }
     void ScrollSheet(int delta){lastScrollTick=Environment.TickCount;rowOffset=Math.Max(0,rowOffset+delta);tileVersion++;Invalidate();}

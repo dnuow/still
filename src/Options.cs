@@ -78,7 +78,7 @@ partial class Still:Form {
     }
     void EndOptions(bool keep){
         if(!keep)cfg=snapshot;
-        settings=false;ReleaseStartBuffer();Apply();if(keep)SaveConfig();UpdateIcon();Palette();
+        settings=false;ReleaseStartBuffer();Apply();if(keep){SaveConfig();if(!test&&On("single"))StartPipeServer();}UpdateIcon();Palette();
     }
     void ChooseSetting(string key,Rectangle bounds){
         string[] values=key=="tiles"?new[]{"112","144","176","208","240","272","304"}:Choices(key);
@@ -208,7 +208,7 @@ partial class Still:Form {
         else if(tab==2)Button(new Rectangle(x+160,y,177,27),"Edit background…",()=>{EndOptions(true);BeginBackdrop();});
         else if(tab==3)Button(new Rectangle(x+160,y,177,27),"Set as default app…",()=>{Process.Start("ms-settings:defaultapps");});
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;
-        Key(x+10,86,"Defaults",()=>{Defaults();Apply();Palette();});Key(W-176,81,"Cancel",()=>EndOptions(false));Primary(new Rectangle(W-92,barY,81,27),"Save",()=>EndOptions(true));
+        Key(x+10,86,"Defaults",()=>{Defaults();Apply();Palette();});Key(x+99,72,Local("More…","Mais…","詳細…"),()=>{EndOptions(true);Workflow();});Key(W-176,81,"Cancel",()=>EndOptions(false));Primary(new Rectangle(W-92,barY,81,27),"Save",()=>EndOptions(true));
         if(hoverTip!=null){
             int cw=Math.Min(264,x-24);
             var flags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding;

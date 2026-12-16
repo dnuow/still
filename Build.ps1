@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$Test,[string]$Picture,[int]$Trials=1)
+param([switch]$Test,[switch]$Stress,[string]$Picture,[int]$Trials=1)
 $ErrorActionPreference='Stop'
 $fx=Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319'
 Push-Location $PSScriptRoot
@@ -13,13 +13,14 @@ try {
     $flags=@('/nologo','/target:winexe','/platform:x64','/optimize+','/win32icon:Still.ico','/r:System.Drawing.dll','/r:System.Windows.Forms.dll','src\*.cs')
     & "$fx\csc.exe" /out:bin\Still.exe @flags
     if($LASTEXITCODE){throw 'Release compile failed'}
-    if($Test){
+    if($Test -or $Stress){
         & "$fx\csc.exe" /out:bin\Still.Check.exe /define:TEST @flags tests\Check.cs
         if($LASTEXITCODE){throw 'Test compile failed'}
         for($n=0;$n -lt $Trials;$n++){
             $run=Join-Path $out.FullName ('verify-'+[guid]::NewGuid().ToString('N'))
             New-Item -Type Directory -Path $run|Out-Null
             $arg='--check'
+            if($Stress){$arg+=' --stress'}
             if($Picture){$arg+=' "'+(Resolve-Path -LiteralPath $Picture).Path+'"'}
             $p=Start-Process -FilePath "$out\Still.Check.exe" -ArgumentList $arg -WindowStyle Hidden -WorkingDirectory $run -PassThru -Wait
             Write-Host $run

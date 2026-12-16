@@ -52,7 +52,7 @@ internal sealed class ProgressivePreview {
     Bitmap Read(int w,int h,Size target){
         if(Word()!=0xffd8)return null;
         int block=0,plane=0;
-        int[][] channels=new int[3][];
+        short[][] channels=new short[3][];
         for(int segment=0;segment<128;segment++){
             int marker=Word(),length=Word()-2;
             long end=input.Position+length;
@@ -93,8 +93,8 @@ internal sealed class ProgressivePreview {
                     int shiftDc=Byte(),step=quant[plane==0?0:1];
                     if(step==0||shiftDc>2)return null;
                     left=0;
-                    int[] values=channels[plane]=new int[((w+7)/8)*((h+7)/8)];
-                    for(int i=0;i<values.Length;i++)values[i]=Mean(tables[table],plane,step<<shiftDc);
+                    short[] values=channels[plane]=new short[((w+7)/8)*((h+7)/8)];
+                    for(int i=0;i<values.Length;i++)values[i]=(short)Math.Max(-2048,Math.Min(2047,Mean(tables[table],plane,step<<shiftDc)));
                     if(++plane==3)return Render(w,h,8,target,0,0,channels);
                     continue;
                 }
@@ -113,7 +113,7 @@ internal sealed class ProgressivePreview {
         }
         return null;
     }
-    Bitmap Render(int w,int h,int block,Size target,int luma,int chroma,int[][] planes){
+    Bitmap Render(int w,int h,int block,Size target,int luma,int chroma,short[][] planes){
         int cols=(w+block-1)/block,rows=(h+block-1)/block,samples=block==16?4:1;
         // Preserve all four luma samples for 4:2:0 instead of averaging edges.
         int side=block/8,width=cols*side;

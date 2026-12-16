@@ -170,17 +170,27 @@ partial class Still:Form {
     void Bars(){
         TitleBar();
         Plate(new Rectangle(0,32,W,top-32));barY=32+(top-59)/2;
-        int x=Key(10,68,"Open",()=>Pick(false),"open","Open pictures   Ctrl+O");
-        x=Key(x,W>=950?84:32,W>=950?"Gallery":"",()=>ShowFolder(),"grid","Browse folder   Tab");
-        x=Key(x,W<950?32:63,W<950?"":"Strip",ToggleStrip,"film","Thumbnail strip   G",ShowStrip);
-        Seam(x+4,barY+4,19);x=Key(x+12,33,"",names.Length>1?(Action)(()=>Next(-1)):null,"left","Previous");
-        x=Key(x,33,"",names.Length>1?(Action)(()=>Next(1)):null,"right","Next");
-        int y=W-46;
-        Key(y,36,"",Fullscreen,"full","Full screen   F11");
-        if(On("wall"))Key(y-=W<950?45:102,W<950?34:89,W<950?"":"Wallpaper",()=>Editor(true),"desk","Wallpaper   W");
-        if(On("crop"))Key(y-=72,69,"Edit",()=>Editor(false),"crop","Crop, resize and adjust   C");
-        if(On("rotate"))Key(y-=36,33,"",()=>Rotate(false),"rotate","Rotate right   R");
-        if(On("compare"))Key(y-=41,38,"A/B",Compare,"","Compare   A",reference!=null);
+        int x=10,y=W-10;
+        foreach(string tool in order[0]){
+            if(hiddenTools.Contains(tool))continue;
+            switch(tool){
+            case "Open":x=Key(x,68,"Open",()=>Pick(false),"open","Open pictures   Ctrl+O");break;
+            case "Gallery":x=Key(x,W>=950?84:32,W>=950?"Gallery":"",ShowFolder,"grid","Browse folder   Tab");break;
+            case "Strip":x=Key(x,W<950?32:63,W<950?"":"Strip",ToggleStrip,"film","Thumbnail strip   G",ShowStrip);break;
+            case "Previous":x=Key(x,33,"",names.Length>1?(Action)(()=>Next(-1)):null,"left","Previous");break;
+            case "Next":x=Key(x,33,"",names.Length>1?(Action)(()=>Next(1)):null,"right","Next");break;
+            }
+        }
+        foreach(string tool in order[1]){
+            if(hiddenTools.Contains(tool))continue;
+            switch(tool){
+            case "Full":Key(y-=36,36,"",Fullscreen,"full","Full screen   F11");break;
+            case "Wall":if(On("wall"))Key(y-=W<950?45:102,W<950?34:89,W<950?"":"Wallpaper",()=>Editor(true),"desk","Wallpaper   W");break;
+            case "Edit":if(On("crop"))Key(y-=72,69,"Edit",()=>Editor(false),"crop","Crop, resize and adjust   C");break;
+            case "Rotate":if(On("rotate"))Key(y-=36,33,"",()=>Rotate(false),"rotate","Rotate right   R");break;
+            case "Compare":if(On("compare"))Key(y-=41,38,"A/B",Compare,"","Compare   A",reference!=null);break;
+            }
+        }
         var slot=new Rectangle(x+7,barY-1,y-x-16,29);Well(slot);
         int countWidth=names.Length<1000?94:114;
         var countBox=new Rectangle(slot.Right-countWidth,slot.Y,countWidth,slot.Height);
@@ -190,9 +200,12 @@ partial class Still:Form {
         DisplayText(countBox,(current+1).ToString("000")+" / "+names.Length.ToString("000"),dial);
         Plate(new Rectangle(0,H-bottom,W,bottom));barY=H-(bottom+27)/2;
         x=10;
-        if(On("folder"))x=Key(x,W<950?34:72,W<950?"":"Folder",Reveal,"open","Show in Explorer");
-        if(On("copy"))x=Key(x,W<950?34:63,W<950?"":"Copy",CopyPhoto,"copy","Copy image   Ctrl+C");
-        x=Key(x,32,"",Favourite,"star","Favourite   F",favourites.Contains(file));
+        foreach(string tool in order[2]){
+            if(hiddenTools.Contains(tool))continue;
+            if(tool=="Folder"&&On("folder"))x=Key(x,W<950?34:72,W<950?"":"Folder",Reveal,"open","Show in Explorer");
+            if(tool=="Copy"&&On("copy"))x=Key(x,W<950?34:63,W<950?"":"Copy",CopyPhoto,"copy","Copy image   Ctrl+C");
+            if(tool=="Star")x=Key(x,32,"",Favourite,"star","Favourite   F",favourites.Contains(file));
+        }
         y=W-381;
         int infoEnd=y-14;
         if(gif!=null){

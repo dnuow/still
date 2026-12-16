@@ -85,6 +85,19 @@
 
 ---
 
+## Customising Still
+
+Open **F2 → More** to edit keyboard and mouse bindings by screen, reorder viewer buttons within their groups, or change workflow preferences. Opening More saves pending changes to the first settings drawer. The F1 guide shows the factory shortcuts.
+
+- **Keys & mouse** — select a screen and an action, then choose Set key or Mouse. Defaults restores the selected screen. Text entry and standard interface controls retain their normal behaviour.
+- **Buttons** — check the controls to show and use the arrows to move them. The top right group starts at the right edge.
+- **Workflow** — import or export a .stilltheme file. Themes carry colours, typography, control styling and effects. Image paths, favourites, history and bindings stay local.
+- **Updates** — opt in to a GitHub version check at startup, at most once per UTC day. Both builds open the release page on request. Installing updates stays manual. Replacing assets under the same version does not trigger a notification.
+- **Displays** — Windows display scaling takes effect after restart. Leave this off for native pixel coordinates. The wallpaper editor uses physical monitor sizes.
+- **Opening files** — F2 → Buttons → Single window lets Explorer reuse an existing window. A folder already in memory can be reused without another scan.
+- **Drag out** — drag a gallery thumbnail, the viewer filename, or Alt-drag the picture to copy the original file to another app. Dragging a selected thumbnail includes all selected files.
+- **JPEG** — right-click for a rotated copy of the original using the Windows JPEG transform. Both pixel dimensions must be multiples of 16 and orientation must be normal. This operation ignores editor adjustments and can preserve metadata. For edited images use Save a copy. Adaptive JPEG quality is optional and respects the selected quality ceiling.
+
 ## Build & Test
 
 Requires Windows 10/11 with the built-in .NET Framework 4.8 compiler (`csc.exe`). No external SDKs or NuGet packages required.
@@ -95,6 +108,9 @@ Requires Windows 10/11 with the built-in .NET Framework 4.8 compiler (`csc.exe`)
 
 # Build and run the full automated test suite (in-memory storage)
 .\Build.ps1 -Test
+
+# Include 10,000 synthetic files and rapid navigation in a fresh bin directory
+.\Build.ps1 -Stress
 ```
 
 To package the Inno Setup installer:

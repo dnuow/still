@@ -54,8 +54,8 @@ partial class Still {
         if(r.Contains(mouse))Box(Rectangle.Inflate(r,-2,-2),Color.FromArgb(40,signal));
         Glyph(icon,x+14,y+13,signal);Seam(x+43,y+9,23);
         Label(label,new Rectangle(x+57,y,116,42),light);
-        Label(key,new Rectangle(x+174,y,72,42),muted,small,2);
-        Hot(r,click,T(label)+"   "+key);
+        Label(Shortcut(key),new Rectangle(x+174,y,72,42),muted,small,2);
+        Hot(r,click,T(label)+"   "+Shortcut(key));
     }
     void Welcome(){
         TitleBar();
