@@ -121,7 +121,15 @@ Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: s
 Root: HKCU; Subkey: "Software\Still\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cur"; ValueData: "Still.Image"
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Still"; ValueData: "Software\Still\Capabilities"; Flags: uninsdeletevalue
 
+[Run]
+Filename: "{app}\Still.exe"; Flags: nowait; Check: RestartRequested
+
 [Code]
+function RestartRequested: Boolean;
+begin
+  Result := ExpandConstant('{param:STILLREOPEN|0}') = '1';
+end;
+
 procedure CurStepChanged(Step: TSetupStep);
 var
   LegacyKey, OldCommand: string;

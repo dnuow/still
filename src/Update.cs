@@ -52,12 +52,63 @@ partial class Still {
         if(updateProgress<0)return Local("Checking…","Verificando…","確認中…");
         return Local("Cancel","Cancelar","キャンセル")+"  "+updateProgress+"%";
     }
+    bool restartAfterUpdate;
+    string CancelUpdateText{get{return Local("Cancel","Cancelar","キャンセル");}}
+    string VersionLine(Package p){
+        return "STILL  "+product+(p==null||p.version<=new Version(product)?"":"   >   "+p.version)+(portable?"    /    PORTABLE":"");
+    }
     void UpdateClick(){
-        if(pendingUpdate!=null){
-            if(MessageBox.Show(this,Local("Cancel the update scheduled for exit?","Cancelar a atualização ao sair?","終了時の更新を取り消しますか？"),"Still",MessageBoxButtons.YesNo)==DialogResult.Yes)
-                DiscardPending();
-        }else if(checking){if(updateClient!=null)updateClient.CancelAsync();}
-        else CheckRelease(true);
+        if(checking){if(updateClient!=null)updateClient.CancelAsync();return;}
+        ShowUpdater(pendingUpdate);
+    }
+    void ShowUpdater(Package package){
+        using(var panel=new UpdatePanel(this)){
+            panel.Shown+=async delegate{
+                if(pendingUpdate!=null)ShowReady(panel);
+                else if(package!=null)ShowOffer(panel,package);
+                else await FindUpdate(panel);
+            };
+            if(panel.ShowDialog(this)==DialogResult.OK&&pendingUpdate!=null){
+                manualInstall=true;
+                if(settings)EndOptions(true);
+                restartAfterUpdate=true;
+                Close();
+                if(!IsDisposed)restartAfterUpdate=false;
+            }
+        }
+    }
+    bool CanRestart{get{return !editing&&!pasted&&!backgroundOpen&&batch==null&&!busy;}}
+    void ShowReady(UpdatePanel panel){
+        bool canRestart=CanRestart;
+        panel.State(Local("Ready to update","Atualização pronta","更新の準備完了"),
+            canRestart?Local("Verified. Restart now or let Still update when you quit.","Verificado. Reinicie agora ou atualize ao sair.","検証済みです。今すぐ再起動するか、終了時に更新できます。"):
+            Local("Finish your work first. Still will update on exit.","Conclua seu trabalho. O Still atualizará ao sair.","作業を終えてから終了すると更新されます。"),
+            VersionLine(pendingUpdate),canRestart?Local("Restart now","Reiniciar agora","今すぐ再起動"):Local("On exit","Ao sair","終了時に更新"),
+            ()=>{if(canRestart)panel.DialogResult=DialogResult.OK;else panel.Close();},
+            Local("Discard update","Descartar atualização","更新を破棄"),()=>{DiscardPending();panel.Close();});
+    }
+    void ShowOffer(UpdatePanel panel,Package package){
+        bool newer=package.version>new Version(product);
+        if(!newer){
+            panel.State(Local("You're up to date","Tudo atualizado","最新バージョンです"),
+                Local("No restart needed.","Não é preciso reiniciar.","再起動は必要ありません。"),
+                VersionLine(null),Local("Done","Concluir","閉じる"),panel.Close,"");
+            return;
+        }
+        bool now=CanRestart;
+        panel.State(Local("Update available","Atualização disponível","更新があります"),
+            (package.size/1048576.0).ToString("0.0")+" MB   ·   "+
+            (now?Local("Save settings and reopen Still after verification.","Salvar ajustes e reabrir o Still após a verificação.","設定を保存し、検証後に Still を再起動します。"):
+            Local("Finish your work and quit to apply the update.","Conclua o trabalho e saia para atualizar.","作業を終えてから終了すると更新されます。")),
+            VersionLine(package),now?Local("Update & restart","Atualizar e reiniciar","更新して再起動"):Local("Update on exit","Atualizar ao sair","終了時に更新"),
+            async ()=>await FetchUpdate(package,panel,now),Local("Later","Mais tarde","後で"));
+    }
+    void UpdateError(UpdatePanel panel){
+        if(panel==null||panel.stopped||IsDisposed)return;
+        panel.State(Local("Update unavailable","Atualização indisponível","更新できません"),
+            Local("Check your connection and folder permissions, then try again.","Verifique a conexão e as permissões da pasta e tente novamente.","接続とフォルダーのアクセス権を確認してください。"),
+            VersionLine(null),Local("Try again","Tentar novamente","再試行"),async ()=>await FindUpdate(panel),
+            "GitHub",()=>Safe(()=>Process.Start(ProjectUrl+"/releases/latest")));
     }
     static WebClient ReleaseClient(){
         // The framework compiler targets legacy TLS defaults without an app.config.
@@ -68,59 +119,71 @@ partial class Still {
     }
     async void CheckRelease(bool manual){
         if(test||IsDisposed)return;
-        if(!manual)await Task.Delay(5000);
-        if(checking||pendingUpdate!=null||IsDisposed)return;
-        string date=DateTime.UtcNow.ToString("yyyyMMdd");
-        if(!manual&&(!ChecksEnabled||Read("update-day").Contains(date)))return;
+        if(manual){UpdateClick();return;}
+        await Task.Delay(5000);
+        if(IsDisposed||checking||pendingUpdate!=null||!ChecksEnabled||Read("update-day").Contains(UpdateDay))return;
+        await FindUpdate(null);
+    }
+    static string UpdateDay{get{return DateTime.UtcNow.ToString("yyyyMMdd");}}
+    async Task FindUpdate(UpdatePanel panel){
+        if(checking)return;
         checking=true;
+        Package package;
         try{
+            if(panel!=null)panel.State(Local("Checking for updates…","Buscando atualizações…","更新を確認中…"),
+                "github.com/dnuow/still",VersionLine(null),"",null,CancelUpdateText);
             Invalidate();
             using(var web=ReleaseClient()){
                 updateClient=web;
                 var json=await web.DownloadStringTaskAsync(LatestUrl);
-                if(IsDisposed||(!manual&&!ChecksEnabled))return;
-                var package=Package.Parse(json,portable);
-                var local=new Version(product);
-                if(!InstallEnabled||package.version<=local)Store("update-day",new[]{date});
-                if(package.version<local||(!manual&&package.version==local))return;
-                bool newer=package.version>local;
-                bool prompted=manual||!InstallEnabled;
-                if(prompted){
-                    string question=newer?
-                        Local("Download now and update when Still closes?","Baixar agora e atualizar ao fechar o Still?","今すぐダウンロードして終了時に更新しますか？"):
-                        Local("Already up to date. Download a copy?","Já está atualizado. Baixar uma cópia?","最新版です。コピーを保存しますか？");
-                    if(MessageBox.Show(this,"Still "+package.version+"   ·   "+package.name+"\n\n"+question,"Still",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
-                }
-                string output=null;
-                if(!newer){
-                    using(var save=new SaveFileDialog{FileName=package.name,Filter=portable?"ZIP|*.zip":"Still Setup|*.exe"}){
-                        if(save.ShowDialog(this)!=DialogResult.OK)return;
-                        output=save.FileName;
-                    }
-                }
-                updateProgress=0;Invalidate();
+                if(IsDisposed||(panel==null?!ChecksEnabled:panel.stopped))return;
+                package=Package.Parse(json,portable);
+                if(!InstallEnabled||package.version<=new Version(product))Store("update-day",new[]{UpdateDay});
+            }
+        }catch(OperationCanceledException){return;}
+        catch(Exception){UpdateError(panel);return;}
+        finally{updateClient=null;checking=false;if(!IsDisposed)Invalidate();}
+        if(panel!=null)ShowOffer(panel,package);
+        else if(package.version>new Version(product)){
+            if(InstallEnabled)await FetchUpdate(package,null);
+            else if(!editing&&!settings&&!backgroundOpen&&batch==null&&!full&&Enabled)ShowUpdater(package);
+            else Store("update-day",new string[0]);
+        }
+    }
+    async Task FetchUpdate(Package package,UpdatePanel panel,bool restart=false){
+        if(checking)return;
+        checking=true;
+        try{
+            if(panel!=null){
+                panel.State(Local("Downloading…","Baixando…","ダウンロード中…"),
+                    Local("Still will verify the download before applying it.","O Still verificará o arquivo antes de atualizar.","更新前にファイルを検証します。"),VersionLine(package),"",null,CancelUpdateText);
+                panel.Progress(0);
+            }
+            updateProgress=0;Invalidate();
+            using(var web=ReleaseClient()){
+                updateClient=web;
                 web.DownloadProgressChanged+=delegate(object sender,DownloadProgressChangedEventArgs e){
-                    if(!IsDisposed&&updateProgress!=e.ProgressPercentage){updateProgress=e.ProgressPercentage;Invalidate();}
+                    if(IsDisposed||updateClient!=web)return;
+                    int percent=(int)Math.Min(100,e.BytesReceived*100/package.size);
+                    if(updateProgress==percent)return;
+                    updateProgress=percent;
+                    if(panel!=null)panel.Progress(percent);else Invalidate();
                 };
                 var bytes=await web.DownloadDataTaskAsync(package.url);
-                if(IsDisposed||(!prompted&&!InstallEnabled))return;
+                if(IsDisposed||(panel==null?!InstallEnabled:panel.stopped))return;
                 using(var input=new MemoryStream(bytes))package.Verify(input);
-                if(output!=null){
-                    File.WriteAllBytes(output,bytes);
-                    MessageBox.Show(this,Local("Download verified and saved.","Download verificado e salvo.","検証して保存しました。"),"Still");
-                    return;
-                }
                 var dir=Directory.CreateDirectory(Path.Combine(data,"Updates",Guid.NewGuid().ToString("N")));
                 string filePath=Path.Combine(dir.FullName,package.name);
                 File.WriteAllBytes(filePath,bytes);
-                pendingFile=filePath;pendingUpdate=package;manualInstall=prompted;
-                if(prompted)MessageBox.Show(this,Local("Verified. Close Still to apply the update.","Verificado. Feche o Still para atualizar.","検証が完了しました。Still を終了すると更新されます。"),"Still");
+                pendingFile=filePath;pendingUpdate=package;manualInstall=panel!=null;
+                if(panel!=null){
+                    if(restart&&CanRestart)panel.DialogResult=DialogResult.OK;
+                    else ShowReady(panel);
+                }
             }
         }catch(OperationCanceledException){}
-        catch(Exception){
-            if(!IsDisposed&&manual&&MessageBox.Show(this,Local("Could not verify the download. Open GitHub?","Não foi possível verificar o download. Abrir o GitHub?","ダウンロードを確認できません。GitHub を開きますか？"),"Still",MessageBoxButtons.YesNo)==DialogResult.Yes)
-                Safe(()=>Process.Start(ProjectUrl+"/releases/latest"));
-        }finally{
+        catch(Exception){UpdateError(panel);}
+        finally{
             updateClient=null;checking=false;updateProgress=-1;
             if(!IsDisposed)Invalidate();
         }
@@ -139,12 +202,15 @@ partial class Still {
                 pendingUpdate.Verify(stream);
                 if(portable)ReplacePortable(stream,AppDomain.CurrentDomain.BaseDirectory);
                 else{
-                    var setup=new ProcessStartInfo(pendingFile,"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /NORESTARTAPPLICATIONS"){
+                    var setup=new ProcessStartInfo(pendingFile,"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCLOSEAPPLICATIONS /NORESTARTAPPLICATIONS"+(restartAfterUpdate?" /STILLREOPEN=1":"")){
                         UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(pendingFile)};
                     using(var child=Process.Start(setup)){}
                 }
             }
-            if(portable)DiscardPending();
+            if(portable){
+                DiscardPending();
+                if(restartAfterUpdate)Process.Start(Application.ExecutablePath);
+            }
         }catch(Exception){
             try{store.WriteLines("update-day",new string[0]);}catch(Exception){}
             MessageBox.Show(Local("Update failed. Close all Still windows and retry.","Falha na atualização. Feche todas as janelas e tente novamente.","更新できません。他の Still を終了して再試行してください。"),"Still");

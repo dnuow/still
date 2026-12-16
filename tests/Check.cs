@@ -405,6 +405,28 @@ partial class Still {
             Assert(cfg["language"]==locale&&cfg["font"]==savedFont&&T("Save")!="Save","Language persistence");
             cfg["language"]="English";Apply();SaveConfig();
         }
+        var originalLanguage=cfg["language"];
+        foreach(string lang in Choices("language")){
+            cfg["language"]=lang;
+            using(var panel=new UpdatePanel(this){preview=true,StartPosition=FormStartPosition.Manual,Location=new Point(-16000,-16000)}){
+                panel.Show();
+                var pkg=new Package{version=new Version(product),size=2048000};
+                ShowOffer(panel,pkg);
+                Assert(panel.AcceptButton!=null&&pendingUpdate==null&&panel.Controls.OfType<Button>().Single(b=>b.Visible&&b.TabStop)==panel.AcceptButton,"Only Done when up to date");
+                foreach(string state in new[]{"Current","Available","Ready","Error"}){
+                    if(state=="Available"){pkg.version=new Version(99,0,0);ShowOffer(panel,pkg);}
+                    if(state=="Ready"){pendingUpdate=pkg;ShowReady(panel);pendingUpdate=null;}
+                    if(state=="Error")UpdateError(panel);
+                    using(var bmp=new Bitmap(panel.Width,panel.Height)){
+                        panel.DrawToBitmap(bmp,panel.ClientRectangle);
+                        if(saveShots)bmp.Save("Updater-"+lang+"-"+state+".png",System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                }
+                panel.Close();
+                Assert(panel.stopped&&!restartAfterUpdate,"Closing the panel cannot trigger restart");
+            }
+        }
+        cfg["language"]=originalLanguage;
         Log("Language preview, help, cancel and persistence OK");
         if(Environment.GetCommandLineArgs().Contains("--stress"))await Stress();
     }
