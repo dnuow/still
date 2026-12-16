@@ -62,7 +62,7 @@ internal sealed class GpuCanvas:Control {
 
     IntPtr factory,target,photoTex,glowTex,shadeBrush;
     Bitmap cachedPhoto,cachedGlow;
-    int cachedPhotoVer=-1,texW,texH;
+    int cachedPhotoVer=-1,cachedGlowStrength=-1,texW,texH;
     int lastW,lastH;
     bool failed;
 
@@ -115,7 +115,7 @@ internal sealed class GpuCanvas:Control {
     }
     void DropDevice(){
         ReleaseCom(ref photoTex);ReleaseCom(ref glowTex);ReleaseCom(ref shadeBrush);ReleaseCom(ref target);
-        cachedPhoto=null;cachedGlow=null;cachedPhotoVer=-1;texW=texH=0;
+        cachedPhoto=null;cachedGlow=null;cachedPhotoVer=-1;cachedGlowStrength=-1;texW=texH=0;
     }
     public void DropTextures(){
         ReleaseCom(ref photoTex);ReleaseCom(ref glowTex);
@@ -165,11 +165,14 @@ internal sealed class GpuCanvas:Control {
             if(glowTex!=IntPtr.Zero){
                 var fullRect=new D2D1_RECT_F{left=0,top=0,right=Width,bottom=Height};
                 Slot<DrawBitmapFn>(target,26)(target,glowTex,ref fullRect,1f,1,IntPtr.Zero);
-                ReleaseCom(ref shadeBrush);
-                var shade=new D2D1_COLOR_F{r=7/255f,g=9/255f,b=13/255f,a=(255-glowStrength*255/100)/255f};
-                // ID2D1RenderTarget::CreateSolidColorBrush = slot 8.
-                if(Slot<CreateSolidColorBrushFn>(target,8)(target,ref shade,IntPtr.Zero,out shadeBrush)==0&&shadeBrush!=IntPtr.Zero)
-                    Slot<FillRectangleFn>(target,17)(target,ref fullRect,shadeBrush);
+                if(shadeBrush==IntPtr.Zero||cachedGlowStrength!=glowStrength){
+                    ReleaseCom(ref shadeBrush);
+                    var shade=new D2D1_COLOR_F{r=7/255f,g=9/255f,b=13/255f,a=(255-glowStrength*255/100)/255f};
+                    // ID2D1RenderTarget::CreateSolidColorBrush = slot 8.
+                    if(Slot<CreateSolidColorBrushFn>(target,8)(target,ref shade,IntPtr.Zero,out shadeBrush)==0)
+                        cachedGlowStrength=glowStrength;
+                }
+                if(shadeBrush!=IntPtr.Zero)Slot<FillRectangleFn>(target,17)(target,ref fullRect,shadeBrush);
             }
 
             var dst=new D2D1_RECT_F{

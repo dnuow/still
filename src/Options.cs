@@ -144,6 +144,7 @@ partial class Still:Form {
     void DrawOptions(){
         hits.Clear();int x=W-352;
         Box(new Rectangle(0,32,x,H-32),Color.FromArgb(132,0,0,0));
+        Hot(new Rectangle(0,32,x,H-32),()=>EndOptions(true));
         for(int i=10;i>0;i-=2)Box(new Rectangle(x-i,32,i,H-32),Color.FromArgb(18,0,0,0));
         Button(new Rectangle(W-154,4,32,24),"",()=>EndOptions(true),true,"Save and close","settings");
         Button(new Rectangle(W-110,3,32,26),"",()=>WindowState=FormWindowState.Minimized,false,"Minimise","min");

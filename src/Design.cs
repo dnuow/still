@@ -99,8 +99,8 @@ partial class Still {
         hits.Clear();
         Box(ClientRectangle,Color.FromArgb(164,0,0,0));
         Hot(ClientRectangle,HelpKeys);
-        int x=W/2-352,y=H/2-220;
-        var frame=new Rectangle(x,y,704,440);
+        int x=W/2-352,y=H/2-228;
+        var frame=new Rectangle(x,y,704,456);
         for(int i=12;i>0;i-=2){var sh=Rectangle.Inflate(frame,i,i);sh.Offset(0,4);Box(sh,Color.FromArgb(18,0,0,0));}
         Box(frame,Rgb(0x212327));Edge(frame,ink);Hot(frame,()=>{});
         Plate(new Rectangle(x+1,y+1,702,47));
@@ -111,10 +111,10 @@ partial class Still {
             new[]{"OPEN","Open image|Ctrl+O","Open folder|Ctrl+Shift+O","Paste image|Ctrl+V","Favourites|Ctrl+L","Recent pictures|Ctrl+H"},
             new[]{"GALLERY","Select range / mark|Shift / Ctrl+click","All matches|Ctrl+A","Compare 2 picks|A","Open selection|Enter","Export copies|Ctrl+S"},
             new[]{"VIEWER","Previous / next|Left / Right","Gallery / filmstrip|Tab / G","Fit / actual size|0 / 1",gif!=null?"GIF play / step / speed|P / , . / [ ]":"Slideshow / GIF|Space / P","Full / Frameless / Pin|F11 / M / T","Star / Info / Rename|F / O / F3"},
-            new[]{"TOOLS","Crop / wallpaper|C / W","Rotate / Flip|R / H / V","Compare / inspect|A / I","Editor undo / redo|Ctrl+Z / Ctrl+Y","Copy / save image|Ctrl+C / Ctrl+S","Customise|F2"}
+            new[]{"TOOLS","Crop / wallpaper|C / W","Rotate / Flip|R / H / V","Editor tools|1 - 5","Editor undo / redo|Ctrl+Z / Ctrl+Y","Save / Quick save|Ctrl+S / Ctrl+Shift+S","Customise|F2"}
         };
         for(int i=0;i<4;i++){
-            int u=x+22+(i%2)*343,v=y+60+(i/2)*160;
+            int u=x+22+(i%2)*343,v=y+60+(i/2)*166;
             Section(groups[i][0],u,v,315);
             for(int j=1;j<groups[i].Length;j++){
                 string[] entry=groups[i][j].Split('|');
@@ -123,8 +123,8 @@ partial class Still {
                 Label(entry[1],row,signal,mono,2);
             }
         }
-        Seam(x+351,y+64,322);
-        Rule(x+22,y+393,660);
-        Label("Esc or F1 to close",new Rectangle(x+22,y+399,660,27),muted,small,2);
+        Seam(x+351,y+64,336);
+        Rule(x+22,y+408,660);
+        Label("Esc or F1 to close",new Rectangle(x+22,y+415,660,27),muted,small,2);
     }
 }

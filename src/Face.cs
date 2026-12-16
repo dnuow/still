@@ -141,7 +141,7 @@ partial class Still:Form {
         Shade(new Rectangle(0,0,W,32),Rgb(0x303238),Rgb(0x17181b));
         Line(0,0,W,0,Rgb(0x51545a));Stripes(12,9,1);
         Label("STILL",new Rectangle(37,0,62,32),light,brand);
-        string mode=settings?"SETTINGS":gallery?"GALLERY":editing?(wallMode?"DESKTOP":"EDITOR"):reference!=null?"COMPARE":photo!=null?"VIEWER":"";
+        string mode=settings?"SETTINGS":gallery?"GALLERY":editing?(wallMode?(wallTarget==1?"LOCK":"WALLPAPER"):"EDITOR"):reference!=null?"COMPARE":photo!=null?"VIEWER":"";
         if(mode.Length>0){
             Line(99,8,99,24,ink);Line(100,8,100,24,Rgb(0x494b50));
             Pilot(112,13,true);Label(mode,new Rectangle(129,0,74,32),signal,micro);

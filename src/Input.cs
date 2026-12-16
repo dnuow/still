@@ -193,7 +193,7 @@ partial class Still:Form {
             else if(editing&&k==Keys.Y)RedoEdit();
             else if(k==Keys.O)Pick(e.Shift);else if(k==Keys.V)Paste();
             else if(k==Keys.C&&photo!=null&&!gallery)CopyPhoto();
-            else if(k==Keys.S&&photo!=null&&!gallery)SaveCopy();
+            else if(k==Keys.S&&photo!=null&&!gallery){if(editing&&e.Shift&&!wallMode)QuickSaveEdit();else SaveCopy();}
             else if(k==Keys.L&&!editing)Faves();
             else if(k==Keys.H&&!editing)Recent();
             return;
@@ -227,7 +227,13 @@ partial class Still:Form {
             }
             int step=e.Shift?10:1;
             if(k==Keys.Escape)LeaveEdit(true);else if(k==Keys.R)Rotate(e.Shift);
+            else if(k==Keys.H)Flip(false);else if(k==Keys.V)Flip(true);
             else if(k==Keys.C||k==Keys.W)Editor(k==Keys.W);
+            else if(k==Keys.D1)editTool=EditTool.Crop;
+            else if(k==Keys.D2)editTool=EditTool.Draw;
+            else if(k==Keys.D3)editTool=EditTool.Arrow;
+            else if(k==Keys.D4)editTool=EditTool.Box;
+            else if(k==Keys.D5)editTool=EditTool.Redact;
             else if(k==Keys.Left||k==Keys.Right)crop.X=Limit(crop.X+(k==Keys.Left?-step:step),0,edit.Width-crop.Width);
             else if(k==Keys.Up||k==Keys.Down)crop.Y=Limit(crop.Y+(k==Keys.Up?-step:step),0,edit.Height-crop.Height);
             Invalidate();return;
