@@ -97,11 +97,57 @@ partial class Still:Form {
         menu.Closed+=delegate{if(!IsDisposed)BeginInvoke(new Action(menu.Dispose));};
         menu.Show(this,new Point(bounds.X,bounds.Bottom));
     }
+    static readonly Dictionary<string,string> tips=new Dictionary<string,string>{
+        {"sync","Automatically derive the accent colour from your wallpaper or start background."},
+        {"syncsrc","Choose whether Auto accent samples your Windows desktop wallpaper or Still's start background."},
+        {"custom","Pick a fixed accent colour when Auto accent is turned off."},
+        {"font","Typeface used for labels, menus, and buttons across Still."},
+        {"tint","Subtly tint the graphite plates and button surfaces with the active accent colour."},
+        {"compact","Use slimmer top and bottom toolbars in the viewer for more image space."},
+        {"mat","Background behind images: soft Image glow, matte Graphite, or pure Black."},
+        {"glow","Brightness of the blurred Image glow backdrop around smaller pictures."},
+        {"sharp","Use crisp nearest-neighbour pixels when zoomed in past 100%, with a pixel grid at 800%+."},
+        {"shrink","Scale small pictures up to fill the window (Fit) or keep them at 1:1 (Actual size)."},
+        {"eco","Decode large photos at screen-fit size first for faster browsing and lower RAM."},
+        {"strip","Show a thumbnail filmstrip along the top or bottom of the viewer, or hide it."},
+        {"rail","Width of each thumbnail in the viewer filmstrip."},
+        {"tiles","Target width of each thumbnail card in the folder gallery."},
+        {"thumbq","Gallery thumbnail resolution: Sharp (2x tile), Full (original), or Fast (176 px)."},
+        {"wheel","Use the mouse wheel in the viewer to zoom in/out or step between pictures."},
+        {"step","Percentage change for each mouse-wheel zoom notch."},
+        {"dblclick","Action when double-clicking a photo: toggle 100% zoom, toggle fullscreen, or do nothing."},
+        {"esc","Pressing Esc in the viewer either steps back to gallery/start or closes Still immediately."},
+        {"loop","Wrap around from the last image in a folder back to the first (and vice versa)."},
+        {"history","Keep a list of recently opened pictures accessible from the start screen and Ctrl+H."},
+        {"cardfx","Visual filter applied to the start-screen preview card."},
+        {"ditherint","Strength of the selected start-card effect."},
+        {"dithergrid","Dot/pixel cell size used by the start-card dither filter."},
+        {"ditherpaper","Dark or light base tone for start-card dithering and ASCII shading."},
+        {"ditherfade","Softly fade the bottom edge of the start-card effect into the paper tone."},
+        {"cardcut","Show the subtle three-stripe cutout mark in the corner of the start card."},
+        {"cardshape","Resize the start card to match the picture's aspect ratio (Auto), Square, or Wide."},
+        {"bgtint","Tint style for the plain start backdrop when no background image is set."},
+        {"rotate","Show the Rotate button on the viewer toolbar."},
+        {"wall","Show the Wallpaper button on the viewer toolbar."},
+        {"crop","Show the Edit / Crop button on the viewer toolbar."},
+        {"compare","Show the A/B Split Compare button on the viewer toolbar."},
+        {"folder","Show the Explorer Folder button on the viewer bottom bar."},
+        {"copy","Show the Copy Image button on the viewer bottom bar."},
+        {"delay","Seconds between images during a slideshow (Space)."},
+        {"jpeg","Compression quality (75-100) used when saving JPEG copies and batch exports."},
+        {"single","Reuse the already-open Still window when launching new images from Explorer."}
+    };
+    static string SettingTip(string key){
+        string s;return tips.TryGetValue(key,out s)?s:"";
+    }
     void DrawOptions(){
         hits.Clear();int x=W-352;
         Box(new Rectangle(0,32,x,H-32),Color.FromArgb(132,0,0,0));
         for(int i=10;i>0;i-=2)Box(new Rectangle(x-i,32,i,H-32),Color.FromArgb(18,0,0,0));
-        Hot(new Rectangle(W-154,4,32,24),()=>EndOptions(true),"Save and close");
+        Button(new Rectangle(W-154,4,32,24),"",()=>EndOptions(true),true,"Save and close","settings");
+        Button(new Rectangle(W-110,3,32,26),"",()=>WindowState=FormWindowState.Minimized,false,"Minimise","min");
+        Button(new Rectangle(W-76,3,32,26),"",Maximise,false,"Maximise","max");
+        Button(new Rectangle(W-42,3,36,26),"",Close,false,"Close","exit");
         var frame=new Rectangle(x,32,352,H-32);
         Box(frame,Rgb(0x232528));Edge(frame,ink);
         Plate(new Rectangle(x,33,352,40));Label("Customise",new Rectangle(x+15,33,204,40),light,heading);
@@ -109,12 +155,29 @@ partial class Still:Form {
         barY=82;int b=x+12;
         for(int i=0;i<4;i++){int j=i;b=Key(b,80,new[]{"Appearance","Browsing","Start","Buttons"}[i],()=>{tab=j;Invalidate();},"","",tab==i);}
         int section=-1,y=119,step=Math.Min(38,(H-169)/(tab==1?12:10));
+        string hoverTitle=null,hoverTip=null;
+        int hoverY=0;
         foreach(var line in labels){
             var a=line.Split('|');if(a.Length==1){section++;continue;}
             if(section!=tab)continue;
             string k=a[0];string v=cfg[k];
             if(y>119)Rule(x+15,y-(step-27)/2-1,322);
-            Label(a[1],new Rectangle(x+15,y,143,27),light);
+            int lw=Math.Min(122,TextRenderer.MeasureText(g,a[1],font,new Size(124,27),TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width);
+            Label(a[1],new Rectangle(x+15,y,lw+2,27),light);
+            string tip=SettingTip(k);
+            if(tip.Length>0){
+                var info=new Rectangle(x+15+lw+6,y+6,15,15);
+                bool overInfo=info.Contains(mouse);
+                var sm=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
+                fillBrush.Color=overInfo?Mix(ink,signal,24):Rgb(0x17191d);
+                g.FillEllipse(fillBrush,info);
+                linePen.Color=overInfo?signal:Rgb(0x6b6f78);
+                g.DrawEllipse(linePen,info);
+                g.SmoothingMode=sm;
+                Label("i",new Rectangle(info.X,info.Y-1,info.Width+1,info.Height+1),overInfo?signal:muted,micro,1);
+                Hot(info,()=>{},tip);
+                if(overInfo){hoverTitle=a[1];hoverTip=tip;hoverY=y;}
+            }
             var r=new Rectangle(x+160,y,177,27);
             if(v=="On"||v=="Off"){
                 bool enabled=On(k);
@@ -139,6 +202,19 @@ partial class Still:Form {
         else if(tab==3)Button(new Rectangle(x+160,y,177,27),"Set as default app…",()=>{Process.Start("ms-settings:defaultapps");});
         Plate(new Rectangle(x,H-46,352,46));barY=H-36;
         Key(x+10,86,"Defaults",()=>{Defaults();Apply();Palette();});Key(W-176,81,"Cancel",()=>EndOptions(false));Primary(new Rectangle(W-92,barY,81,27),"Save",()=>EndOptions(true));
+        if(hoverTip!=null){
+            int cw=Math.Min(264,x-24);
+            var flags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding;
+            int th=TextRenderer.MeasureText(g,hoverTip,font,new Size(cw-22,200),flags).Height;
+            int ch=th+34;
+            int cy=Limit(hoverY-4,40,H-ch-12);
+            var card=new Rectangle(x-cw-12,cy,cw,ch);
+            for(int i=8;i>0;i-=2){var sh=Rectangle.Inflate(card,i/2,i/2);sh.Offset(0,2);Box(sh,Color.FromArgb(24,0,0,0));}
+            Box(card,Rgb(0x181a1e));Edge(card,ink);
+            Box(new Rectangle(card.X+1,card.Y+1,3,card.Height-2),signal);
+            Label(hoverTitle.ToUpperInvariant(),new Rectangle(card.X+12,card.Y+7,card.Width-18,16),signal,micro);
+            TextRenderer.DrawText(g,hoverTip,font,new Rectangle(card.X+12,card.Y+25,card.Width-20,th+4),light,flags);
+        }
     }
 
 }

@@ -78,10 +78,10 @@ partial class Still:Form {
         sizing=false;
         var hit=Over(mouse);
         if(hit!=null){if(e.Button==MouseButtons.Left)hit.click();Invalidate();return;}
-        if(settings)return;
         if(!full&&!frameless&&e.Y<32){
             if(e.Clicks==2)Maximise();else{ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);}return;
         }
+        if(settings)return;
         if(gallery||photo==null)return;
         if(editing){BeginCrop(mouse);return;}
         if(!screen.Contains(mouse))return;
@@ -118,6 +118,7 @@ partial class Still:Form {
         }
     }
     void HoverDamage(Hit hit){
+        if(settings){Invalidate();return;}
         if(HomeVisible)SlideTag();
         if(HomeVisible&&!settings&&!guide&&!backgroundOpen&&hit.rect==ArtBounds)
             Invalidate(new Rectangle(28,H-39,W-520,39));

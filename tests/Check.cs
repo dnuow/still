@@ -148,6 +148,8 @@ partial class Still {
         Assert(!beforeTone&&bright==10&&contrast==20,"Before release");
         Size=MinimumSize;Shot("CompactEdit");Options();tab=1;Shot("CompactOptions");
         Assert(hits.Any(h=>h.rect.Bottom<H-46&&h.rect.Top>H-110),"Settings bottom row");
+        Assert(hits.Any(h=>h.tip=="Close"),"Close button active in settings");
+        foreach(var line in labels){var a=line.Split('|');if(a.Length>1)Assert(SettingTip(a[0]).Length>0,"Missing tip "+a[0]);}
         EndOptions(false);Size=new Size(1170,744);
         Editor(true);Editor(false);Assert(widthText=="960"&&ratio==3,"Editor toggle");
         using(var result=Output()){
