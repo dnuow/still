@@ -2,5 +2,5 @@ using System.Reflection;
 [assembly: AssemblyTitle("Still")]
 [assembly: AssemblyProduct("Still")]
 [assembly: AssemblyDescription("Still image viewer and editor")]
-[assembly: AssemblyVersion("2.4.4.0")]
-[assembly: AssemblyFileVersion("2.4.4.0")]
+[assembly: AssemblyVersion("2.4.5.0")]
+[assembly: AssemblyFileVersion("2.4.5.0")]
