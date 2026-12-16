@@ -387,7 +387,7 @@ partial class Still {
                 g.DrawImage(artFrame,dest,0,0,artFrame.Width,artFrame.Height,GraphicsUnit.Pixel);
                 if(On("cardcut")&&area.Contains(pos)&&artDarkCorner){
                     var sm=g.SmoothingMode;g.SmoothingMode=SmoothingMode.AntiAlias;
-                    fillBrush.Color=Mix(Color.White,signal,12);
+                    fillBrush.Color=signal;
                     g.FillPath(fillBrush,cuts);
                     g.SmoothingMode=sm;
                 }
