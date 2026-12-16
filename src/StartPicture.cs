@@ -416,7 +416,10 @@ partial class Still {
     float artReveal;
     Timer revealTimer;
     bool RevealWanted {get{return HomeVisible&&!settings&&!guide&&!backgroundOpen&&!artPressed&&ArtBounds.Contains(mouse);}}
-    Rectangle TagSlot(Rectangle panel){return new Rectangle(panel.X+6,panel.Bottom-28,Math.Min(panel.Width-12,Math.Max(110,TextRenderer.MeasureText(T("New image"),small).Width+38)),22);}
+    Rectangle TagSlot(Rectangle panel,Graphics surface){
+        int width=(int)Math.Ceiling(surface.MeasureString(T("New image"),small,Int32.MaxValue,tagFormat).Width);
+        return new Rectangle(panel.X+6,panel.Bottom-28,Math.Min(panel.Width-12,29+width),22);
+    }
     void SlideTag(){
         if(revealTimer==null){
             revealTimer=new Timer{Interval=15};
@@ -424,7 +427,7 @@ partial class Still {
                 float goal=RevealWanted?1:0;
                 artReveal+=Math.Sign(goal-artReveal)*.14f;
                 if(Math.Abs(goal-artReveal)<.14f){artReveal=goal;revealTimer.Stop();}
-                if(HomeVisible)Invalidate(TagSlot(Rectangle.Inflate(ArtBounds,-1,-1)));
+                if(HomeVisible)Invalidate(new Rectangle(ArtBounds.X+7,ArtBounds.Bottom-29,ArtBounds.Width-14,22));
             };
         }
         if((RevealWanted?1:0)!=artReveal)revealTimer.Start();
@@ -432,7 +435,7 @@ partial class Still {
     void PictureTag(Rectangle panel){
         if(backgroundOpen||settings||guide)return;
         float t=1-(1-artReveal)*(1-artReveal)*(1-artReveal);
-        var slot=TagSlot(panel);
+        var slot=TagSlot(panel,g);
         var tag=new Rectangle(slot.X,slot.Y,24+(int)Math.Round((slot.Width-24)*t),slot.Height);
         bool over=tag.Contains(mouse);
         Box(tag,Color.FromArgb(over?235:205,ink));
@@ -447,7 +450,7 @@ partial class Still {
             g.TextRenderingHint=hint;
             g.Restore(state);
         }
-        Hot(tag,()=>ArtMenu(new Point(tag.X,tag.Bottom+2)),"New image");
+        Hot(tag,()=>ArtMenu(new Point(tag.X,tag.Bottom+2)));
     }
     readonly StringFormat tagFormat=new StringFormat(StringFormatFlags.NoWrap){LineAlignment=StringAlignment.Center};
 }

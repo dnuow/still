@@ -328,9 +328,10 @@ partial class Still {
         artReveal=1;
         foreach(string language in Choices("language")){
             cfg["language"]=language;Apply();
-            var slot=TagSlot(Rectangle.Inflate(ArtBounds,-1,-1));
             using(var b=new Bitmap(W,H))using(var surface=Graphics.FromImage(b)){
-                Assert(surface.MeasureString(T("New image"),small).Width+29<=slot.Width,"Full card label "+language);
+                var slot=TagSlot(Rectangle.Inflate(ArtBounds,-1,-1),surface);
+                float padding=slot.Width-surface.MeasureString(T("New image"),small).Width-25;
+                Assert(padding>=4&&padding<5,"Card label spacing "+language);
                 surface.SetClip(slot);OnPaint(new PaintEventArgs(surface,slot));
                 if(saveShots)using(var part=b.Clone(slot,b.PixelFormat))part.Save("Tag-"+language+".png");
             }
