@@ -36,8 +36,8 @@ jobs:
       - name: Build and test under Xvfb
         run: |
           # Match the installed fontconfig environment before running Mono.
-          install -Dm644 -t "$HOME/.local/share/fonts/still" vendor/fonts/*.ttf
-          fc-cache -f "$HOME/.local/share/fonts/still"
+          sudo install -Dm644 -t /usr/share/fonts/truetype/still vendor/fonts/*.ttf
+          sudo fc-cache -f /usr/share/fonts/truetype/still
           sh linux/build.sh test
           deb=bin/linux/Still-Linux-amd64.deb
           version=$(dpkg-deb -f "$deb" Version)
