@@ -55,8 +55,7 @@ partial class Still {
                 app.g=e.Graphics;
                 if(primary&&!down)app.DrawPrimaryFace(ClientRectangle,Text,hot);
                 else app.DrawKeyFace(ClientRectangle,Text,selected,icon,hot,down,Enabled);
-                if(arrow)using(var pen=new Pen(app.signal,1.5f))
-                    app.g.DrawLines(pen,new[]{new Point(Width-19,11),new Point(Width-15,15),new Point(Width-11,11)});
+                if(arrow)app.Glyph("next",Width-22,5,app.signal);
                 if(Focused&&ShowFocusCues)app.Edge(Rectangle.Inflate(ClientRectangle,-3,-3),primary?app.ink:app.signal);
             }finally{app.g=previous;}
         }

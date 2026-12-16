@@ -135,7 +135,7 @@ partial class Still {
     }
     void Workflow(){
         using(var form=new WorkflowDialog(this,T("Customise"),690,512))
-        using(var scopeMenu=new ContextMenuStrip{ShowImageMargin=false,Renderer=new MenuPaint{accent=signal}}){
+        using(var scopeMenu=ChoiceMenu()){
             var panels=new List<Panel>();
             var buttons=new List<MetalKey>();
             Action<int> show=index=>{
@@ -158,7 +158,7 @@ partial class Still {
             };
             var keys=page(Local("Keys & mouse","Teclas e mouse","キーとマウス"));
             int scope=0;
-            string[] screens={T("VIEWER"),T("GALLERY"),T("EDITOR"),T("Start"),T("Background"),T("SETTINGS"),Local("Help","Ajuda","ヘルプ")};
+            string[] screens={Local("Viewer","Visualizador","ビューアー"),T("Gallery"),Local("Editor","Editor","編集"),T("Start"),T("Background"),Local("Settings","Ajustes","設定"),Local("Help","Ajuda","ヘルプ")};
             var picker=new MetalKey(this){Text=screens[0],Bounds=new Rectangle(14,10,182,27),arrow=true,ForeColor=light};
             keys.Controls.Add(picker);
             var list=new BindingGrid(this){Bounds=new Rectangle(14,72,630,253)};
@@ -177,18 +177,20 @@ partial class Still {
                 }
                 list.SelectRow(0);
             };
-            Action fillScopes=()=>{
-                scopeMenu.Items.Clear();
-                for(int i=0;i<modes.Length;i++){
-                    int index=i;
-                    var item=new ToolStripMenuItem(screens[i]){ForeColor=i==scope?signal:light,Padding=new Padding(10,5,22,5)};
-                    item.Click+=delegate{scope=index;picker.Text=screens[index];refresh();};
-                    scopeMenu.Items.Add(item);
-                }
-                scopeMenu.MinimumSize=new Size(picker.Width,0);
+            Action<int> selectScope=index=>{
+                scope=index;
+                picker.Text=screens[index];
+                for(int i=0;i<scopeMenu.Items.Count;i++)
+                    StyleChoice((ToolStripMenuItem)scopeMenu.Items[i],i==scope);
+                refresh();
             };
-            fillScopes();picker.Click+=delegate{scopeMenu.Show(picker,new Point(0,picker.Height));};
-            refresh();
+            for(int i=0;i<screens.Length;i++){
+                int index=i;
+                scopeMenu.Items.Add(new ToolStripMenuItem(screens[i],null,delegate{selectScope(index);}));
+            }
+            scopeMenu.MinimumSize=new Size(picker.Width,0);
+            picker.Click+=delegate{scopeMenu.Show(picker,new Point(0,picker.Height));};
+            selectScope(0);
             Action<string> assign=code=>{
                 if(list.selected<0)return;
                 var row=list.rows[list.selected];string prefix=modes[scope]+"/",a=row[0],prior=row[2];
@@ -265,6 +267,11 @@ partial class Still {
                 form.Location=new Point(-16000,-16000);form.Show();
                 scopeMenu.Items[1].PerformClick();
                 if(scope!=1||list.rows.Count!=Actions("Gallery").Length)throw new InvalidOperationException("Scope picker");
+                for(int i=0;i<scopeMenu.Items.Count;i++){
+                    var menuOption=(ToolStripMenuItem)scopeMenu.Items[i];
+                    if(menuOption.ShortcutKeyDisplayString!=(i==1?"●":"")||menuOption.ForeColor!=(i==1?accent:light))
+                        throw new InvalidOperationException("Stale dropdown selection");
+                }
                 scopeMenu.Items[0].PerformClick();
                 list.Exercise();
                 for(int i=0;i<panels.Count;i++){

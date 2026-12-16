@@ -80,14 +80,22 @@ partial class Still:Form {
         if(!keep)cfg=snapshot;
         settings=false;ReleaseStartBuffer();Apply();if(keep){SaveConfig();if(!test&&On("single"))StartPipeServer();}UpdateIcon();Palette();
     }
+    ContextMenuStrip ChoiceMenu(){
+        return new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=signal}};
+    }
+    void StyleChoice(ToolStripMenuItem item,bool selected){
+        item.ForeColor=selected?accent:light;
+        item.Padding=new Padding(12,5,18,5);
+        item.ShortcutKeyDisplayString=selected?"●":"";
+    }
     void ChooseSetting(string key,Rectangle bounds){
         string[] values=key=="tiles"?new[]{"112","144","176","208","240","272","304"}:Choices(key);
         if(values.Length<=2){Cycle(key);return;}
-        var menu=new ContextMenuStrip{ShowImageMargin=false,Font=font,Renderer=new MenuPaint{accent=signal}};
+        var menu=ChoiceMenu();
         foreach(string val in values){
             string choice=val;
-            var item=new ToolStripMenuItem(T(choice)){ForeColor=choice==cfg[key]?accent:light,
-                Padding=new Padding(12,5,18,5),ShortcutKeyDisplayString=choice==cfg[key]?"●":""};
+            var item=new ToolStripMenuItem(T(choice));
+            StyleChoice(item,choice==cfg[key]);
             item.Click+=delegate{
                 if(key=="tiles")ResizeTiles(Int32.Parse(choice)-Number(key));
                 else{cfg[key]=choice;Apply();}
