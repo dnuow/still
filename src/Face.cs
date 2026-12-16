@@ -138,8 +138,9 @@ partial class Still:Form {
         g.SmoothingMode=SmoothingMode.Default;
     }
     void TitleBar(){
-        Shade(new Rectangle(0,0,W,32),Rgb(0x303238),Rgb(0x17181b));
-        Line(0,0,W,0,Rgb(0x51545a));Stripes(12,9,1);
+        Shade(new Rectangle(0,0,W,32),Rgb(0x2b2d33),Rgb(0x17181b));
+        Line(0,0,W,0,Rgb(0x141518));
+        Line(1,1,W-2,1,Rgb(0x3a3d44));Stripes(12,9,1);
         Label("STILL",new Rectangle(37,0,62,32),light,brand);
         string mode=settings?"SETTINGS":gallery?"GALLERY":editing?(wallMode?(wallTarget==1?"LOCK":"WALLPAPER"):"EDITOR"):reference!=null?"COMPARE":photo!=null?"VIEWER":"";
         if(mode.Length>0){
@@ -286,6 +287,7 @@ partial class Still:Form {
             int w=Math.Min(W-36,TextRenderer.MeasureText(notice,font).Width+26);
             var msg=new Rectangle((W-w)/2,H-88,w,33);Well(msg);Box(new Rectangle(msg.X+2,msg.Y+2,3,msg.Height-4),signal);Label(notice,Rectangle.Inflate(msg,-8,0),light,font,1);
         }
+        if(!full&&WindowState==FormWindowState.Normal)Edge(new Rectangle(0,0,W,H),Rgb(0x141518));
         g=null;
     }
 
