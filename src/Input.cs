@@ -59,6 +59,9 @@ partial class Still:Form {
     void ResizeFrame(bool sizingWindow){
         if(liveResize==sizingWindow)return;
         liveResize=sizingWindow;
+        // The last WM_SIZE can precede WM_EXITSIZEMOVE. Request the final
+        // full-resolution background even if the mouse stops before release.
+        if(!liveResize&&HomeVisible&&!IsDisposed&&!Disposing)Invalidate();
         // Present chrome and picture in one buffered frame while the native size
         // loop owns the window. Resume Direct2D once the final bounds settle.
         if(photo!=null&&!gallery&&!editing&&!IsDisposed){

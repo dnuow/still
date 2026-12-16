@@ -171,7 +171,8 @@ partial class Still {
             return;
         }
         string file=BackFile(),key=SceneKey(bounds,file);
-        if(key!=sceneryKey){
+        // Reuse the last complete frame throughout a native sizing gesture.
+        if(key!=sceneryKey&&(!liveResize||scenery==null)){
             if(backImage!=null&&backImageKey==file)Compose(bounds,key);
             else if(backImageKey==file&&backImageSize.IsEmpty){}
             else if(backLoading!=file)LoadBackImage(file);
@@ -182,8 +183,14 @@ partial class Still {
         g.SetClip(bounds,CombineMode.Intersect);
         g.InterpolationMode=back.pixel?InterpolationMode.NearestNeighbor:Divider>1?InterpolationMode.HighQualityBilinear:InterpolationMode.Bilinear;
         g.PixelOffsetMode=PixelOffsetMode.Half;
-        int d=sceneryKey==key?Divider:Math.Max(1,(bounds.Width+scenery.Width-1)/scenery.Width);
-        g.DrawImage(scenery,new Rectangle(bounds.X,bounds.Y,scenery.Width*d,scenery.Height*d),0,0,scenery.Width,scenery.Height,GraphicsUnit.Pixel);
+        // A stale frame can differ by just one pixel. Rounding its scale up to
+        // an integer would zoom the entire image by 2x until decoding finishes.
+        var dest=bounds;
+        if(sceneryKey==key){
+            dest.Width=scenery.Width*Divider;
+            dest.Height=scenery.Height*Divider;
+        }
+        g.DrawImage(scenery,dest,0,0,scenery.Width,scenery.Height,GraphicsUnit.Pixel);
         g.Restore(state);
     }
     void PaintProceduralBack(Rectangle bounds){

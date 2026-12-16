@@ -33,6 +33,28 @@ partial class Still {
             image.Save(a,System.Drawing.Imaging.ImageFormat.Png);
             using(var small=new Bitmap(20,20))small.Save(b,System.Drawing.Imaging.ImageFormat.Png);
         }
+        // One pixel of growth must not double the scale of the cached sky.
+        back.source="sky";back.pixel=false;back.blur=0;
+        DropScenery();
+        scenery=new Bitmap(800,460);
+        using(var brush=Graphics.FromImage(scenery)){
+            brush.Clear(Color.Red);
+            brush.FillRectangle(Brushes.Blue,400,0,400,460);
+        }
+        sceneryKey="old size";
+        ResizeFrame(true);
+        using(var canvas=new Bitmap(930,630))using(var painter=Graphics.FromImage(canvas)){
+            g=painter;
+            foreach(var bounds in new[]{new Rectangle(0,32,801,460),new Rectangle(0,32,930,590),new Rectangle(0,32,640,400)}){
+                painter.Clear(Color.Black);
+                PaintScenery(bounds);
+                Assert(canvas.GetPixel(bounds.Width/4,120).R>200&&canvas.GetPixel(bounds.Width*3/4,120).B>200,"Background jumped on resize");
+                Assert(canvas.GetPixel(bounds.Width-4,bounds.Bottom-4).B>200,"Unpainted edge");
+                Assert(backLoading==null,"Resize started a redundant decode");
+            }
+            g=null;
+        }
+        ResizeFrame(false);DropScenery();back=new Backdrop();
         LoadArt(a,true);
         for(int i=0;i<200&&art==null;i++)await Task.Delay(10);
         Assert(art!=null,"Card load");
