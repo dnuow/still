@@ -374,10 +374,6 @@ partial class Still {
         string chosen=FolderPicker.Show(this,T("Choose a folder to shuffle through"),back.folder);
         if(!String.IsNullOrEmpty(chosen))PickBackdropPath(chosen);
     }
-    int? PickColour(int start){
-        using(var picker=new ColorDialog{FullOpen=true,Color=Rgb(start)})
-            return picker.ShowDialog(this)==DialogResult.OK?picker.Color.ToArgb()&0xffffff:(int?)null;
-    }
     void StartBackDrag(){
         if(ProceduralBack)return;
         var anchor=mouse;int ox=back.x,oy=back.y;

@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 partial class Still {
-    sealed class WorkflowDialog:Form {
+    class WorkflowDialog:Form {
         public bool preview=false,recording;
         readonly Still app;
         public WorkflowDialog(Still owner,string title,int w,int h){
@@ -41,6 +41,7 @@ partial class Still {
     sealed class MetalKey:Button {
         readonly Still app;
         bool hot,down;
+        public bool primary=false;
         public string icon="";
         public MetalKey(Still app){this.app=app;DoubleBuffered=true;FlatStyle=FlatStyle.Flat;UseMnemonic=false;}
         protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);hot=true;Invalidate();}
@@ -52,7 +53,8 @@ partial class Still {
             var previous=app.g;
             try{
                 app.g=e.Graphics;
-                app.DrawKeyFace(ClientRectangle,Text,false,icon,hot,down,Enabled);
+                if(primary&&Enabled&&!down)app.DrawPrimaryFace(ClientRectangle,Text,hot);
+                else app.DrawKeyFace(ClientRectangle,Text,false,icon,hot,down,Enabled);
                 if(Focused&&ShowFocusCues)app.Edge(Rectangle.Inflate(ClientRectangle,-3,-3),app.signal);
             }finally{app.g=previous;}
         }

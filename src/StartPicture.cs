@@ -412,11 +412,11 @@ partial class Still {
         Hot(display,StartDragArt);
         PictureTag(panel);
     }
-    // A small picture icon that slides open into "Change picture" while the card is hovered.
+    // A small picture icon that slides open into "New image" while the card is hovered.
     float artReveal;
     Timer revealTimer;
     bool RevealWanted {get{return HomeVisible&&!settings&&!guide&&!backgroundOpen&&!artPressed&&ArtBounds.Contains(mouse);}}
-    Rectangle TagSlot(Rectangle panel){return new Rectangle(panel.X+6,panel.Bottom-28,114,22);}
+    Rectangle TagSlot(Rectangle panel){return new Rectangle(panel.X+6,panel.Bottom-28,Math.Min(panel.Width-12,Math.Max(110,TextRenderer.MeasureText(T("New image"),small).Width+38)),22);}
     void SlideTag(){
         if(revealTimer==null){
             revealTimer=new Timer{Interval=15};
@@ -443,11 +443,11 @@ partial class Still {
             // GDI+ text: TextRenderer loses this nested clip on the partial back buffer.
             var hint=g.TextRenderingHint;g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             fillBrush.Color=light;
-            g.DrawString(T("Change picture"),small,fillBrush,new RectangleF(tag.X+25,tag.Y+1,slot.Width-26,tag.Height),tagFormat);
+            g.DrawString(T("New image"),small,fillBrush,new RectangleF(tag.X+25,tag.Y+1,slot.Width-29,tag.Height),tagFormat);
             g.TextRenderingHint=hint;
             g.Restore(state);
         }
-        Hot(tag,()=>ArtMenu(new Point(tag.X,tag.Bottom+2)),"Change picture");
+        Hot(tag,()=>ArtMenu(new Point(tag.X,tag.Bottom+2)),"New image");
     }
     readonly StringFormat tagFormat=new StringFormat(StringFormatFlags.NoWrap){LineAlignment=StringAlignment.Center};
 }

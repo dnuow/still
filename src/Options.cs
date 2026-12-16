@@ -62,9 +62,9 @@ partial class Still:Form {
     }
     void Cycle(string k){
         if(k=="custom"){
-            using(var picker=new ColorDialog{FullOpen=true,Color=accent}){
-                if(picker.ShowDialog(this)==DialogResult.OK){cfg["custom"]="#"+(picker.Color.ToArgb()&0xffffff).ToString("X6");cfg["sync"]="Off";}
-            }
+            var picked=PickColour(accent.ToArgb()&0xffffff);
+            if(!picked.HasValue)return;
+            cfg["custom"]="#"+picked.Value.ToString("X6");cfg["sync"]="Off";Palette();
         }else if(k=="tiles")ResizeTiles(Number("tiles")>=304?-192:32);
         else{
             var a=Choices(k);cfg[k]=a[(Array.IndexOf(a,cfg[k])+1)%a.Length];

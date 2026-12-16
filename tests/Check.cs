@@ -313,6 +313,17 @@ partial class Still {
         Log("Pixel panel, framing, persistence, wallpaper and release OK");
         Assert(cfg["language"]=="English","Default language");
         string savedFont=cfg["font"];
+        artReveal=1;
+        foreach(string language in Choices("language")){
+            cfg["language"]=language;Apply();
+            var slot=TagSlot(Rectangle.Inflate(ArtBounds,-1,-1));
+            using(var b=new Bitmap(W,H))using(var surface=Graphics.FromImage(b)){
+                Assert(surface.MeasureString(T("New image"),small).Width+29<=slot.Width,"Full card label "+language);
+                surface.SetClip(slot);OnPaint(new PaintEventArgs(surface,slot));
+                if(saveShots)using(var part=b.Clone(slot,b.PixelFormat))part.Save("Tag-"+language+".png");
+            }
+        }
+        artReveal=0;cfg["language"]="English";Apply();
         foreach(string locale in Choices("language").Skip(1)){
             Options();cfg["language"]=locale;Apply();
             Assert(T("Open image")!="Open image","Language preview");
@@ -345,6 +356,7 @@ partial class Still {
         var originalSize=Size;var originalTab=tab;
         Size=MinimumSize;Options();
         for(tab=0;tab<6;tab++)Shot("Settings"+tab);
+        using(var picker=new ColourPicker(this,Rgb(0xbdc59b)))picker.Exercise();
         tab=5;OpenSupport();Shot("Support");
         Assert(DiagnosticsText().Contains(Application.ProductVersion)&&!DiagnosticsText().Contains(home),"Support metadata");
         KeyAction(new KeyEventArgs(Keys.Escape));Assert(settings&&!about,"About returns to settings");

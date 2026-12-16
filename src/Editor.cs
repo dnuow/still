@@ -29,7 +29,8 @@ partial class Still:Form {
     Point anchor,markStart,markEnd;
     bool wallMode,contain,moving,sizing,editFlipX,editFlipY,saveJpg;
     Rectangle beforeWall;string restoreWidth;
-    int bright,contrast,saturation,temp,sharpen,vignette,straighten,ratio,editTurns,wallTarget,wallMonitor=-1,editTab,inkIndex;
+    int bright,contrast,saturation,temp,sharpen,vignette,straighten,ratio,editTurns,wallTarget,wallMonitor=-1,editTab;
+    Color drawingInk=EditorFx.InkColors[0];
     EditTool editTool=EditTool.Crop;
     string widthText="",activeLook="";
     readonly List<EditMark> marks=new List<EditMark>();
@@ -388,7 +389,7 @@ partial class Still:Form {
     }
     void EndEditDrag(){
         if(editing&&editTool!=EditTool.Crop&&dragging){
-            Color inkColor=EditorFx.InkColors[inkIndex];
+            Color inkColor=drawingInk;
             if(editTool==EditTool.Draw&&strokeDraft.Count>=2){
                 PushUndo();marks.Add(new EditMark{kind=EditTool.Draw,color=inkColor,points=strokeDraft.ToArray()});
             }else if(editTool==EditTool.Arrow&&Math.Abs(markEnd.X-markStart.X)+Math.Abs(markEnd.Y-markStart.Y)>=6){
@@ -532,7 +533,7 @@ partial class Still:Form {
             foreach(var m in marks)if(m.kind!=EditTool.Redact)EditorFx.DrawMark(g,m,fullImg,page,edit,a);
             foreach(var m in marks)if(m.kind==EditTool.Redact)EditorFx.DrawMark(g,m,fullImg,page,edit,a);
             if(dragging&&editTool!=EditTool.Crop){
-                Color ic=EditorFx.InkColors[inkIndex];
+                Color ic=drawingInk;
                 if(editTool==EditTool.Draw&&strokeDraft.Count>=2)
                     EditorFx.DrawMark(g,new EditMark{kind=EditTool.Draw,color=ic,points=strokeDraft.ToArray()},fullImg,page,edit,a);
                 else if(editTool==EditTool.Arrow)
@@ -643,8 +644,8 @@ partial class Still:Form {
         bx=Key(bx,62+plus,"Redact",()=>{editTool=EditTool.Redact;Invalidate();},"","Cover with solid black",editTool==EditTool.Redact);
         if(editTool==EditTool.Draw||editTool==EditTool.Arrow||editTool==EditTool.Box){
             var sw=new Rectangle(bx+2,barY,27,27);
-            Button(sw,"",()=>{inkIndex=(inkIndex+1)%EditorFx.InkColors.Length;Invalidate();},false,"Cycle ink colour");
-            Box(Rectangle.Inflate(sw,-6,-6),EditorFx.InkColors[inkIndex]);
+            Button(sw,"",()=>{var c=PickColour(drawingInk.ToArgb()&0xffffff);if(c.HasValue)drawingInk=Rgb(c.Value);Invalidate();},false,"Choose ink colour");
+            Box(Rectangle.Inflate(sw,-6,-6),drawingInk);
             Edge(Rectangle.Inflate(sw,-6,-6),ink);
             bx+=32;
         }
