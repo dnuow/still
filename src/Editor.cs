@@ -18,7 +18,7 @@ partial class Still:Form {
     struct EditSnap {
         public Color fill;
         public Rectangle crop;
-        public int ratio,bright,contrast,saturation,temp,sharpen,vignette,straighten,turns;
+        public int pixelLevel,blurLevel,ratio,bright,contrast,saturation,temp,sharpen,vignette,straighten,turns;
         public bool flipX,flipY,contain,wall;
         public Rectangle beforeWall;
         public string restoreWidth,look;
@@ -54,7 +54,7 @@ partial class Still:Form {
     };
     EditSnap CaptureEdit(){
         return new EditSnap{
-            crop=crop,ratio=ratio,bright=bright,contrast=contrast,saturation=saturation,temp=temp,
+            pixelLevel=pixelLevel,blurLevel=blurLevel,crop=crop,ratio=ratio,bright=bright,contrast=contrast,saturation=saturation,temp=temp,
             sharpen=sharpen,vignette=vignette,straighten=straighten,
             turns=editTurns,flipX=editFlipX,flipY=editFlipY,widthText=widthText,
             marks=marks.ToArray(),fill=wallFill,contain=contain,wall=wallMode,beforeWall=beforeWall,restoreWidth=restoreWidth,look=activeLook
@@ -112,7 +112,7 @@ partial class Still:Form {
         bool geom=s.turns!=editTurns||s.flipX!=editFlipX||s.flipY!=editFlipY;
         editTurns=s.turns;editFlipX=s.flipX;editFlipY=s.flipY;
         if(geom)RebuildEditBitmap();
-        crop=s.crop;ratio=s.ratio;bright=s.bright;contrast=s.contrast;saturation=s.saturation;temp=s.temp;
+        pixelLevel=s.pixelLevel;blurLevel=s.blurLevel;crop=s.crop;ratio=s.ratio;bright=s.bright;contrast=s.contrast;saturation=s.saturation;temp=s.temp;
         sharpen=s.sharpen;vignette=s.vignette;straighten=s.straighten;
         widthText=s.widthText??"";activeLook=s.look??"";
         wallFill=s.fill;contain=s.contain;wallMode=s.wall;beforeWall=s.beforeWall;restoreWidth=s.restoreWidth;
@@ -153,6 +153,7 @@ partial class Still:Form {
             DropAhead();ClearThumbs();tileVersion++;
             editSource=preview?ReadOriginal():photo;
             edit=editSource;editing=true;
+            pixelLevel=blurLevel=DefaultFilterLevel;
             bright=contrast=saturation=temp=sharpen=vignette=straighten=ratio=editTurns=editTab=0;
             wallFill=ink;contain=editFlipX=editFlipY=false;wallMonitor=-1;editTool=EditTool.Crop;activeLook="";
             string ext=pasted||String.IsNullOrEmpty(file)?"":Path.GetExtension(file).ToLowerInvariant();
@@ -271,11 +272,26 @@ partial class Still:Form {
             else if(m.kind!=EditTool.Redact)EditorFx.DrawMark(target,m,area,dest,edit,tone);
         }
     }
+    const int DefaultFilterLevel=3;
+    static readonly int[] filterSteps={2,4,8,12,16,24,32,48,64,96,128};
+    static readonly int[] blurSteps={2,3,4,6,8,10,12,16,20,24,32};
+    int pixelLevel=DefaultFilterLevel,blurLevel=DefaultFilterLevel;
+    void SetFilterLevel(bool blur,int level){
+        level=Limit(level,0,filterSteps.Length-1);
+        if(level==(blur?blurLevel:pixelLevel))return;
+        PushUndo();
+        if(blur)blurLevel=level;else pixelLevel=level;
+        Invalidate();
+    }
     static bool IsFilter(EditTool tool){return tool==EditTool.Pixelate||tool==EditTool.Blur;}
     void FilterSelection(Graphics target,Rectangle rect,Rectangle area,Rectangle dest,ImageAttributes tone,EditTool tool){
         rect.Intersect(area);
         if(rect.Width<=0||rect.Height<=0)return;
-        int step=Math.Max(tool==EditTool.Blur?6:12,(Math.Max(rect.Width,rect.Height)+255)/256);
+        int extent=Math.Max(rect.Width,rect.Height);
+        int step=Math.Max(tool==EditTool.Blur?6:12,(extent+255)/256);
+        // Keep the original adaptive size at level 4 and bound temporary buffers.
+        int scaledStep=tool==EditTool.Blur?(step*blurSteps[blurLevel]+3)/6:(step*filterSteps[pixelLevel]+6)/12;
+        step=Math.Max((extent+511)/512,scaledStep);
         int w=(rect.Width+step-1)/step,h=(rect.Height+step-1)/step;
         using(var tiles=new Bitmap(w,h,PixelFormat.Format32bppPArgb)){
             using(var p=Graphics.FromImage(tiles)){
@@ -593,10 +609,23 @@ partial class Still:Form {
         x=Key(x,63,"Redo",redoStack.Count>0?(Action)RedoEdit:null,"","Redo   Ctrl+Y");
         x=Key(x,64,"Reset",()=>{PushUndo();wallFill=ink;editFlipX=editFlipY=contain=false;
             editTurns=bright=contrast=saturation=temp=sharpen=vignette=straighten=ratio=0;
-            marks.Clear();activeLook="";RebuildEditBitmap();ResetCrop();
+            pixelLevel=blurLevel=DefaultFilterLevel;marks.Clear();activeLook="";RebuildEditBitmap();ResetCrop();
             beforeWall=new Rectangle(Point.Empty,edit.Size);restoreWidth="";});
         bool compactClear=marks.Count>0&&W<950;
-        Label(Path.GetFileName(file),new Rectangle(x+8,39,Math.Max(40,W-260-x-(compactClear?84:0)),27),light);
+        int titleEnd=compactClear?W-340:W-260;
+        if(IsFilter(editTool)){
+            bool blur=editTool==EditTool.Blur;
+            int left=titleEnd-164,level=blur?blurLevel:pixelLevel;
+            string tip=blur?Local("Reset blur strength","Redefinir desfoque","ぼかしの強さをリセット")
+                :Local("Reset pixelation strength","Redefinir pixelização","モザイク強度をリセット");
+            string less=blur?Local("Less blur","Menos desfoque","ぼかしを弱く"):Local("Finer blocks","Blocos menores","細かく");
+            string more=blur?Local("More blur","Mais desfoque","ぼかしを強く"):Local("Larger blocks","Blocos maiores","粗く");
+            Key(left,29,"−",level>0?(Action)(()=>SetFilterLevel(blur,level-1)):null,"",less);
+            Key(left+32,100,Local("Strength","Força","強さ")+" "+(level+1),()=>SetFilterLevel(blur,DefaultFilterLevel),"",tip);
+            Key(left+135,29,"+",level<filterSteps.Length-1?(Action)(()=>SetFilterLevel(blur,level+1)):null,"",more);
+            titleEnd=left-6;
+        }
+        if(titleEnd-x>=54)Label(Path.GetFileName(file),new Rectangle(x+8,39,titleEnd-x-8,27),light);
         if(compactClear)Key(W-334,80,T("Clear ")+marks.Count,ClearMarks,"","Clear all drawings & redactions");
         Key(W-248,109,"Crop",()=>Editor(false),"crop","",!wallMode);Key(W-136,122,"Wallpaper",()=>Editor(true),"desk","",wallMode);
         Box(new Rectangle(0,74,W-256,H-74),ink);
