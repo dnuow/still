@@ -293,12 +293,22 @@ partial class Still:Form {
             Invalidate(screen);
         }
     }
+    Padding WindowRim{get{return !full&&WindowState==FormWindowState.Normal?new Padding(2,1,2,2):Padding.Empty;}}
+    void DrawRim(){
+        var rim=WindowRim;
+        if(rim==Padding.Empty)return;
+        var color=Rgb(0x51545a);
+        Box(new Rectangle(0,0,W,rim.Top),color);
+        Box(new Rectangle(0,0,rim.Left,H),color);
+        Box(new Rectangle(W-rim.Right,0,rim.Right,H),color);
+        Box(new Rectangle(0,H-rim.Bottom,W,rim.Bottom),color);
+    }
     void RenderStill(Graphics canvas){
         g=canvas;hits.Clear();
         if(backgroundOpen){
             if(gpuView!=null&&gpuView.Visible)gpuView.Visible=false;
             DrawBackdropPanel();
-            if(!full&&WindowState==FormWindowState.Normal)Edge(new Rectangle(0,0,W,H),Rgb(0x51545a));
+            DrawRim();
             g=null;return;
         }
         // The start page paints the full surface. Keep its hover redraws clipped.
@@ -323,7 +333,7 @@ partial class Still:Form {
             int w=Math.Min(W-36,TextRenderer.MeasureText(notice,font).Width+26);
             var msg=new Rectangle((W-w)/2,H-88,w,33);Well(msg);Box(new Rectangle(msg.X+2,msg.Y+2,3,msg.Height-4),signal);Label(notice,Rectangle.Inflate(msg,-8,0),light,font,1);
         }
-        if(!full&&WindowState==FormWindowState.Normal)Edge(new Rectangle(0,0,W,H),Rgb(0x51545a));
+        DrawRim();
         g=null;
     }
 

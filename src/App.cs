@@ -37,7 +37,6 @@ partial class Still:Form {
     int photoVer;
     bool gallery,full,editing,settings,pasted,sliding;
     int current,serial,scan,requested=-1;
-    ToolTip hint;
     readonly Timer toast=new Timer{Interval=3300},slide=new Timer(),debounce=new Timer{Interval=230};
     readonly SemaphoreSlim decoding=new SemaphoreSlim(1);
     FileSystemWatcher watcher;
@@ -158,7 +157,7 @@ partial class Still:Form {
             if(!test)SaveWindowBounds();
             if(pipeCancel!=null){pipeCancel.Cancel();pipeCancel.Dispose();pipeCancel=null;}
             if(themedIcon!=null){Icon=null;themedIcon.Dispose();themedIcon=null;}
-            ++serial;++scan;++tileVersion;if(hint!=null)hint.Dispose();toast.Dispose();slide.Dispose();debounce.Dispose();
+            ++serial;++scan;++tileVersion;toast.Dispose();slide.Dispose();debounce.Dispose();
             if(watcher!=null)watcher.Dispose();
             if(gpuView!=null){gpuView.Dispose();gpuView=null;}
             FreeArt();if(backTimer!=null)backTimer.Dispose();if(revealTimer!=null)revealTimer.Dispose();if(gifTimer!=null)gifTimer.Dispose();if(artGifTimer!=null)artGifTimer.Dispose();ClearThumbs();ReleasePictures();fillBrush.Dispose();linePen.Dispose();glyphPen.Dispose();tagFormat.Dispose();font.Dispose();small.Dispose();mono.Dispose();brand.Dispose();dial.Dispose();micro.Dispose();heading.Dispose();

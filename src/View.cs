@@ -34,9 +34,12 @@ partial class Still:Form {
         bool lower=cfg["strip"]=="Bottom";
         rail=new Rectangle(0,lower?H-bottom-strip:top,W,strip);
         screen=new Rectangle(0,top+(lower?0:strip),W,H-top-bottom-strip);
-        if(fit)scale=Math.Min(cfg["shrink"]=="Fit"?1e5:1,Math.Min(W/(double)native.Width,screen.Height/(double)native.Height));
+        // Keep the GPU child window inside the rim, including in frameless mode.
+        var rim=WindowRim;
+        screen.Intersect(new Rectangle(rim.Left,rim.Top,W-rim.Horizontal,H-rim.Vertical));
+        if(fit)scale=Math.Min(cfg["shrink"]=="Fit"?1e5:1,Math.Min(screen.Width/(double)native.Width,screen.Height/(double)native.Height));
         int w=Math.Max(1,(int)Math.Round(scale*native.Width)),h=Math.Max(1,(int)Math.Round(scale*native.Height));
-        int mx=Math.Max(0,(w-W)/2),my=Math.Max(0,(h-screen.Height)/2);
+        int mx=Math.Max(0,(w-screen.Width)/2),my=Math.Max(0,(h-screen.Height)/2);
         dx=Limit(dx,-mx,mx);dy=Limit(dy,-my,my);
         picture=new Rectangle(Center.X+dx-w/2,Center.Y+dy-h/2,w,h);
     }

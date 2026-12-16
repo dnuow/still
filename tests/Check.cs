@@ -167,11 +167,10 @@ partial class Still {
         Assert(photo.Width>1&&picture.Height>10,"Load");
         var savedSize=Size;
         var stripMode=cfg["strip"];cfg["strip"]="Off";
-        hint=new ToolTip();hint.SetToolTip(this,"Image info");
         gpuView=new GpuCanvas{OnRender=PaintGpu};
         Controls.Add(gpuView);
         ResizeFrame(true);
-        Assert(!UseGpu&&String.IsNullOrEmpty(hint.GetToolTip(this)),"Resize clears the old tooltip");
+        Assert(!UseGpu,"Resize uses the buffered canvas");
         foreach(int height in new[]{710,687,804,601,722,540,672}){
             Size=new Size(1108,height);
             using(var frame=new Bitmap(W,H))using(var canvas=Graphics.FromImage(frame)){
@@ -185,7 +184,7 @@ partial class Still {
         ResizeFrame(false);
         Assert(!liveResize,"Exit native size loop");
         gpuView.Dispose();gpuView=null;
-        Log("Interactive resize and tooltip reset OK");
+        Log("Interactive resize OK");
         cfg["strip"]="Off";Shot("Photo");Options();Shot("Options");EndOptions(false);cfg["strip"]="Top";
         cfg["step"]="25";SaveConfig();cfg["step"]="20";ReadConfig();Assert(Number("step")==25,"Save settings");
         FullPixels();Assert(photo.Size==native,"Original dimensions");InspectTest();
