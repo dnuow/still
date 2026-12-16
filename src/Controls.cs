@@ -133,14 +133,9 @@ partial class Still {
             case "Compare":return "compare";case "Folder":return "folder";case "Copy":return "copy";default:return null;
         }
     }
-    sealed class WorkflowDialog:Form{
-        public bool preview=false;
-        protected override bool ShowWithoutActivation{get{return preview;}}
-    }
     void Workflow(){
-
-        using(var form=new WorkflowDialog{Text="Still   /   "+T("Customise"),ClientSize=new Size(690,480),StartPosition=FormStartPosition.CenterParent,
-            BackColor=Rgb(0x222428),ForeColor=light,Font=font,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,ShowInTaskbar=false}){
+        using(var form=new WorkflowDialog(this,T("Customise"),690,512))
+        using(var scopeMenu=new ContextMenuStrip{ShowImageMargin=false,Renderer=new MenuPaint{accent=signal}}){
             var panels=new List<Panel>();
             var buttons=new List<Button>();
             Action<int> show=index=>{
@@ -152,53 +147,63 @@ partial class Still {
             };
             Func<string,Panel> page=name=>{
                 int i=panels.Count;
-                var p=new Panel{Bounds=new Rectangle(15,44,660,380),BackColor=Rgb(0x292b30)};
-                var b=new Button{Bounds=new Rectangle(15+i*221,12,218,29),FlatStyle=FlatStyle.Flat,Text=name,UseMnemonic=false};
+                var p=new Panel{Bounds=new Rectangle(15,76,660,380),BackColor=Rgb(0x292b30)};
+                var b=new MetalKey(this){Bounds=new Rectangle(15+i*221,44,218,29),FlatStyle=FlatStyle.Flat,Text=name,UseMnemonic=false};
                 b.FlatAppearance.BorderColor=ink;b.Click+=delegate{show(i);};
                 panels.Add(p);buttons.Add(b);form.Controls.Add(p);form.Controls.Add(b);show(0);return p;
             };
             Action<Control,string,int,int,int,Action> btn=(parent,title,x,y,w,act)=>{
-                var b=new Button{Text=title,Bounds=new Rectangle(x,y,w,30),FlatStyle=FlatStyle.Flat,BackColor=Rgb(0x34373d),ForeColor=light};
+                var b=new MetalKey(this){Text=title,Bounds=new Rectangle(x,y,w,30),ForeColor=title==T("Save")?ink:light};
                 b.FlatAppearance.BorderColor=Rgb(0x575a60);b.Click+=delegate{try{act();}catch(Exception ex){MessageBox.Show(form,ex.Message);}};parent.Controls.Add(b);
             };
             var keys=page(Local("Keys & mouse","Teclas e mouse","キーとマウス"));
-            var scope=new ComboBox{Bounds=new Rectangle(14,14,170,26),DropDownStyle=ComboBoxStyle.DropDownList};
-            scope.Items.AddRange(modes.Select(x=>T(x)).ToArray());keys.Controls.Add(scope);
-            var list=new ListView{BorderStyle=BorderStyle.None,HeaderStyle=ColumnHeaderStyle.None,View=System.Windows.Forms.View.Details,FullRowSelect=true,MultiSelect=false,HideSelection=false,Bounds=new Rectangle(14,72,630,255),BackColor=dark,ForeColor=light};
-            list.Columns.Add(T("Defaults"),182);list.Columns.Add(Local("Action","Ação","操作"),215);list.Columns.Add(Local("Binding","Atalho","割り当て"),205);
-            int left=14;
-            foreach(ColumnHeader column in list.Columns){
-                keys.Controls.Add(new Label{Bounds=new Rectangle(left,49,column.Width,22),Text=column.Text,ForeColor=signal});
-                left+=column.Width;
+            int scope=0;
+            string[] screens={T("VIEWER"),T("GALLERY"),T("EDITOR"),T("Start"),T("Background"),T("SETTINGS"),Local("Help","Ajuda","ヘルプ")};
+            var picker=new MetalKey(this){Text=screens[0],Bounds=new Rectangle(14,10,182,28),arrow=true,ForeColor=light};
+            keys.Controls.Add(picker);
+            var list=new BindingGrid(this){Bounds=new Rectangle(14,72,630,253)};
+            int left=24;
+            foreach(var text in new[]{T("Defaults"),Local("Action","Ação","操作"),Local("Binding","Atalho","割り当て")}){
+                keys.Controls.Add(new Label{Bounds=new Rectangle(left,49,174,22),Text=text,ForeColor=signal});
+                left+=left==24?182:215;
             }
             keys.Controls.Add(list);
             Action refresh=()=>{
-                list.Items.Clear();string m=modes[scope.SelectedIndex];
+                list.rows.Clear();string m=modes[scope];
                 foreach(string a in Actions(m)){
                     var pair=bindings.FirstOrDefault(k=>k.Key.StartsWith(m+"/")&&k.Value==a);
                     string assigned=pair.Key!=null?pair.Key.Split('/')[1]:Mapped(m,a)==a?a:"—";
-                    var item=new ListViewItem(new[]{Pretty(a),BindingName(a,m),Pretty(assigned)});
-                    item.Tag=new[]{a,assigned};
-                    if(a!=assigned)item.ForeColor=signal;
-                    list.Items.Add(item);
+                    list.rows.Add(new[]{a,BindingName(a,m),assigned});
                 }
+                list.SelectRow(0);
             };
-            scope.SelectedIndexChanged+=delegate{refresh();};scope.SelectedIndex=0;
+            Action fillScopes=()=>{
+                scopeMenu.Items.Clear();
+                for(int i=0;i<modes.Length;i++){
+                    int index=i;
+                    var item=new ToolStripMenuItem(screens[i]){ForeColor=i==scope?signal:light,Padding=new Padding(10,5,22,5)};
+                    item.Click+=delegate{scope=index;picker.Text=screens[index];refresh();};
+                    scopeMenu.Items.Add(item);
+                }
+                scopeMenu.MinimumSize=new Size(picker.Width,0);
+            };
+            fillScopes();picker.Click+=delegate{scopeMenu.Show(picker,new Point(0,picker.Height));};
+            refresh();
             Action<string> assign=code=>{
-                if(list.SelectedItems.Count==0)return;
-                var row=list.SelectedItems[0];string prefix=modes[scope.SelectedIndex]+"/",a=((string[])row.Tag)[0],prior=((string[])row.Tag)[1];
+                if(list.selected<0)return;
+                var row=list.rows[list.selected];string prefix=modes[scope]+"/",a=row[0],prior=row[2];
                 if(prior==code)return;
                 if(a=="Delete"&&gestures.Contains(code)&&MessageBox.Show(form,T("Move to Recycle Bin")+" · "+code+"?",T("Customise"),MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
-                if(code!="-"&&Mapped(modes[scope.SelectedIndex],code)!="-"&&Actions(modes[scope.SelectedIndex]).Contains(Mapped(modes[scope.SelectedIndex],code))&&
+                if(code!="-"&&Mapped(modes[scope],code)!="-"&&Actions(modes[scope]).Contains(Mapped(modes[scope],code))&&
                     MessageBox.Show(form,code+" → "+a+"?",T("Customise"),MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
                 if(prior!="—")bindings[prefix+prior]="-";
                 if(code!="-")bindings[prefix+code]=a;
-                int index=row.Index;refresh();list.Items[index].Selected=true;list.Items[index].EnsureVisible();
+                int index=list.selected;refresh();list.SelectRow(index);
             };
             Action capture=()=>{
-                if(list.SelectedItems.Count==0)return;
-                using(var f=new Form{Text=Local("Press a shortcut","Pressione um atalho","キーを押してください"),BackColor=dark,ClientSize=new Size(360,78),StartPosition=FormStartPosition.CenterParent,KeyPreview=true,MaximizeBox=false,MinimizeBox=false}){
-                    f.Controls.Add(new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,Text=list.SelectedItems[0].SubItems[1].Text,ForeColor=signal});
+                if(list.selected<0)return;
+                using(var f=new WorkflowDialog(this,Local("Press a shortcut","Pressione um atalho","キーを押してください"),380,108){recording=true,KeyPreview=true}){
+                    f.Controls.Add(new Label{Bounds=new Rectangle(1,32,378,74),TextAlign=ContentAlignment.MiddleCenter,Text=list.rows[list.selected][1],ForeColor=signal});
                     string code=null;
                     f.KeyDown+=(s,e)=>{e.SuppressKeyPress=true;if(e.KeyCode!=Keys.ControlKey&&e.KeyCode!=Keys.ShiftKey&&e.KeyCode!=Keys.Menu){code=Chord(e.KeyData);f.Close();}};
                     f.ShowDialog(form);if(code!=null)assign(code);
@@ -210,47 +215,58 @@ partial class Still {
             foreach(string gesture in gestures){string name=gesture;mouseMenu.Items.Add(name,null,delegate{assign(name);});}
             btn(keys,Local("Mouse","Mouse","マウス"),136,338,110,()=>mouseMenu.Show(Cursor.Position));
             btn(keys,T("Clear"),254,338,110,()=>assign("-"));
-            btn(keys,T("Defaults"),520,338,124,()=>{foreach(var k in bindings.Keys.Where(k=>k.StartsWith(modes[scope.SelectedIndex]+"/")).ToArray())bindings.Remove(k);refresh();});
+            btn(keys,T("Defaults"),520,338,124,()=>{foreach(var k in bindings.Keys.Where(k=>k.StartsWith(modes[scope]+"/")).ToArray())bindings.Remove(k);refresh();});
             var tools=page(T("Buttons"));
-            var boxes=new CheckedListBox[3];
+            var boxes=new ToolList[3];
             for(int i=0;i<3;i++){
                 int j=i,x=14+i*213;
                 tools.Controls.Add(new Label{Text=new[]{Local("Top left","Topo esquerdo","左上"),Local("Top right","Topo direito","右上"),Local("Bottom","Base","下部")}[i],Bounds=new Rectangle(x,17,187,24)});
-                var box=boxes[i]=new CheckedListBox{BorderStyle=BorderStyle.None,Bounds=new Rectangle(x,48,198,228),BackColor=dark,ForeColor=light,CheckOnClick=true};
+                var box=boxes[i]=new ToolList(this){BorderStyle=BorderStyle.None,Bounds=new Rectangle(x,48,198,210),BackColor=dark,ForeColor=light};
                 tools.Controls.Add(box);
-                foreach(string name in order[i])box.Items.Add(T(name=="Wall"?"Wallpaper":name=="Star"?"Favourite":name=="Full"?"Fullscreen":name),!hiddenTools.Contains(name)&&(OptionKey(name)==null||On(OptionKey(name))));
+                foreach(string name in order[i]){
+                    string title=T(name=="Wall"?"Wallpaper":name=="Star"?"Favourite":name=="Full"?"Fullscreen":name);
+                    box.Items.Add(title);
+                    if(!hiddenTools.Contains(name)&&(OptionKey(name)==null||On(OptionKey(name))))box.shown.Add(title);
+                }
                 Action<int> move=d=>{
                     int a=box.SelectedIndex,b=a+d;if(a<0||b<0||b>=box.Items.Count)return;
-                    var item=box.Items[a];bool check=box.GetItemChecked(a);
-                    box.Items.RemoveAt(a);box.Items.Insert(b,item);box.SetItemChecked(b,check);box.SelectedIndex=b;
+                    var item=box.Items[a];
+                    box.Items.RemoveAt(a);box.Items.Insert(b,item);box.SelectedIndex=b;
                     string tmp=order[j][a];order[j][a]=order[j][b];order[j][b]=tmp;
                 };
                 btn(tools,"↑",x,284,95,()=>move(-1));btn(tools,"↓",x+103,284,95,()=>move(1));
             }
             var extra=page(Local("Workflow","Preferências","動作設定"));
             Func<int,string,bool,CheckBox> option=(y,label,on)=>{
-                var c=new CheckBox{Bounds=new Rectangle(18,y,618,32),Text=label,Checked=on};extra.Controls.Add(c);return c;};
+                var c=new MetalToggle(this){Bounds=new Rectangle(18,y,618,32),Text=label,Checked=on};extra.Controls.Add(c);return c;};
             var updates=option(16,Local("Check GitHub daily for new versions","Buscar novas versões no GitHub diariamente","毎日GitHubで新しいバージョンを確認"),autoCheck);
             var scaleOpt=option(58,Local("Windows display scaling (restart required)","Escala do Windows (reinicie)","Windowsの表示倍率を使用（要再起動）"),scaled);
             var quality=option(100,Local("Adaptive JPEG quality up to the configured limit","Qualidade JPEG adaptável até o limite escolhido","JPEG画質を設定値の範囲で自動調整"),smart);
             btn(extra,Local("Check now","Verificar agora","今すぐ確認"),18,150,180,()=>CheckRelease(true));
             btn(extra,Local("Import appearance","Importar aparência","外観を読み込む"),18,238,210,()=>Preset(false));
             btn(extra,Local("Export appearance","Exportar aparência","外観を書き出す"),242,238,210,()=>Preset(true));
-            btn(form,T("Cancel"),462,435,100,()=>form.Close());
-            btn(form,T("Save"),574,435,100,()=>{
+            btn(form,T("Cancel"),462,467,100,()=>form.Close());
+            btn(form,T("Save"),574,467,100,()=>{
                 hiddenTools.Clear();
                 for(int i=0;i<3;i++)for(int a=0;a<order[i].Length;a++){
                     string name=order[i][a],k=OptionKey(name);
-                    if(k!=null)cfg[k]=boxes[i].GetItemChecked(a)?"On":"Off";
-                    else if(!boxes[i].GetItemChecked(a))hiddenTools.Add(name);
+                    if(k!=null)cfg[k]=boxes[i].shown.Contains(boxes[i].Items[a].ToString())?"On":"Off";
+                    else if(!boxes[i].shown.Contains(boxes[i].Items[a].ToString()))hiddenTools.Add(name);
                 }
                 SaveConfig();
                 autoCheck=updates.Checked;scaled=scaleOpt.Checked;smart=quality.Checked;SaveWorkflow();form.DialogResult=DialogResult.OK;
             });
 #if TEST
             if(test){
+                list.SelectRow(list.rows.Count-1);
+                if(list.selected!=list.rows.Count-1)throw new InvalidOperationException();
+                list.SelectRow(0);
                 form.preview=true;form.ShowInTaskbar=false;form.StartPosition=FormStartPosition.Manual;
                 form.Location=new Point(-16000,-16000);form.Show();
+                scopeMenu.Items[1].PerformClick();
+                if(scope!=1||list.rows.Count!=Actions("Gallery").Length)throw new InvalidOperationException("Scope picker");
+                scopeMenu.Items[0].PerformClick();
+                list.Exercise();
                 for(int i=0;i<panels.Count;i++){
                     show(i);
                     using(var image=new Bitmap(form.Width,form.Height)){
