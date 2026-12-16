@@ -8,8 +8,8 @@ using System.Windows.Forms;
 using Timer=System.Windows.Forms.Timer;
 
 partial class Still {
-    // An empty source follows the desktop. A local path is saved only by explicit choice.
-    string artSource="",lastCustomArt="";
+    // "-" shows the Still stripes card by default. Empty follows the desktop; a local path is saved by choice.
+    string artSource="-",lastCustomArt="";
     int artPixel=0,artX=500,artY=500,artSerial;
     bool artFit,artTried,artPressed,artMoved,artHasAlpha;
     int oldX,oldY;
